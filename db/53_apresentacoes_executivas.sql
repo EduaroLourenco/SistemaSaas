@@ -6,7 +6,9 @@ create table if not exists apresentacoes_executivas (
  periodo_inicio date not null,
  periodo_fim date not null check (periodo_fim >= periodo_inicio),
  manifesto jsonb not null check (jsonb_typeof(manifesto) = 'object' and octet_length(manifesto::text) <= 1500000),
- criado_por uuid not null default auth.uid(),
+ criado_por uuid default auth.uid(),
+ origem text not null default 'manual' check (origem in ('manual','agente')),
+ check ((origem = 'manual' and criado_por is not null) or (origem = 'agente' and criado_por is null)),
  criado_em timestamptz not null default now(),
  publicado_em timestamptz,
  check (publicado_em is null or publicado_em >= criado_em)
@@ -21,7 +23,7 @@ create policy apresentacoes_leitura on apresentacoes_executivas for select to au
 );
 drop policy if exists apresentacoes_criacao on apresentacoes_executivas;
 create policy apresentacoes_criacao on apresentacoes_executivas for insert to authenticated with check (
- criado_por = auth.uid() and publicado_em is null and
+ criado_por = auth.uid() and origem = 'manual' and publicado_em is null and
  operacao_id in (select operacoes_do_usuario()) and operacao_id in (select operacoes_editaveis_do_usuario())
 );
 drop policy if exists apresentacoes_publicacao on apresentacoes_executivas;
