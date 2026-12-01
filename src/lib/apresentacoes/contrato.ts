@@ -2,7 +2,7 @@ export type Unidade = "BRL" | "numero" | "percentual" | "pp";
 export type Ponto = { rotulo: string; valor: number; anterior?: number | null };
 export type Cena = {
  id: string; capitulo: string; titulo: string; valor?: number; unidade?: Unidade;
- comparacao?: string; pontos?: Ponto[]; visual?: "barras" | "linha"; evidencia?: string;
+ comparacao?: string; pontos?: Ponto[]; visual?: "barras" | "linha"; chartUnit?: Unidade; seriesLabel?: string; comparisonLabel?: string; evidencia?: string;
  acao?: string; fonte: string; nota?: string;
 };
 export type Manifesto = {
@@ -32,7 +32,8 @@ export function validarManifesto(v: unknown, op: string): v is Manifesto {
   !str(c.fonte,250) || !opt(c.comparacao,300) || !opt(c.evidencia,500) || !opt(c.acao,300) || !opt(c.nota,500) ||
   (c.valor !== undefined && (!num(c.valor) || !c.unidade)) ||
   (c.unidade !== undefined && !["BRL","numero","percentual","pp"].includes(c.unidade)) ||
-  (c.visual !== undefined && !["barras","linha"].includes(c.visual))) return false;
+  (c.visual !== undefined && !["barras","linha"].includes(c.visual)) ||
+  (c.chartUnit !== undefined && !["BRL","numero","percentual","pp"].includes(c.chartUnit)) || !opt(c.seriesLabel,60) || !opt(c.comparisonLabel,60)) return false;
   ids.add(c.id);
   return c.pontos === undefined || (Array.isArray(c.pontos) && c.pontos.length <= 120 && c.pontos.every(p => p && str(p.rotulo,150) && num(p.valor) && (p.anterior == null || num(p.anterior))));
  });
