@@ -239,6 +239,8 @@ export async function carregarPlanejamento(
 
   const realizadoPorDia = new Map<string, number>();
   for (const d of todas) {
+    // Só canal com meta: a Loja própria somada fazia o dia parecer batido.
+    if (metaPorCanal.size && !metaPorCanal.has(d.canalId)) continue;
     const dia = String(d.data).slice(0, 10);
     realizadoPorDia.set(
       dia,

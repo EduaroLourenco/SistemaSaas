@@ -532,6 +532,7 @@ function mesVazio(m: number): MesAnual {
     // valor inventado aqui viraria linha de alvo no gráfico, e ninguém
     // desconfia de uma linha de alvo.
     meta: 0,
+    receitaMeta: 0,
   };
 }
 
@@ -606,6 +607,9 @@ export async function carregarAnual(): Promise<DadosAnual> {
         alvo[m].ads += l.ads;
         alvo[m].pedidosCancelados += l.pedidosCancelados;
         alvo[m].valorCancelado += l.cancelado;
+        if (l.canalReal && metas.porCanalMes.has(`${l.canalReal}|${m + 1}`)) {
+          alvo[m].receitaMeta = (alvo[m].receitaMeta ?? 0) + l.receita - l.cancelado;
+        }
       }
     } else if (ano === base.ano - 1) {
       anterior.todos.receita += l.receita;

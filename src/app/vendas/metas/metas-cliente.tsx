@@ -202,10 +202,15 @@ export default function PlanejarMetas({ dados }: { dados: DadosPlanejamento }) {
     }
   }
 
-  const metaDoMes = dias.reduce((s, d) => s + d.meta, 0);
+  // Depois de redistribuir, os dias passados guardam a meta antiga e os
+  // futuros recebem o atraso: somar dias contava o atraso duas vezes.
+  // A meta do mês é a gravada; até aqui = ela − o que os futuros carregam.
+  const metaDoMes = dados.metaTotal || dias.reduce((s, d) => s + d.meta, 0);
   const realizado = dias.reduce((s, d) => s + (d.realizado ?? 0), 0);
   const decorridos = dias.filter((d) => d.realizado != null);
-  const metaAteAgora = decorridos.reduce((s, d) => s + d.meta, 0);
+  const metaAteAgora = decorridos.length
+    ? Math.max(0, metaDoMes - dias.filter((d) => d.realizado == null).reduce((s, d) => s + d.meta, 0))
+    : 0;
 
   const th = "px-2.5 py-2 text-[12px] font-semibold text-ink-3 whitespace-nowrap";
   const td = "px-2.5 py-1.5 border-b border-line";

@@ -1181,7 +1181,13 @@ export async function montarRelatorio(
   const metasMes = (metas as { ano: number; mes: number; receita_meta: number }[]).filter((m) => m.ano === anoAtual && m.mes === mesAtual);
   const metaTotal = soma(metasMes.map((m) => Number(m.receita_meta) || 0));
   const inicioMes = `${hoje.slice(0, 7)}-01`;
-  const realizadoMes = metricasDe(null, inicioMes, hoje).receita;
+  // Só os canais que têm meta: a Loja própria (88% da receita da Probel)
+  // não tem, e somada fazia o mês parecer batido de longe.
+  const canaisComMeta = new Set(metasMes.map((m) => (m as { canal_id?: string | null }).canal_id).filter(Boolean));
+  const contasComMeta = new Set(
+    (contas as { id: string; canal_id: string }[]).filter((c) => canaisComMeta.has(c.canal_id)).map((c) => c.id)
+  );
+  const realizadoMes = metricasDe(contasComMeta, inicioMes, hoje).receita;
   const diasNoMes = new Date(anoAtual, mesAtual, 0).getDate();
   const diasCorridos = Number(hoje.slice(8, 10));
   const diasRestantes = Math.max(1, diasNoMes - diasCorridos);

@@ -46,3 +46,29 @@
 .painel-auto { display: grid; gap: 2px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 600; }
 .painel-auto span { font-size: 12px; font-weight: 400; color: var(--ink-3); }
 .painel-auto.painel-s-despachado, .painel-auto.painel-s-entregue { border-color: var(--up); background: var(--up-wash); color: var(--up); }
+.painel-busca { width: 100%; max-width: 420px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel); font-size: 14px; color: var(--ink); }
+.painel-busca:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+
+/* ── Caminho do pedido: venda → despacho → entrega ── */
+.caminho { --cor: var(--brand); position: relative; min-width: 0; padding-top: 2px; }
+.caminho.is-atrasado { --cor: var(--down); }
+.caminho-trilho { position: absolute; top: 8px; left: 7px; right: 7px; height: 3px; border-radius: 2px; background: var(--line-2); }
+.caminho-trilho i { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--p) * 100%); border-radius: 2px; background: var(--cor); animation: caminho-enche .9s cubic-bezier(.2,.8,.2,1) both; }
+.caminho-trilho i::after { content: ""; position: absolute; right: 0; top: 50%; width: 9px; height: 9px; margin: -4.5px -4.5px 0 0; border-radius: 50%; background: var(--cor); box-shadow: 0 0 0 0 var(--cor); animation: caminho-pulso 1.8s ease-out 1s infinite; }
+.caminho ol { position: relative; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.caminho li { display: grid; justify-items: center; gap: 1px; text-align: center; font-size: 12px; color: var(--ink-3); }
+.caminho li:first-child { justify-items: start; text-align: left; }
+.caminho li:last-child { justify-items: end; text-align: right; }
+.caminho li b { margin-top: 4px; font-size: 12px; font-weight: 500; }
+.caminho li .num { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.caminho-ponto { width: 14px; height: 14px; border: 2px solid var(--line-2); border-radius: 50%; background: var(--panel); transition: background .3s, border-color .3s; }
+.caminho li.is-feito .caminho-ponto { border-color: var(--cor); background: var(--cor); animation: caminho-ponto .4s ease-out both; }
+.caminho li.is-feito:nth-child(2) .caminho-ponto { animation-delay: .45s; }
+.caminho li.is-feito:nth-child(3) .caminho-ponto { animation-delay: .9s; }
+.caminho li.is-feito b, .caminho li.is-feito .num { color: var(--ink); }
+.caminho li.is-alerta b, .caminho li.is-alerta .num { color: var(--down); font-weight: 600; }
+.caminho li.is-alerta:not(.is-feito) .caminho-ponto { border-color: var(--down); }
+@keyframes caminho-enche { from { width: 0; } }
+@keyframes caminho-ponto { from { transform: scale(.3); opacity: 0; } }
+@keyframes caminho-pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cor) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .caminho-trilho i, .caminho-trilho i::after, .caminho li .caminho-ponto { animation: none !important; } }

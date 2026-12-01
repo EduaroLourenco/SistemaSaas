@@ -60,13 +60,13 @@ const ESTRUTURA: Grupo[] = [
       { rotulo: "(−) Impostos", campo: "impostos", custo: true },
       { rotulo: "(−) Embalagem", campo: "embalagem", custo: true },
       { rotulo: "(−) Mercadoria", campo: "mercadoria", custo: true },
+      { rotulo: "(−) Publicidade (Ads)", campo: "adsNaMargem", custo: true },
       { rotulo: "= Margem de contribuição", campo: "margemContribuicao", forte: true },
     ],
   },
   {
     rotulo: "Despesas da operação",
     linhas: [
-      { rotulo: "(−) Mídia (Ads)", campo: "ads", custo: true },
       { rotulo: "(−) Fixas recorrentes", campo: "fixaRecorrente", custo: true },
       { rotulo: "(−) Variáveis recorrentes", campo: "variavelRecorrente", custo: true },
       { rotulo: "(−) Variáveis avulsas", campo: "variavelAvulsa", custo: true },

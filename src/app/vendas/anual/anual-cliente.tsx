@@ -11,7 +11,7 @@ import { Segmented, Progress, Sheet, FilterSheet, KeyValue } from "@/components/
 import { AXIS, GRID, ChartTooltip, Legend } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import { money, moneyShort, count, pct } from "@/lib/format";
-import { derivar, somar, type MesAnual } from "@/mock/anual";
+import { baseMeta, derivar, somar, type MesAnual } from "@/mock/anual";
 
 /*
  * Visita e conversão de um mês sem medição.
@@ -344,7 +344,7 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
           <MetricStrip>
             <StatTile label="Pedidos" value={count(resumo.pedidos)} delta={resumo.deltaPedidos} hint="vs. ano anterior" />
             <StatTile label="Ticket médio" value={money(resumo.ticket)} delta={resumo.deltaTicket} hint="vs. ano anterior" />
-            <StatTile label="Atingimento da meta" value={pct(resumo.pctMeta)} hint={`${moneyShort(resumo.receita)} de ${moneyShort(total.meta)}`} />
+            <StatTile label="Atingimento da meta" value={pct(resumo.pctMeta)} hint={`${moneyShort(baseMeta(total))} de ${moneyShort(total.meta)} · canais com meta, líquido`} />
           </MetricStrip>
         </div>
 
@@ -653,7 +653,7 @@ function DetalheMes({
           <div>
             <p className="text-[12px] text-ink-3">Realizado</p>
             <p className="num text-[19px] font-semibold text-ink leading-none mt-1">
-              {money(m.receita)}
+              {money(baseMeta(m))}
             </p>
           </div>
           <div className="text-right">
