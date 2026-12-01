@@ -8,11 +8,10 @@ import { carregarAcompanhamento } from "./acompanhamento";
 import { carregarPlanejamentoComercial } from "./planejamento";
 import { carregarPlanejamento } from "./metas-planejamento";
 import { compararPeriodo, somarDias, variacao, type Cena, type Manifesto } from "@/lib/apresentacoes/contrato";
-import { money, moneyShort, pct, delta } from "@/lib/format";
+import { money, pct, delta } from "@/lib/format";
 import { paginar } from "./paginar";
 
 const fmt = (d: string) => d.slice(0,10).split("-").reverse().join("/");
-const num = (v: number | null) => v == null ? "sem base" : money(v);
 const mudou = (a: number,b: number) => { const v=variacao(a,b); return v == null ? "Sem base anterior para percentual" : delta(v) + " · " + money(a-b) + " de diferença"; };
 const cur = (s: string) => s.slice(0,7);
 const mes = (s: string) => s.slice(5,7)+"/"+s.slice(0,4);
@@ -66,7 +65,7 @@ export async function gerarApresentacao(de: string, ate: string): Promise<Manife
   add({id:"historico",capitulo:"Evolução",titulo:"A trajetória das vendas",unidade:"BRL",visual:"linha",pontos:meses.map(m=>({rotulo:mes(m+"-01"),valor:liquida(hist.filter(l=>cur(l.data)===m))})),evidencia:"Histórico disponível no intervalo de até cinco meses anteriores; meses parciais não são comparáveis a meses completos.",fonte:"vendas_diarias",nota:"Última data com registro: "+fmt(atual.map(l=>l.data).sort().at(-1)!)});
   const ids=[...new Set([...atual,...antes].map(l=>l.canalReal??l.canalId))];
   const porCanal=ids.map(id=>{const fil=(ls:typeof linhas)=>ls.filter(l=>(l.canalReal??l.canalId)===id);return {id,nome:canais.find(c=>c.id===id)?.nome??fil(atual)[0]?.canal??fil(antes)[0]?.canal??id,valor:liquida(fil(atual)),anterior:liquida(fil(antes))};}).sort((x,y)=>y.valor-x.valor);
-  if(porCanal.length)add({id:"canais",capitulo:"Canais",titulo:"De onde veio o resultado",unidade:"BRL",visual:"barras",pontos:porCanal.slice(0,12).map(c=>({rotulo:c.nome,valor:c.valor,anterior:antes.length?c.anterior:null})),evidencia:"Maior receita: "+porCanal[0].nome+" · "+money(porCanal[0].valor),fonte:"vendas_diarias, agregação pelo ID real do canal"});
+  if(porCanal.length)add({id:"canais",capitulo:"Canais",titulo:"De onde veio o resultado",unidade:"BRL",visual:"barras",seriesLabel:"Período atual",comparisonLabel:"Período anterior",pontos:porCanal.slice(0,12).map(c=>({rotulo:c.nome,valor:c.valor,anterior:antes.length?c.anterior:null})),evidencia:"Maior receita: "+porCanal[0].nome+" · "+money(porCanal[0].valor),fonte:"vendas_diarias, agregação pelo ID real do canal"});
   if(ml){const m=porCanal.find(c=>c.id===ml.id);if(m)add({id:"meli",capitulo:"Mercado Livre",titulo:"Mercado Livre em foco",valor:m.valor,unidade:"BRL",comparacao:comparavel?mudou(m.valor,m.anterior):"Comparação incompleta ou indisponível",evidencia:a>0?pct(m.valor*100/a)+" da receita líquida registrada no período.":undefined,fonte:"vendas_diarias · Mercado Livre"});}
   const ds=[...new Set(atual.map(l=>l.data))].sort();
   if(ds.length>1)add({id:"ritmo",capitulo:"Evolução",titulo:"Como o período se desenvolveu",unidade:"BRL",visual:"linha",pontos:ds.slice(-120).map(d=>({rotulo:fmt(d).slice(0,5),valor:liquida(atual.filter(l=>l.data===d))})),fonte:"vendas_diarias",nota:"Somente dias com registros; lacunas não são zeros."});
