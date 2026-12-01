@@ -25,6 +25,7 @@ const story=(m:Manifesto):Capitulo[]=>{
  add("black","Black Friday","A semana que definiu o mês","trend",["ritmo","black-day","black-week"],"ritmo");
  add("midia","Mídia","Investimento e retorno de exposição","metrics",["motion-ads","motion-ads-sales","motion-roas","motion-acos"],"motion-ads-sales");
  add("produtos","Produtos","Os produtos que conquistaram volume","compare",["motion-top-revenue","motion-top-units"],"motion-top-revenue");
+ add("exposicao","Produtos","Exposição não é necessariamente venda","compare",["motion-product-visits","motion-product-conv"],"motion-product-conv");
  add("movimento","Produtos","O que cresceu. O que precisa voltar.","compare",["growth","fall"],"growth");
  add("estoque","Estoque","Não deixar a demanda escapar","stock",["ruptura","ruptura-top","ruptura-*","baixo"],"ruptura");
  add("campanhas","Promoções","Ações que colocaram os anúncios em destaque","compare",["campanhas","camp-res-*"],"campanhas");
@@ -85,6 +86,9 @@ function Conteudo({ch,reduced}:{ch:Capitulo;reduced:boolean}){
   const chart=cs.find(c=>c.id==="hist-ml");return <><div className="mx-hero-grid"><div className="mx-hero-number"><Kpi c={main} reduced={reduced} hero/><div className="mx-hero-sub">{cs.filter(c=>["total","historico-mp"].includes(c.id)).map((c,i)=><Kpi key={c.id} c={c} reduced={reduced} i={i+2}/>)}</div></div>{chart&&<Chart c={chart} i={3}/>}</div><div className="mx-bottom-kpis">{cs.filter(c=>["motion-gross","motion-cancel"].includes(c.id)).map((c,i)=><Kpi key={c.id} c={c} reduced={reduced} i={i+4}/>)}</div><Insight c={main}/></>;
  }
  if(ch.id==="metas")return <><div className="mx-goal-grid">{kpis.map((c,i)=><Ring key={c.id} c={c} i={i} reduced={reduced}/>)}</div>{charts.length>0&&<div className="mx-chart-grid">{charts.map((c,i)=><Chart key={c.id} c={c} i={i+3}/>)}</div>}<Insight c={main}/></>;
+ if(ch.id==="performance"){
+ const get=(id:string)=>cs.find(c=>c.id===id);const steps=[get("trafego"),get("pedidos"),get("motion-units")].filter((c):c is Cena=>!!c);const supporting=[get("motion-conversion"),get("motion-ticket"),get("motion-sku-count")].filter((c):c is Cena=>!!c);return <><div className="mx-flow">{steps.map((c,i)=><div key={c.id} className="mx-flow-item mx-in" style={delay(i*2)}><span className="mx-flow-step">0{i+1}</span><Kpi c={c} reduced={reduced}/>{i<steps.length-1&&<div className="mx-flow-arrow" aria-hidden="true">→</div>}</div>)}</div><div className="mx-flow-support">{supporting.map((c,i)=><Kpi key={c.id} c={c} reduced={reduced} i={i+5}/>)}</div><Insight c={main}/></>;
+ }
  if(ch.estilo==="metrics")return <><div className="mx-metrics-grid">{kpis.map((c,i)=><Kpi key={c.id} c={c} reduced={reduced} i={i}/>)}</div><Insight c={main}/></>;
  if(ch.estilo==="trend"){
   const big=charts.find(c=>c.id===ch.foco)??charts[0];return <><div className="mx-trend-layout">{big&&<Chart c={big} i={1}/>}<div className="mx-trend-aside">{kpis.filter(c=>c.id!==big?.id).slice(0,3).map((c,i)=><Kpi key={c.id} c={c} reduced={reduced} i={i+2}/>)}{big?.valor!==undefined&&<Kpi c={big} reduced={reduced} i={2}/>}</div></div>{ch.id==="flash"&&<div className="mx-chart-grid">{charts.filter(c=>c!==big).slice(0,2).map((c,i)=><Chart key={c.id} c={c} i={i+4} limit={4}/>)}</div>}<Insight c={main}/></>;
@@ -95,7 +99,7 @@ function Conteudo({ch,reduced}:{ch:Capitulo;reduced:boolean}){
  if(ch.estilo==="agenda"){
   const agenda=cs.filter(c=>/^agenda-\d+$/.test(c.id)||c.id.startsWith("planejado-"));return <><div className="mx-agenda-layout">{charts[0]&&<Chart c={charts[0]} i={1} limit={7}/>}<div className="mx-agenda-list">{(agenda.length?agenda:cs.filter(c=>!c.pontos?.length)).slice(0,7).map((c,i)=><div key={c.id} className="mx-agenda-row mx-in" style={delay(i+2)}><span className="mx-agenda-dot"/><div><b>{c.titulo}</b><small>{c.comparacao??c.evidencia}</small></div>{c.valor!==undefined&&<strong>{fmt(c.valor,c.unidade,true)}</strong>}</div>)}</div></div><Insight c={cs.find(c=>c.id==="plano-vazio")??main}/></>;
  }
- if(ch.estilo==="close")return <div className="mx-close"><span className="mx-label">Direção para o próximo ciclo</span><h2 className="mx-in">{main.titulo}</h2><p className="mx-in" style={delay(2)}>{main.evidencia}</p>{main.acao&&<div className="mx-close-action mx-in" style={delay(5)}>{main.acao}</div>}</div>;
+ if(ch.estilo==="close")return <div className="mx-close"><span className="mx-label">Direção para o próximo ciclo</span><h2 className="mx-in">{main.titulo}</h2><div className="mx-close-priorities">{(main.evidencia??"").split(";").filter(Boolean).map((t,i)=><div className="mx-in" style={delay(i+2)} key={i}><span>0{i+1}</span><p>{t.trim().replace(/^./,s=>s.toUpperCase())}</p></div>)}</div>{main.acao&&<div className="mx-close-action mx-in" style={delay(5)}>{main.acao}</div>}</div>;
  return <><div className="mx-chart-grid">{charts.slice(0,3).map((c,i)=><Chart key={c.id} c={c} i={i+1} limit={charts.length>2?5:8}/>)}</div>{kpis.length>0&&<div className="mx-bottom-kpis">{kpis.slice(0,4).map((c,i)=><Kpi key={c.id} c={c} reduced={reduced} i={i+3}/>)}</div>}<Insight c={main}/></>;
 }
 export default function MotionExecutivo({m,sair}:{m:Manifesto;sair:()=>void}){
