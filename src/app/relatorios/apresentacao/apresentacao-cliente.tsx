@@ -5,7 +5,8 @@ import { PageHeader, PageBody } from "@/components/layout/app-shell";
 import { Button, Panel, PanelHeader, Badge, Delta } from "@/components/ui/primitives";
 import { Segmented, Checkbox, SectionTitle } from "@/components/ui/controls";
 import { AXIS, GRID } from "@/components/ui/chart";
-import type { FormatoDeck } from "@/mock/relatorios";
+import type { FormatoDeck as FormatoBase } from "@/mock/relatorios";
+type FormatoDeck = FormatoBase | "mensal";
 import { money, moneyShort, count, pct } from "@/lib/format";
 import {
   Bar,
@@ -29,6 +30,7 @@ import type { DadosApresentacao } from "@/lib/dados/apresentacao";
 const FORMATOS: { value: FormatoDeck; label: string; descricao: string }[] = [
   { value: "diaria", label: "Diária", descricao: "O último dia com movimento, contra o mesmo dia da semana anterior." },
   { value: "semanal", label: "Semanal", descricao: "Os últimos 7 dias, contra os 7 anteriores." },
+  { value: "mensal", label: "Mensal", descricao: "Último mês civil fechado com dados, comparado ao mês civil anterior." },
   { value: "personalizada", label: "Personalizada", descricao: "Escolha o intervalo — a comparação é com o período de mesmo tamanho logo antes." },
 ];
 
@@ -66,6 +68,12 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
     if (formato === "diaria") return { de: dados.ultimaData, ate: dados.ultimaData };
     if (formato === "semanal")
       return { de: recuar(dados.ultimaData, 6), ate: dados.ultimaData };
+    if (formato === "mensal") {
+      const [ano, mes] = dados.ultimaData.split("-").map(Number);
+      const fim = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
+      const mesFechado = dados.ultimaData === fim ? mes : mes - 1;
+      return { de: new Date(Date.UTC(ano, mesFechado - 1, 1)).toISOString().slice(0, 10), ate: new Date(Date.UTC(ano, mesFechado, 0)).toISOString().slice(0, 10) };
+    }
     // Personalizada: inverte se vier ao contrário, em vez de devolver vazio.
     return de <= ate ? { de, ate } : { de: ate, ate: de };
   }, [formato, de, ate, dados.ultimaData]);
@@ -79,9 +87,10 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
             dados.canais,
             intervalo.de,
             intervalo.ate,
-            canal || undefined
+            canal || undefined,
+            formato === "mensal" && intervalo.de ? { de: new Date(Date.parse(intervalo.de + "T00:00:00Z") - 86400000).toISOString().slice(0, 7) + "-01", ate: recuar(intervalo.de, 1) } : undefined
           ),
-    [dados, intervalo, canal]
+    [dados, intervalo, canal, formato]
   );
 
   const [selecionados, setSelecionados] = React.useState<string[]>([]);
