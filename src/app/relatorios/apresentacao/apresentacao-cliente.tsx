@@ -5,7 +5,8 @@ import { PageHeader, PageBody } from "@/components/layout/app-shell";
 import { Button, Panel, PanelHeader, Badge, Delta } from "@/components/ui/primitives";
 import { Segmented, Checkbox, SectionTitle } from "@/components/ui/controls";
 import { AXIS, GRID } from "@/components/ui/chart";
-import type { FormatoDeck } from "@/mock/relatorios";
+import type { FormatoDeck as FormatoBase } from "@/mock/relatorios";
+type FormatoDeck = FormatoBase | "mensal";
 import { money, moneyShort, count, pct } from "@/lib/format";
 import {
   Bar,
@@ -29,11 +30,13 @@ import type { DadosApresentacao } from "@/lib/dados/apresentacao";
 const FORMATOS: { value: FormatoDeck; label: string; descricao: string }[] = [
   { value: "diaria", label: "Diária", descricao: "O último dia com movimento, contra o mesmo dia da semana anterior." },
   { value: "semanal", label: "Semanal", descricao: "Os últimos 7 dias, contra os 7 anteriores." },
+  { value: "mensal", label: "Mensal", descricao: "Último mês civil fechado com dados, comparado ao mês civil anterior." },
   { value: "personalizada", label: "Personalizada", descricao: "Escolha o intervalo — a comparação é com o período de mesmo tamanho logo antes." },
 ];
 
 
 function valorFormatado(s: Slide) {
+  if (s.disponivel === false) return "—";
   if (s.formato === "money") return money(s.valor);
   if (s.formato === "pct") return pct(s.valor);
   return count(s.valor);
@@ -65,6 +68,12 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
     if (formato === "diaria") return { de: dados.ultimaData, ate: dados.ultimaData };
     if (formato === "semanal")
       return { de: recuar(dados.ultimaData, 6), ate: dados.ultimaData };
+    if (formato === "mensal") {
+      const [ano, mes] = dados.ultimaData.split("-").map(Number);
+      const fim = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
+      const mesFechado = dados.ultimaData === fim ? mes : mes - 1;
+      return { de: new Date(Date.UTC(ano, mesFechado - 1, 1)).toISOString().slice(0, 10), ate: new Date(Date.UTC(ano, mesFechado, 0)).toISOString().slice(0, 10) };
+    }
     // Personalizada: inverte se vier ao contrário, em vez de devolver vazio.
     return de <= ate ? { de, ate } : { de: ate, ate: de };
   }, [formato, de, ate, dados.ultimaData]);
@@ -78,9 +87,10 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
             dados.canais,
             intervalo.de,
             intervalo.ate,
-            canal || undefined
+            canal || undefined,
+            formato === "mensal" && intervalo.de ? { de: new Date(Date.parse(intervalo.de + "T00:00:00Z") - 86400000).toISOString().slice(0, 7) + "-01", ate: recuar(intervalo.de, 1) } : undefined
           ),
-    [dados, intervalo, canal]
+    [dados, intervalo, canal, formato]
   );
 
   const [selecionados, setSelecionados] = React.useState<string[]>([]);
@@ -140,6 +150,10 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
       />
 
       <PageBody className="presentation-workspace">
+        <div className="flex flex-wrap items-center gap-3">
+          <SeletorCanal canais={dados.canais} valor={canal} onChange={setCanal} />
+          {formato === "personalizada" && <><input aria-label="Data inicial" type="date" min={dados.primeiraData} max={dados.ultimaData} value={de} onChange={e => { if (e.target.value) setDe(e.target.value); }} /><input aria-label="Data final" type="date" min={dados.primeiraData} max={dados.ultimaData} value={ate} onChange={e => { if (e.target.value) setAte(e.target.value); }} /></>}
+        </div>
         <div className="border-b border-line pb-4">
           <p className="text-[12px] text-ink-2">
             <span className="font-semibold text-ink">Formato: </span>
@@ -210,7 +224,7 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
                           {s.subtitulo}
                         </span>
                       </span>
-                      <Delta value={s.delta} inverse={s.inverso} />
+                      {s.comparavel !== false ? <Delta value={s.delta} inverse={s.inverso} /> : <span className="text-[12px] text-ink-3">Sem comparação</span>}
                     </div>
 
                     <p className="num text-[32px] font-semibold tracking-tight text-ink mt-5 leading-tight">
@@ -248,6 +262,14 @@ function ModoApresentacao({
   onSair: () => void;
 }) {
   const [i, setI] = React.useState(0);
+  const [passo, setPasso] = React.useState(0);
+  const [reduzir, setReduzir] = React.useState(true);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const atualizar = () => setReduzir(mq.matches);
+    atualizar(); mq.addEventListener("change", atualizar);
+    return () => mq.removeEventListener("change", atualizar);
+  }, []);
   const s = slides[i];
   const dialogo = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => {
@@ -261,10 +283,16 @@ function ModoApresentacao({
   }, []);
 
   const avancar = React.useCallback(
-    () => setI((v) => Math.min(v + 1, slides.length - 1)),
-    [slides.length]
+    () => {
+      if (passo < 2) setPasso(passo + 1);
+      else if (i < slides.length - 1) { setI(i + 1); setPasso(0); }
+    },
+    [i, passo, slides.length]
   );
-  const voltar = React.useCallback(() => setI((v) => Math.max(v - 1, 0)), []);
+  const voltar = React.useCallback(() => {
+    if (passo > 0) setPasso(passo - 1);
+    else if (i > 0) { setI(i - 1); setPasso(2); }
+  }, [i, passo]);
 
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -284,7 +312,7 @@ function ModoApresentacao({
   }, [avancar, voltar, onSair]);
 
   const formatarEixo = (v: number) =>
-    s.formato === "money" ? moneyShort(v) : count(v);
+    s.formato === "money" ? moneyShort(v) : s.formato === "pct" ? `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : count(v);
 
   return (
     <dialog ref={dialogo} className="presentation-screen fixed inset-0 z-50 bg-ground flex flex-col" aria-label="Apresentação em tela cheia" onCancel={(event) => { event.preventDefault(); onSair(); }}>
@@ -306,7 +334,7 @@ function ModoApresentacao({
       </div>
 
       {/* slide */}
-      <div className="flex-1 min-h-0 px-4 sm:px-8 pb-4 flex flex-col justify-center max-w-6xl w-full mx-auto">
+      <div key={s.id} className="flex-1 min-h-0 px-4 sm:px-8 pb-4 flex flex-col justify-center max-w-6xl w-full mx-auto">
         <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-brand">
           {s.titulo}
         </p>
@@ -316,14 +344,13 @@ function ModoApresentacao({
           <p className="num text-[clamp(2.5rem,9vw,5.5rem)] font-semibold text-ink leading-[0.95]">
             {valorFormatado(s)}
           </p>
-          <span className="mb-2 flex items-center gap-2">
-            <Delta value={s.delta} inverse={s.inverso} className="text-[16px]" />
-            <span className="text-[13px] text-ink-3">vs. período anterior</span>
+          <span className="mb-2 flex items-center gap-2" style={{ visibility: passo >= 1 ? "visible" : "hidden" }}>
+            {s.comparavel !== false ? <><Delta value={s.delta} inverse={s.inverso} className="text-[16px]" /><span className="text-[13px] text-ink-3">vs. período anterior</span></> : <span className="text-[13px] text-ink-3">Sem comparação válida</span>}
           </span>
         </div>
 
         <div className="h-[clamp(140px,26vh,280px)] mt-6 -ml-2">
-          <ResponsiveContainer width="100%" height="100%">
+          {passo >= 1 && s.serie.length > 0 && <ResponsiveContainer width="100%" height="100%">
             {s.tipo === "linha" ? (
               <LineChart
                 data={s.serie}
@@ -338,7 +365,7 @@ function ModoApresentacao({
                   stroke="var(--s1)"
                   strokeWidth={2.5}
                   dot={false}
-                  isAnimationActive={false}
+                  isAnimationActive={!reduzir} animationDuration={650}
                 />
               </LineChart>
             ) : (
@@ -358,15 +385,15 @@ function ModoApresentacao({
                   dataKey="valor"
                   fill="var(--s1)"
                   radius={[3, 3, 0, 0]}
-                  isAnimationActive={false}
+                  isAnimationActive={!reduzir} animationDuration={650}
                 />
               </BarChart>
             )}
-          </ResponsiveContainer>
+          </ResponsiveContainer>}
         </div>
 
         <p className="text-[clamp(0.8125rem,1.6vw,1rem)] text-ink-2 mt-5 max-w-3xl leading-relaxed">
-          {s.comentario}
+          {passo >= 2 ? s.comentario : "\u00a0"}
         </p>
       </div>
 
@@ -375,7 +402,7 @@ function ModoApresentacao({
         <div className="h-0.5 bg-panel-3">
           <div
             className="h-full bg-brand transition-[width] duration-200"
-            style={{ width: `${((i + 1) / slides.length) * 100}%` }}
+            style={{ width: `${((i * 3 + passo + 1) / (slides.length * 3)) * 100}%` }}
           />
         </div>
         <div
@@ -383,13 +410,13 @@ function ModoApresentacao({
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
           <span className="num text-[13px] text-ink-3">
-            {i + 1} / {slides.length}
+            {i + 1} / {slides.length} · {passo + 1}/3
           </span>
           <span className="flex items-center gap-2">
             <Button
               size="sm"
               onClick={voltar}
-              disabled={i === 0}
+              disabled={i === 0 && passo === 0}
               className="h-9 w-9 px-0 sm:w-auto sm:px-3"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -399,7 +426,7 @@ function ModoApresentacao({
               size="sm"
               variant="primary"
               onClick={avancar}
-              disabled={i === slides.length - 1}
+              disabled={i === slides.length - 1 && passo === 2}
               className="h-9 w-9 px-0 sm:w-auto sm:px-3"
             >
               <span className="hidden sm:inline">Próximo</span>
