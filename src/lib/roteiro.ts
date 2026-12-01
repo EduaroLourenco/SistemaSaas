@@ -18,6 +18,8 @@ export type Slide = {
   formato: "money" | "count" | "pct";
   delta: number;
   inverso?: boolean;
+  comparavel?: boolean;
+  disponivel?: boolean;
   comentario: string;
   tipo: "linha" | "barra";
   serie: { rotulo: string; valor: number }[];
@@ -70,16 +72,18 @@ type Soma = {
   cancelado: number;
   pedidosCancelados: number;
   pedidosComVisita: number;
+  registros: number;
 };
 
 function somar(linhas: LinhaDia[], de: string, ate: string, alvo?: string[]): Soma {
   const t: Soma = {
     receita: 0, pedidos: 0, visitas: 0, ads: 0, cancelado: 0,
-    pedidosCancelados: 0, pedidosComVisita: 0,
+    pedidosCancelados: 0, pedidosComVisita: 0, registros: 0,
   };
   for (const l of linhas) {
     if (l.data < de || l.data > ate) continue;
     if (alvo && !alvo.includes(l.canalId)) continue;
+    t.registros++;
     t.receita += l.receita;
     t.pedidos += l.pedidos;
     t.visitas += l.visitas;
@@ -97,11 +101,12 @@ export function montarRoteiro(
   canais: CanalInfo[],
   de: string,
   ate: string,
-  canal?: string
+  canal?: string,
+  comparacao?: { de: string; ate: string }
 ): Slide[] {
   // Um dia só se compara com o mesmo dia da semana anterior: sábado não se parece com sexta.
   const semanaAntes = new Date(Date.parse(`${de}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
-  const ant = de === ate ? { de: semanaAntes, ate: semanaAntes } : periodoAnterior(de, ate);
+  const ant = comparacao ?? (de === ate ? { de: semanaAntes, ate: semanaAntes } : periodoAnterior(de, ate));
   /*
    * O recorte vira a lista de contas que ele cobre. As linhas são por
    * conta; o grupo "Mercado Livre" existe só no seletor. Comparar o id do
@@ -119,41 +124,36 @@ export function montarRoteiro(
 
   /* ── séries ── */
 
-  const porDia = new Map<string, { receita: number; pedidos: number }>();
-  for (const l of linhas) {
-    if (l.data < de || l.data > ate) continue;
-    if (alvo && !alvo.includes(l.canalId)) continue;
-    const d = porDia.get(l.data) ?? { receita: 0, pedidos: 0 };
-    d.receita += l.receita;
-    d.pedidos += l.pedidos;
-    porDia.set(l.data, d);
-  }
-  const dias = [...porDia.entries()].sort(([x], [y]) => x.localeCompare(y));
-  const serieReceita = dias.map(([d, v]) => ({ rotulo: dm(d), valor: v.receita }));
-  const seriePedidos = dias.map(([d, v]) => ({ rotulo: dm(d), valor: v.pedidos }));
+  const ticket = (t: Soma) => ticketMedio(t.receita, t.cancelado, t.pedidos, t.pedidosCancelados);
+  const conv = (t: Soma) => t.visitas > 0 ? (t.pedidosComVisita * 100) / t.visitas : null;
+  const tacos = (t: Soma) => t.receita > 0 ? (t.ads * 100) / t.receita : null;
+  const datas = [...new Set(linhas.filter(l => l.data >= de && l.data <= ate && (!alvo || alvo.includes(l.canalId))).map(l => l.data))].sort();
+  const dias = datas.map(d => ({ d, v: somar(linhas, d, d, alvo) }));
+  const serie = (f: (v: Soma) => number | null) => dias.flatMap(({d, v}) => {
+    const valor = f(v);
+    return valor === null ? [] : [{ rotulo: dm(d), valor }];
+  });
+  const serieReceita = serie(v => v.receita);
+  const seriePedidos = serie(v => v.pedidos);
 
   const porCanal = new Map<string, { atual: number; antes: number }>();
   for (const l of linhas) {
     const dentro = l.data >= de && l.data <= ate;
     const fora = l.data >= ant.de && l.data <= ant.ate;
-    if (!dentro && !fora) continue;
+    if ((!dentro && !fora) || (alvo && !alvo.includes(l.canalId))) continue;
     const g = porCanal.get(l.canalId) ?? { atual: 0, antes: 0 };
     if (dentro) g.atual += l.receita;
     else g.antes += l.receita;
     porCanal.set(l.canalId, g);
   }
   const nomes = new Map(canais.map((c) => [c.id, c.nome]));
+  const totalCanais = [...porCanal.values()].reduce((s, v) => s + Math.max(0, v.atual), 0);
   const serieCanais = [...porCanal.entries()]
     .filter(([, v]) => v.atual > 0)
-    .map(([id, v]) => ({ rotulo: nomes.get(id) ?? id, valor: v.atual }))
+    .map(([id, v]) => ({ rotulo: nomes.get(id) ?? id, valor: totalCanais ? v.atual * 100 / totalCanais : 0 }))
     .sort((x, y) => y.valor - x.valor);
 
   /* ── comentários derivados ── */
-
-  const ticket = (t: Soma) =>
-    ticketMedio(t.receita, t.cancelado, t.pedidos, t.pedidosCancelados) ?? 0;
-  const conv = (t: Soma) => (t.visitas ? (t.pedidosComVisita * 100) / t.visitas : 0);
-  const tacos = (t: Soma) => (t.receita ? (t.ads * 100) / t.receita : 0);
 
   // Quem mais puxou a variação de receita, em reais.
   const puxaram = [...porCanal.entries()]
@@ -174,41 +174,42 @@ export function montarRoteiro(
     if (!a.pedidos) return "Nenhum pedido no período.";
     const dR = variacao(a.receita, b.receita);
     const dP = variacao(a.pedidos, b.pedidos);
-    if (!b.pedidos) return `${a.pedidos.toLocaleString("pt-BR")} pedidos no período.`;
+    if (!b.pedidos || !b.receita) return `${a.pedidos.toLocaleString("pt-BR")} pedidos no período; comparação indisponível.`;
     if (Math.abs(dR - dP) < 2) return `Pedidos e receita andaram juntos: ambos ${movimento(dP)}.`;
     return dR > dP
-      ? `Receita cresce mais que pedidos — o ticket é que está subindo, não o número de compradores.`
-      : `Pedidos crescem mais que receita — está vendendo mais unidades a preço menor.`;
+      ? `A variação da receita supera a dos pedidos; confira o valor médio por pedido.`
+      : `A variação dos pedidos supera a da receita; confira o valor médio por pedido.`;
   })();
 
   const comentarioTicket = (() => {
-    if (!a.pedidos) return "Sem pedidos para calcular ticket.";
-    const d = variacao(ticket(a), ticket(b));
-    if (!b.pedidos) return `Ticket de ${brl(ticket(a))} no período.`;
+    const atual = ticket(a), antes = ticket(b);
+    if (atual == null) return "Sem base para calcular ticket.";
+    const d = variacao(atual, antes ?? 0);
+    if (!antes) return `Ticket de ${brl(atual)} no período.`;
     return `Ticket ${movimento(d)} contra o período anterior.`;
   })();
 
   const comentarioConversao = (() => {
     if (!a.visitas) return "Sem visitas registradas — conversão indisponível neste recorte.";
-    const d = variacao(conv(a), conv(b));
-    if (!b.visitas) return `${pc(conv(a))} das visitas viraram pedido.`;
-    return `Conversão ${movimento(d)}: ${pc(conv(a))} contra ${pc(conv(b))}.`;
+    const atual = conv(a)!, antes = conv(b);
+    if (antes == null) return `${pc(atual)} de conversão nas linhas com visitas.`;
+    return `Conversão: ${pc(atual)} contra ${pc(antes)} (${(atual-antes).toLocaleString("pt-BR", {maximumFractionDigits: 2})} p.p.).`;
   })();
 
   const comentarioCanais = (() => {
     if (!serieCanais.length) return "Sem receita por canal no período.";
-    const total = serieCanais.reduce((s, c) => s + c.valor, 0);
     const p = serieCanais[0];
-    const fatia = total ? (p.valor / total) * 100 : 0;
+    const fatia = p.valor;
     return `${p.rotulo} responde por ${pc(fatia)} da receita do período.`;
   })();
 
   const comentarioAds = (() => {
     if (!a.ads) return "Sem investimento em mídia registrado no período.";
-    const d = variacao(tacos(a), tacos(b));
-    return b.ads
-      ? `TACOS ${movimento(d)}: ${pc(tacos(a))} da receita foi para mídia.`
-      : `${pc(tacos(a))} da receita foi para mídia.`;
+    const atual = tacos(a), antes = tacos(b);
+    if (atual == null) return "Sem receita para calcular TACOS.";
+    return antes != null && b.ads
+      ? `TACOS: ${pc(atual)} contra ${pc(antes)}.`
+      : `${pc(atual)} da receita foi para mídia.`;
   })();
 
   const comentarioCancelado = (() => {
@@ -227,6 +228,8 @@ export function montarRoteiro(
       valor: a.receita,
       formato: "money",
       delta: variacao(a.receita, b.receita),
+      comparavel: b.registros > 0 && b.receita > 0 && a.registros > 0,
+      disponivel: a.registros > 0,
       comentario: comentarioReceita,
       tipo: "linha",
       serie: serieReceita,
@@ -238,6 +241,8 @@ export function montarRoteiro(
       valor: a.pedidos,
       formato: "count",
       delta: variacao(a.pedidos, b.pedidos),
+      comparavel: b.pedidos > 0 && a.registros > 0,
+      disponivel: a.registros > 0,
       comentario: comentarioPedidos,
       tipo: "linha",
       serie: seriePedidos,
@@ -246,20 +251,24 @@ export function montarRoteiro(
       id: "ticket",
       titulo: "Ticket médio",
       subtitulo: "Valor médio por pedido",
-      valor: ticket(a),
+      valor: ticket(a) ?? 0,
+      disponivel: ticket(a) != null,
+      comparavel: ticket(a) != null && (ticket(b) ?? 0) > 0,
       formato: "money",
-      delta: variacao(ticket(a), ticket(b)),
+      delta: variacao(ticket(a) ?? 0, ticket(b) ?? 0),
       comentario: comentarioTicket,
       tipo: "linha",
-      serie: serieReceita,
+      serie: serie(ticket),
     },
     {
       id: "canais",
       titulo: "Participação por canal",
       subtitulo: "Onde o faturamento é gerado",
-      valor: serieCanais.length,
-      formato: "count",
+      valor: serieCanais[0]?.valor ?? 0,
+      formato: "pct",
       delta: 0,
+      comparavel: false,
+      disponivel: totalCanais > 0,
       comentario: comentarioCanais,
       tipo: "barra",
       serie: serieCanais,
@@ -268,24 +277,28 @@ export function montarRoteiro(
       id: "conversao",
       titulo: "Conversão",
       subtitulo: "Visitas que viraram pedido",
-      valor: conv(a),
+      valor: conv(a) ?? 0,
       formato: "pct",
-      delta: variacao(conv(a), conv(b)),
+      delta: variacao(conv(a) ?? 0, conv(b) ?? 0),
+      disponivel: conv(a) != null,
+      comparavel: conv(a) != null && (conv(b) ?? 0) > 0,
       comentario: comentarioConversao,
       tipo: "linha",
-      serie: seriePedidos,
+      serie: serie(conv),
     },
     {
       id: "ads",
       titulo: "Investimento em mídia",
       subtitulo: "TACOS — mídia sobre receita total",
-      valor: tacos(a),
+      valor: tacos(a) ?? 0,
       formato: "pct",
-      delta: variacao(tacos(a), tacos(b)),
+      delta: variacao(tacos(a) ?? 0, tacos(b) ?? 0),
+      disponivel: tacos(a) != null && a.ads > 0,
+      comparavel: a.ads > 0 && b.ads > 0 && (tacos(b) ?? 0) > 0,
       inverso: true,
       comentario: comentarioAds,
       tipo: "linha",
-      serie: serieReceita,
+      serie: serie(v => v.ads > 0 ? tacos(v) : null),
     },
     {
       id: "cancelado",
@@ -294,10 +307,12 @@ export function montarRoteiro(
       valor: a.cancelado,
       formato: "money",
       delta: variacao(a.cancelado, b.cancelado),
+      disponivel: a.registros > 0,
+      comparavel: b.cancelado > 0 && a.registros > 0,
       inverso: true,
       comentario: comentarioCancelado,
-      tipo: "barra",
-      serie: serieCanais,
+      tipo: "linha",
+      serie: serie(v => v.cancelado),
     },
   ];
 }
