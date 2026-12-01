@@ -7,6 +7,7 @@ import { type Cena, type Manifesto, somarDias, validarManifesto } from "@/lib/ap
 import { money, moneyShort, pct } from "@/lib/format";
 import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Legend } from "recharts";
 import "./estudio-executivo.css";
+import MotionExecutivo, { contarCapitulos } from "./motion-executivo";
 
 type Edicao={id:string;titulo:string;periodo_inicio:string;periodo_fim:string;criado_em:string;publicado_em:string|null};
 const br=(s:string)=>s.slice(0,10).split("-").reverse().join("/");
@@ -27,6 +28,7 @@ export default function EstudioExecutivo({modo}:{modo:"automatico"|"executivo"})
  const [ocupado,setOcupado]=React.useState(false);
  const [tela,setTela]=React.useState(false);
  const [rascunho,setRascunho]=React.useState<string|null>(null);
+ const [edicaoId,setEdicaoId]=React.useState<string|null>(null);
  const [arquivo,setArquivo]=React.useState<Manifesto|null>(null);
  const [aviso,setAviso]=React.useState("");
  const catalogo=React.useCallback(async()=>{
@@ -40,10 +42,10 @@ export default function EstudioExecutivo({modo}:{modo:"automatico"|"executivo"})
   if(!validarManifesto(j,j.operationId))throw new Error("Roteiro incompatível. Confira os dados.");
   setM(j);
  });}
- function abrir(e:Edicao){return tarefa(async()=>{const j=await json(await fetch("/api/apresentacoes?id="+e.id,{cache:"no-store"}));setM(j.manifesto);setRascunho(j.publicado_em?null:e.id);});}
+ function abrir(e:Edicao){return tarefa(async()=>{const j=await json(await fetch("/api/apresentacoes?id="+e.id,{cache:"no-store"}));setM(j.manifesto);setEdicaoId(e.id);setRascunho(j.publicado_em?null:e.id);});}
  function guardar(){if(!arquivo)return;return tarefa(async()=>{
   const j=await json(await fetch("/api/apresentacoes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(arquivo)}));
-  setM(arquivo);setRascunho(j.id);setArquivo(null);setAviso("Rascunho guardado. Não publicado.");await catalogo();
+  setM(arquivo);setEdicaoId(j.id);setRascunho(j.id);setArquivo(null);setAviso("Rascunho guardado. Não publicado.");await catalogo();
  });}
  function publicar(){if(!rascunho||!window.confirm("Publicar esta versão para os usuários autorizados da operação?"))return;return tarefa(async()=>{
   await json(await fetch("/api/apresentacoes?id="+rascunho,{method:"PATCH"}));setRascunho(null);setAviso("Edição publicada.");await catalogo();
@@ -52,7 +54,7 @@ export default function EstudioExecutivo({modo}:{modo:"automatico"|"executivo"})
   <PageHeader title={modo==="automatico"?"Resultados estratégicos":"Apresentações executivas"} breadcrumb="Relatórios" actions={<TrocaRoteiro atual={modo==="automatico"?"estrategico":"executivo"}/>}/>
   <PageBody>
    <section className="gx-intro">
-    <div><span className="gx-kicker">{modo==="automatico"?"Inteligência comercial":"Edições privadas · por operação"}</span><h2>{modo==="automatico"?"Da evolução à decisão.":"Uma narrativa para cada reunião."}</h2><p>{modo==="automatico"?"Vendas, causas candidatas, produtos e programa vigente. Um roteiro recalculado a partir dos dados disponíveis.":"Importe o manifesto produzido pelo agente, revise o rascunho e publique explicitamente. Nenhuma edição é criada sozinha."}</p></div>
+    <div><span className="gx-kicker">{modo==="automatico"?"Inteligência comercial":"Edições privadas · por operação"}</span><h2>{modo==="automatico"?"Da evolução à decisão.":"Uma narrativa para cada reunião."}</h2><p>{modo==="automatico"?"Vendas, causas candidatas, produtos e programa vigente. Um roteiro recalculado a partir dos dados disponíveis.":"Apresentações produzidas para a reunião, com narrativa, indicadores e fontes. Abra uma edição para ir à apresentação independente, sem os menus da Gerizo."}</p></div>
     {modo==="automatico"&&<div className="gx-form">
      <div className="gx-presets">{[["Semana",()=>({de:somarDias(ontem(),-6),ate:ontem()})],["Mês fechado",mesFechado],["Black Friday 2026",()=>({de:"2026-11-01",ate:"2026-11-30"})]].map(([l,f])=><button key={String(l)} onClick={()=>setDatas((f as ()=>typeof datas)())}>{String(l)}</button>)}</div>
      <label>De<input type="date" value={datas.de} max={ontem()} onChange={e=>setDatas(d=>({...d,de:e.target.value}))}/></label>
@@ -64,15 +66,15 @@ export default function EstudioExecutivo({modo}:{modo:"automatico"|"executivo"})
    {modo==="executivo"&&<section className="gx-library">
     <div className="gx-library-head"><h3>Edições desta operação</h3><label className="gx-import"><FileUp size={16}/> Importar manifesto<input type="file" accept=".json,application/json" disabled={!op||ocupado} onChange={async e=>{const f=e.target.files?.[0];e.target.value="";if(!f)return;setArquivo(null);setErro("");try{if(f.size>1500000)throw Error("Arquivo grande demais.");const j:unknown=JSON.parse(await f.text());if(!validarManifesto(j,op)||j.tipo!=="executiva")throw Error("Manifesto inválido, não executivo ou de outra operação.");setArquivo(j);}catch(e){setErro(e instanceof Error?e.message:"Arquivo inválido.");}}}/></label></div>
     {arquivo&&<div className="gx-edition"><span><b>{arquivo.titulo}</b><small>{arquivo.cenas.length} cenas · pronto para guardar como rascunho</small></span><button className="gx-primary" disabled={ocupado} onClick={guardar}>Guardar rascunho</button><button onClick={()=>setArquivo(null)}>Cancelar</button></div>}
-    {!edicoes.length?<p className="gx-empty">Nenhuma edição disponível. As apresentações personalizadas só aparecem após importação e publicação por usuário autorizado.</p>:edicoes.map(e=><div className="gx-edition" key={e.id}><span><b>{e.titulo}</b><small>{br(e.periodo_inicio)} a {br(e.periodo_fim)} · {e.publicado_em?"Publicada":"Rascunho privado"}</small></span><button disabled={ocupado} onClick={()=>abrir(e)}>Abrir</button></div>)}
+    {!edicoes.length?<p className="gx-empty">Nenhuma edição disponível. As apresentações personalizadas só aparecem após importação e publicação por usuário autorizado.</p>:edicoes.map(e=><div className="gx-edition" key={e.id}><span><b>{e.titulo}</b><small>{br(e.periodo_inicio)} a {br(e.periodo_fim)} · {e.publicado_em?"Publicada":"Rascunho privado"}</small></span><div className="gx-actions"><a className="gx-launch" href={"/apresentar/"+e.id}><Play size={16}/> Apresentar</a><button disabled={ocupado} onClick={()=>abrir(e)}>Detalhes</button></div></div>)}
    </section>}
    {m&&<section className="gx-library">
-    <div className="gx-library-head"><div><span className="gx-kicker">{m.empresa} · {br(m.de)}–{br(m.ate)}</span><h3>{m.titulo}</h3></div><div className="gx-actions"><button onClick={()=>baixar(m)}><Download size={16}/> JSON</button>{rascunho&&<button disabled={ocupado} onClick={publicar}><Check size={16}/> Publicar</button>}<button className="gx-primary" onClick={()=>setTela(true)}><Play size={16}/> Apresentar</button></div></div>
-    <div className="gx-scenes">{m.cenas.map((c,i)=><div key={c.id}><span>{String(i+1).padStart(2,"0")} · {c.capitulo}</span><b>{c.titulo}</b>{c.valor!==undefined&&<strong>{fmt(c.valor,c.unidade)}</strong>}</div>)}</div>
+    <div className="gx-library-head"><div><span className="gx-kicker">{m.empresa} · {br(m.de)}–{br(m.ate)}</span><h3>{m.titulo}</h3></div><div className="gx-actions"><button onClick={()=>baixar(m)}><Download size={16}/> JSON</button>{rascunho&&<button disabled={ocupado} onClick={publicar}><Check size={16}/> Publicar</button>}{m.tipo==="executiva"&&edicaoId?<a className="gx-launch" href={"/apresentar/"+edicaoId}><Play size={16}/> Apresentar</a>:<button className="gx-primary" onClick={()=>setTela(true)}><Play size={16}/> Apresentar</button>}</div></div>
+    {m.tipo==="executiva"?<div className="gx-edition"><span><b>{contarCapitulos(m)} capítulos de apresentação</b><small>{m.cenas.length} blocos de dados e evidências · navegação por capítulo</small></span>{edicaoId&&<a className="gx-launch" href={"/apresentar/"+edicaoId}><Play size={16}/> Abrir palco</a>}</div>:<div className="gx-scenes">{m.cenas.map((c,i)=><div key={c.id}><span>{String(i+1).padStart(2,"0")} · {c.capitulo}</span><b>{c.titulo}</b>{c.valor!==undefined&&<strong>{fmt(c.valor,c.unidade)}</strong>}</div>)}</div>}
     {!!m.lacunas.length&&<details className="gx-notes"><summary>Qualidade dos dados · {m.lacunas.length} observações</summary>{m.lacunas.map((l,i)=><p key={i}>{l}</p>)}</details>}
    </section>}
   </PageBody>
-  {m&&tela&&<Apresentar m={m} sair={()=>setTela(false)}/>}
+  {m&&tela&&(m.tipo==="executiva"?<MotionExecutivo m={m} sair={()=>setTela(false)}/>:<Apresentar m={m} sair={()=>setTela(false)}/>)}
  </>;
 }
 function Apresentar({m,sair}:{m:Manifesto;sair:()=>void}){
