@@ -56,15 +56,18 @@ export async function gerarApresentacao(de: string, ate: string): Promise<Manife
  const dias = Math.round((Date.parse(ate)-Date.parse(de))/86400000)+1;
  if(cobertura<dias)lacunas.push("Vendas: há registros em "+cobertura+" de "+dias+" dias; ausência de registro não comprova zero venda.");
  if(!antes.length)lacunas.push("Vendas: período anterior sem registros.");
+ const diasAnt=Math.round((Date.parse(ant.ate)-Date.parse(ant.de))/86400000)+1;
+ const comparavel=cobertura===dias&&new Set(antes.map(l=>l.data)).size===diasAnt;
+ if(antes.length&&!comparavel)lacunas.push("Comparação parcial: faltam registros em dias do recorte ou da referência.");
  if(atual.length){
-  add({id:"receita",capitulo:"Resultado",titulo:"O resultado do período",valor:a,unidade:"BRL",comparacao:antes.length?mudou(a,b):"Comparação indisponível",pontos:[...(antes.length?[{rotulo:fmt(ant.de)+"–"+fmt(ant.ate),valor:b}]:[]),{rotulo:fmt(de)+"–"+fmt(ate),valor:a}],visual:"barras",evidencia:"Receita bruta "+money(bruto(atual))+" · cancelada "+money(bruto(atual)-a)+" · "+pedidos(atual).toLocaleString("pt-BR")+" pedidos líquidos.",fonte:"vendas_diarias · mesma base do Gerizo",nota:"Receita líquida de cancelamentos; não representa recebimento nem lucro."});
+  add({id:"receita",capitulo:"Resultado",titulo:"O resultado do período",valor:a,unidade:"BRL",comparacao:comparavel?mudou(a,b):"Comparação incompleta ou indisponível",pontos:[...(antes.length?[{rotulo:fmt(ant.de)+"–"+fmt(ant.ate),valor:b}]:[]),{rotulo:fmt(de)+"–"+fmt(ate),valor:a}],visual:"barras",evidencia:"Receita bruta "+money(bruto(atual))+" · cancelada "+money(bruto(atual)-a)+" · "+pedidos(atual).toLocaleString("pt-BR")+" pedidos líquidos.",fonte:"vendas_diarias · mesma base do Gerizo",nota:"Receita líquida de cancelamentos; não representa recebimento nem lucro."});
   const hist=linhas.filter(l=>l.data>=somarDias(de,-150)&&l.data<=ate);
   const meses=[...new Set(hist.map(l=>cur(l.data)))].sort();
   add({id:"historico",capitulo:"Evolução",titulo:"A trajetória das vendas",unidade:"BRL",visual:"linha",pontos:meses.map(m=>({rotulo:mes(m+"-01"),valor:liquida(hist.filter(l=>cur(l.data)===m))})),evidencia:"Histórico disponível no intervalo de até cinco meses anteriores; meses parciais não são comparáveis a meses completos.",fonte:"vendas_diarias",nota:"Última data com registro: "+fmt(atual.map(l=>l.data).sort().at(-1)!)});
   const ids=[...new Set([...atual,...antes].map(l=>l.canalReal??l.canalId))];
   const porCanal=ids.map(id=>{const fil=(ls:typeof linhas)=>ls.filter(l=>(l.canalReal??l.canalId)===id);return {id,nome:canais.find(c=>c.id===id)?.nome??fil(atual)[0]?.canal??fil(antes)[0]?.canal??id,valor:liquida(fil(atual)),anterior:liquida(fil(antes))};}).sort((x,y)=>y.valor-x.valor);
   if(porCanal.length)add({id:"canais",capitulo:"Canais",titulo:"De onde veio o resultado",unidade:"BRL",visual:"barras",pontos:porCanal.slice(0,12).map(c=>({rotulo:c.nome,valor:c.valor,anterior:antes.length?c.anterior:null})),evidencia:"Maior receita: "+porCanal[0].nome+" · "+money(porCanal[0].valor),fonte:"vendas_diarias, agregação pelo ID real do canal"});
-  if(ml){const m=porCanal.find(c=>c.id===ml.id);if(m)add({id:"meli",capitulo:"Mercado Livre",titulo:"Mercado Livre em foco",valor:m.valor,unidade:"BRL",comparacao:antes.length?mudou(m.valor,m.anterior):"Sem comparação",evidencia:a>0?pct(m.valor*100/a)+" da receita líquida registrada no período.":undefined,fonte:"vendas_diarias · Mercado Livre"});}
+  if(ml){const m=porCanal.find(c=>c.id===ml.id);if(m)add({id:"meli",capitulo:"Mercado Livre",titulo:"Mercado Livre em foco",valor:m.valor,unidade:"BRL",comparacao:comparavel?mudou(m.valor,m.anterior):"Comparação incompleta ou indisponível",evidencia:a>0?pct(m.valor*100/a)+" da receita líquida registrada no período.":undefined,fonte:"vendas_diarias · Mercado Livre"});}
   const ds=[...new Set(atual.map(l=>l.data))].sort();
   if(ds.length>1)add({id:"ritmo",capitulo:"Evolução",titulo:"Como o período se desenvolveu",unidade:"BRL",visual:"linha",pontos:ds.slice(-120).map(d=>({rotulo:fmt(d).slice(0,5),valor:liquida(atual.filter(l=>l.data===d))})),fonte:"vendas_diarias",nota:"Somente dias com registros; lacunas não são zeros."});
   if(de<="2026-11-27"&&ate>="2026-11-27"){
@@ -76,7 +79,7 @@ export async function gerarApresentacao(de: string, ate: string): Promise<Manife
   if(metas?.length){
    const alvo = metas.flatMap(m=>m.dias).filter(d=>d.data>=de&&d.data<=ate).reduce((s,d)=>s+d.meta,0);
    const configurados = new Set(metas.flatMap(m=>m.canais.filter(c=>c.metaAtual!=null).map(c=>c.id)));
-   const realizados = liquida(atual.filter(l=>l.canalReal&&configurados.has(l.canalReal)));
+   const realizados = liquida(atual.filter(l=>l.canalReal&&metas.some(m=>m.ano===Number(l.data.slice(0,4))&&m.mes===Number(l.data.slice(5,7))&&m.canais.some(c=>c.id===l.canalReal&&c.metaAtual!=null))));
    if(alvo>0&&configurados.size) add({id:"metas",capitulo:"Meta",titulo:"Avanço sobre a meta cadastrada",valor:realizados*100/alvo,unidade:"percentual",comparacao:money(realizados)+" de "+money(alvo),evidencia:"Diferença para o alvo: "+money(alvo-realizados)+". Apenas canais com meta cadastrada; conferir cobertura e escopo.",fonte:"metas_diarias e vendas_diarias"});
    else lacunas.push("Nenhuma meta utilizável cadastrada para este recorte.");
   }
@@ -91,7 +94,7 @@ export async function gerarApresentacao(de: string, ate: string): Promise<Manife
   const curvaA=new Set<string>();
   for(const l of [...produtos].sort((x,y)=>y.agora.receita-x.agora.receita)){if(total>0&&acumulado/total<.8&&l.agora.receita>0)curvaA.add(l.chave);acumulado+=Math.max(0,l.agora.receita);}
   const risco=produtos.filter(l=>!l.sobEncomenda&&(l.estoqueAtual===0||l.diasSemEstoque>0)).sort((x,y)=>Number(curvaA.has(y.chave))-Number(curvaA.has(x.chave))||Math.max(y.agora.receita,y.antes.receita)-Math.max(x.agora.receita,x.antes.receita));
-  if(risco.length)add({id:"estoque",capitulo:"Estoque",titulo:"Vendas com sinais de ruptura",valor:risco.length,unidade:"numero",visual:"barras",pontos:risco.slice(0,8).map(l=>({rotulo:(curvaA.has(l.chave)?"A · ":"")+(l.sku||l.codigo),valor:l.agora.receita})),evidencia:risco.filter(l=>curvaA.has(l.chave)).length+" produtos da curva A com saldo atual zero ou registro de dias sem estoque.",acao:"Validar saldo por origem e priorizar reposição dos produtos de maior receita.",fonte:"motor de queda · disponibilidade do anúncio",nota:"Barras = receita do período em R$ (não perda estimada). Saldo atual e ruptura histórica são sinais distintos.",});
+  if(risco.length)add({id:"estoque",capitulo:"Estoque",titulo:"Vendas com sinais de ruptura",unidade:"BRL",visual:"barras",pontos:risco.slice(0,8).map(l=>({rotulo:(curvaA.has(l.chave)?"A · ":"")+(l.sku||l.codigo),valor:l.agora.receita})),evidencia:risco.length+" produtos em risco; "+risco.filter(l=>curvaA.has(l.chave)).length+" da curva A com saldo atual zero ou registro de dias sem estoque.",acao:"Validar saldo por origem e priorizar reposição dos produtos de maior receita.",fonte:"motor de queda · disponibilidade do anúncio",nota:"Barras = receita do período em R$ (não perda estimada). Saldo atual e ruptura histórica são sinais distintos.",});
   const detalhes=risco.slice(0,5);
   const series=await Promise.all(detalhes.map(l=>seguro("Histórico SKU "+l.sku,()=>serieDaQueda(l.chave,de,ate,ml?.id))));
   for(const [i,l] of detalhes.entries()){
