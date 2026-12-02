@@ -317,7 +317,7 @@ export async function carregarDia(
     a.ads += n(l.investimento_ads);
     a.cancelado += n(l.valor_cancelado);
     a.pedidosCancelados += l.pedidos_cancelados;
-    if (l.visitas > 0) a.pedidosComVisita += l.pedidos;
+    if (l.visitas > 0) a.pedidosComVisita += pedidosValidos(l.pedidos, l.pedidos_cancelados);
     if (canaisComMeta.has(l.canal_id)) a.liquidaMeta += n(l.receita) - n(l.valor_cancelado);
     porDia.set(k, a);
   }
@@ -500,7 +500,7 @@ export async function carregarDia(
     if (String(l.data).slice(0, 10) !== foco) continue;
     const c = nomeConta.get(l.conta_canal_id);
     const a = porConta.get(l.conta_canal_id) ?? {
-      receita: 0, pedidos: 0, visitas: 0, ads: 0, cancelado: 0, pedidosCancelados: 0, pedidosComVisita: 0,
+      receita: 0, pedidos: 0, visitas: 0, ads: 0, cancelado: 0, pedidosCancelados: 0, pedidosComVisita: 0, liquidaMeta: 0,
       canal: c?.canalNome ?? "Outros", conta: c?.contaNome ?? "",
     };
     a.receita += n(l.receita);
@@ -509,7 +509,7 @@ export async function carregarDia(
     a.ads += n(l.investimento_ads);
     a.cancelado += n(l.valor_cancelado);
     a.pedidosCancelados += l.pedidos_cancelados;
-    if (l.visitas > 0) a.pedidosComVisita += l.pedidos;
+    if (l.visitas > 0) a.pedidosComVisita += pedidosValidos(l.pedidos, l.pedidos_cancelados);
     porConta.set(l.conta_canal_id, a);
   }
   const porCanal: DiaCanal[] = [...porConta.entries()]

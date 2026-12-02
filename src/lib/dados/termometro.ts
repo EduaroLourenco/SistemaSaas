@@ -223,7 +223,7 @@ export async function carregarTermometro(opcoes: { conta?: string; semana?: stri
     paginar(() =>
       sb
         .from("vendas_diarias")
-        .select("data,conta_canal_id,receita,pedidos,visitas,investimento_ads,receita_ads,pedidos_cancelados,vendas_atualizadas_em,visitas_atualizadas_em,ads_atualizados_em")
+        .select("data,conta_canal_id,receita,pedidos,visitas,investimento_ads,receita_ads,valor_cancelado,pedidos_cancelados,vendas_atualizadas_em,visitas_atualizadas_em,ads_atualizados_em")
         .in("conta_canal_id", contasAtivas)
         .gte("data", inicioAnt)
         .lte("data", fim)
@@ -281,8 +281,8 @@ export async function carregarTermometro(opcoes: { conta?: string; semana?: stri
   for (const d of diarias as unknown as Record<string, unknown>[]) {
     const data = String(d.data).slice(0, 10);
     const x = pega(data);
-    x.receita += n(d.receita);
-    x.pedidos += n(d.pedidos);
+    x.receita += n(d.receita) - n(d.valor_cancelado);
+    x.pedidos += Math.max(0, n(d.pedidos) - n(d.pedidos_cancelados));
     x.cancelados += n(d.pedidos_cancelados);
     x.investimento += n(d.investimento_ads);
     x.receitaAds += n(d.receita_ads);

@@ -389,7 +389,7 @@ export default function AnaliseSkuCliente({ dados }: { dados: DadosAnaliseSku })
                 onChange={(e) => setFiltro({ ...filtro, ate: e.target.value })}
               />
             </Filtro>
-            <Filtro rotulo="Canal">
+            <Filtro rotulo="Canais" composto>
               <SelectRecorte
                 grupos={dados.opcoes}
                 valor={filtro.canal}

@@ -204,7 +204,7 @@ export default function FinanceiroCliente({
                 onChange={(e) => setFiltro({ ...filtro, fim: e.target.value })}
               />
             </Filtro>
-            <Filtro rotulo="Canal">
+            <Filtro rotulo="Canais" composto>
               <SelectRecorte
                 grupos={opcoes}
                 valor={filtro.canal}

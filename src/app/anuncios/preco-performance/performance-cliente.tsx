@@ -201,7 +201,7 @@ export default function PerformancePrecoCliente({
                 onChange={(v) => ir(Number(v), dados.canalId)}
               />
             </Filtro>
-            <Filtro rotulo="Canal">
+            <Filtro rotulo="Canais" composto>
               <SelectRecorte
                 grupos={dados.opcoes}
                 valor={dados.canalId ?? ""}

@@ -455,6 +455,7 @@ export function montarSlides(d: Dados): SlideDef[] {
   const periodo = `${dataBr(d.de)} a ${dataBr(d.ate)}`;
   const anterior = `${dataBr(d.deAnterior)} a ${dataBr(d.ateAnterior)}`;
   const n = (k: number) => String(k).padStart(2, "0");
+  const mesmoDia = ((Date.parse(d.de) - Date.parse(d.deAnterior)) / 864e5) % 7 === 0;
   const caiu = recA < recB;
   const dif = recA - recB;
 
@@ -480,14 +481,14 @@ export function montarSlides(d: Dados): SlideDef[] {
   slides.push({
     id: "capa", kicker: "Acompanhamento · Mercado Livre", titulo: periodo,
     passos: [
-      `Comparado com ${anterior}, os mesmos dias da semana.`,
+      `Comparado com ${anterior}${mesmoDia ? ", os mesmos dias da semana" : ""}.`,
       diaChave ? `${Math.round(parteDia * 100)}% da diferença está num dia só: ${diaSemana(diaChave.diaAnterior)} ${shortDate(diaChave.diaAnterior)} contra ${diaSemana(diaChave.dia)} ${shortDate(diaChave.dia)}.` : maiorParte ? `O que mais pesou: ${fraseP(maiorParte)}.` : `${pontos} pontos para olhar.`,
       `${pontos} pontos para olhar, do maior impacto em R$ ao menor.`,
     ],
     corpo: (passo) => (
       <div className="flex flex-col gap-8">
         <div className="acm-sobe">
-          <span className="label">Receita no período</span>
+          <span className="label">Receita dos produtos no período · sem frete e sem cancelados</span>
           <div className="num text-[44px] font-bold leading-none text-ink md:text-[64px]"><Contador valor={recA} /></div>
           <div className="mt-2 text-[18px]"><Delta v={vRec} /> <span className="text-ink-3">contra {money(recB)} · {dif < 0 ? "−" : "+"}{moneyShort(Math.abs(dif))}</span></div>
         </div>
@@ -540,8 +541,8 @@ export function montarSlides(d: Dados): SlideDef[] {
       id: "periodo", kicker: `${n(slides.length)} · O período`,
       titulo: diaChave ? `${diaSemana(diaChave.diaAnterior)} ${shortDate(diaChave.diaAnterior)} vendeu ${moneyShort(diaChave.receitaAnterior ?? 0)}; ${diaSemana(diaChave.dia)} ${shortDate(diaChave.dia)}, ${moneyShort(diaChave.receita ?? 0)}` : vRec == null ? "Como foi o período?" : vRec < 0 ? `Caiu ${pctTxt(Math.abs(vRec), false)}, espalhado pelos dias` : `Subiu ${pctTxt(vRec, false)}, espalhado pelos dias`,
       passos: [
-        "A linha roxa é a receita de cada dia deste período.",
-        diaChave ? `A cinza é a semana anterior. Em ${shortDate(diaChave.diaAnterior)} ela vendeu ${moneyShort(diaChave.receitaAnterior ?? 0)}; em ${shortDate(diaChave.dia)}, ${moneyShort(diaChave.receita ?? 0)}.${semDia != null ? ` Sem esse dia, ${pctTxt(semDia)}.` : ""}` : "A cinza é a semana anterior, no mesmo dia da semana.",
+        "A linha roxa é a receita de cada dia, sem cancelados (aqui o frete cobrado do cliente entra).",
+        diaChave ? `A cinza é o período anterior. Em ${shortDate(diaChave.diaAnterior)} ela vendeu ${moneyShort(diaChave.receitaAnterior ?? 0)}; em ${shortDate(diaChave.dia)}, ${moneyShort(diaChave.receita ?? 0)}.${semDia != null ? ` Sem esse dia, ${pctTxt(semDia)}.` : ""}` : mesmoDia ? "A cinza é o período anterior, no mesmo dia da semana." : "A cinza é o período anterior, dia a dia.",
         top.length ? (doDia.length ? "O que aconteceu nesses dois dias." : "Os pontos amarelos marcam dias em que algo mudou: preço, campanha ou estoque.") : "Nenhum acontecimento registrado nos dias do período.",
       ],
       corpo: (passo) => (

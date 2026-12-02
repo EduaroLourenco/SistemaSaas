@@ -3,7 +3,7 @@ import { clienteServidor } from "@/lib/supabase/servidor";
 import { paginar } from "./paginar";
 import { carregarExclusoes, aplicar } from "./exclusoes";
 import { comissaoUtilizavel } from "./comissao-plausivel";
-import { lerRecorte, noRecorte, recorteParcial, canalDoRecorte } from "@/lib/recorte";
+import { lerRecorte, noRecorte, canaisInteiros } from "@/lib/recorte";
 import { carregarContasRecorte } from "./contas-recorte";
 import { resumirCustosConhecidos, receitasFinanceiras, type CustosConhecidos } from "@/lib/financeiro-resumo";
 
@@ -766,14 +766,9 @@ export async function carregarResultado(
    * inventaria o prejuízo de A. Nesse recorte ela fica de fora, e o
    * resultado é o da operação da conta, sem o rateio que ninguém fez.
    */
-  const parcial = recorteParcial(recorte, contas);
-  const canalDoFiltro = canalDoRecorte(recorte, contas);
+  const inteiros = canaisInteiros(recorte, contas);
   const doCanal = <T extends { canal_id: string | null }>(linhas: T[]) =>
-    parcial
-      ? []
-      : canalDoFiltro
-        ? linhas.filter((l) => l.canal_id === canalDoFiltro)
-        : linhas;
+    inteiros ? linhas.filter((l) => l.canal_id != null && inteiros.has(l.canal_id)) : linhas;
 
   const cancelamentos = doRecorte(
     pedidosRaw as unknown as { total: string | number; canal_id: string; conta_canal_id: string }[]

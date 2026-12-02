@@ -1,14 +1,11 @@
 "use client";
 
-import { Select } from "@/components/ui/controls";
+import { SeletorCanais } from "@/components/ui/seletor-canais";
 import type { GrupoRecorte } from "@/lib/recorte";
 
 /**
- * Seletor de canal e conta.
- *
- * `<select>` nativo com `<optgroup>`: o grupo do Mercado Livre aparece com
- * o título do canal e, dentro dele, "todas as contas" e cada conta. No
- * celular vira a roda nativa do sistema, que é o que o polegar espera.
+ * Seletor de canais e contas no formato da URL: "a,conta:b", vazio é todos.
+ * O link antigo, com um canal só, continua valendo.
  */
 export function SelectRecorte({
   grupos,
@@ -22,29 +19,11 @@ export function SelectRecorte({
   className?: string;
 }) {
   return (
-    <Select
-      value={valor}
-      onChange={(e) => onChange(e.target.value)}
+    <SeletorCanais
+      grupos={grupos}
+      selecionados={valor ? valor.split(",") : []}
+      aoAplicar={(v) => onChange(v.join(","))}
       className={className}
-      aria-label="Canal ou conta"
-    >
-      {grupos.map((g, i) =>
-        g.rotulo ? (
-          <optgroup key={g.rotulo} label={g.rotulo}>
-            {g.opcoes.map((o) => (
-              <option key={o.valor} value={o.valor}>
-                {o.rotulo}
-              </option>
-            ))}
-          </optgroup>
-        ) : (
-          g.opcoes.map((o) => (
-            <option key={o.valor || `todos-${i}`} value={o.valor}>
-              {o.rotulo}
-            </option>
-          ))
-        )
-      )}
-    </Select>
+    />
   );
 }

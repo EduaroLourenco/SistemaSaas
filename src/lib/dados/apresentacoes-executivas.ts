@@ -47,9 +47,10 @@ export async function gerarApresentacao(de: string, ate: string): Promise<Manife
  const linhas=base?.linhas??[];
  const rec=(a:string,b:string)=>linhas.filter(l=>l.data>=a&&l.data<=b);
  const atual=rec(de,ate), antes=rec(ant.de,ant.ate);
- const liquida=(ls:typeof linhas)=>ls.reduce((s,l)=>s+l.receita-l.cancelado,0);
- const bruto=(ls:typeof linhas)=>ls.reduce((s,l)=>s+l.receita,0);
- const pedidos=(ls:typeof linhas)=>ls.reduce((s,l)=>s+l.pedidos-l.pedidosCancelados,0);
+ // A base já vem sem os cancelados (vendas.ts): não tirar de novo.
+ const liquida=(ls:typeof linhas)=>ls.reduce((s,l)=>s+l.receita,0);
+ const bruto=(ls:typeof linhas)=>ls.reduce((s,l)=>s+l.receita+l.cancelado,0);
+ const pedidos=(ls:typeof linhas)=>ls.reduce((s,l)=>s+l.pedidos,0);
  const a=liquida(atual), b=liquida(antes);
  const cobertura = new Set(atual.map(l=>l.data)).size;
  const dias = Math.round((Date.parse(ate)-Date.parse(de))/86400000)+1;

@@ -10,7 +10,8 @@ import { Panel, PanelHeader, Delta } from "@/components/ui/primitives";
 import { StatTile } from "@/components/ui/stat-tile";
 import { ChartTooltip, AXIS, GRID, Legend } from "@/components/ui/chart";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { SeletorCanal } from "@/components/ui/seletor-canal";
+import { SeletorCanais } from "@/components/ui/seletor-canais";
+import { contasDaSelecao, nomeDaSelecao } from "@/lib/selecao-canais";
 import { BarraFiltros, Filtro } from "@/components/layout/barra-filtros";
 import { type Anuncio } from "@/mock";
 import type { DadosPainel } from "@/lib/dados/painel";
@@ -43,8 +44,8 @@ function formatKpi(v: number, f: "money" | "count" | "pct") {
 
 export default function VisaoGeral({ dados }: { dados: DadosPainel }) {
   const [periodo, setPeriodo] = React.useState("30 dias");
-  /** "" = consolidado. Aceita item de canal (`grupo:…`) ou de conta. */
-  const [canalSel, setCanalSel] = React.useState("");
+  /** Vazio = consolidado. Aceita itens de canal (`grupo:…`) e de conta. */
+  const [selecao, setSelecao] = React.useState<string[]>([]);
 
   const {
     canaisSemanas: CANAIS_12_SEMANAS,
@@ -53,7 +54,7 @@ export default function VisaoGeral({ dados }: { dados: DadosPainel }) {
     anuncios: ANUNCIOS,
   } = dados;
 
-  const canalAtual = dados.canaisInfo.find((c) => c.id === canalSel);
+  const nomeSelecao = selecao.length ? nomeDaSelecao(selecao, dados.canaisInfo) : null;
 
   /*
    * Quais slugs de linha o recorte cobre.
@@ -62,11 +63,10 @@ export default function VisaoGeral({ dados }: { dados: DadosPainel }) {
    * mesmo. Nulo quer dizer consolidado, e aí nada é filtrado — que é o
    * comportamento que a tela sempre teve.
    */
-  const idsDoRecorte = React.useMemo(() => {
-    if (!canalSel) return null;
-    const c = dados.canaisInfo.find((x) => x.id === canalSel);
-    return new Set(c?.agrupa?.length ? c.agrupa : [canalSel]);
-  }, [canalSel, dados.canaisInfo]);
+  const idsDoRecorte = React.useMemo(
+    () => contasDaSelecao(selecao, dados.canaisInfo),
+    [selecao, dados.canaisInfo]
+  );
 
   const linhasDoRecorte = React.useMemo(
     () =>
@@ -145,11 +145,13 @@ export default function VisaoGeral({ dados }: { dados: DadosPainel }) {
    * porque é só para montar um link.
    */
   const linkVerTodos = React.useMemo(() => {
-    if (!canalAtual) return "/vendas/skus";
-    if (canalAtual.contaCanalId) return `/vendas/skus?canal=conta:${canalAtual.contaCanalId}`;
-    const canal = dados.canaisDisponiveis.find((c) => c.nome === canalAtual.nome);
-    return canal ? `/vendas/skus?canal=${canal.id}` : "/vendas/skus";
-  }, [canalAtual, dados.canaisDisponiveis]);
+    const partes = selecao.flatMap((id) => {
+      const c = dados.canaisInfo.find((x) => x.id === id);
+      if (c?.contaCanalId) return [`conta:${c.contaCanalId}`];
+      return dados.canaisDisponiveis.filter((x) => x.nome === c?.nome).map((x) => x.id);
+    });
+    return partes.length ? `/vendas/skus?canal=${partes.join(",")}` : "/vendas/skus";
+  }, [selecao, dados.canaisInfo, dados.canaisDisponiveis]);
 
   const colunas: Column<Anuncio>[] = [
     {
@@ -245,17 +247,11 @@ export default function VisaoGeral({ dados }: { dados: DadosPainel }) {
               um canal cobre a queda de outro e a semana parece estável —
               só olhando um por vez dá para responder "quem caiu".
             */}
-            <Filtro rotulo="Canal" composto>
-              <SeletorCanal
-                compact
-                canais={dados.canaisInfo.map((c) => ({
-                  id: c.id,
-                  nome: c.nome,
-                  cor: c.cor,
-                }))}
-                valor={canalSel}
-                onChange={setCanalSel}
-                rotuloTodos="Todos os canais"
+            <Filtro rotulo="Canais" composto>
+              <SeletorCanais
+                grupos={[{ opcoes: dados.canaisInfo.map((c) => ({ valor: c.id, rotulo: c.nome })) }]}
+                selecionados={selecao}
+                aoAplicar={setSelecao}
               />
             </Filtro>
             <Filtro rotulo="Período" composto>
@@ -403,7 +399,7 @@ export default function VisaoGeral({ dados }: { dados: DadosPainel }) {
             <PanelHeader
               title="Participação por canal"
               hint={
-                canalAtual ? "12 semanas · todos os canais" : "12 semanas"
+                nomeSelecao ? "12 semanas · todos os canais" : "12 semanas"
               }
             />
             <div className="h-[190px] xl:h-[140px] px-2 pt-3">
@@ -462,7 +458,7 @@ export default function VisaoGeral({ dados }: { dados: DadosPainel }) {
             <div className="pb-4"><Panel className="min-w-0 overflow-hidden">
             <PanelHeader
               title="Produtos no histórico disponível"
-              hint={canalAtual ? `${canalAtual.nome} · histórico semanal disponível` : "Todos os canais · histórico semanal disponível"}
+              hint={nomeSelecao ? `${nomeSelecao} · histórico semanal disponível` : "Todos os canais · histórico semanal disponível"}
               action={
                 <div className="flex flex-wrap items-center gap-3">
                 <Link href="/produtos" className="inline-flex min-h-11 items-center gap-1 text-[14px] text-ink-2 hover:text-brand">Comparar <ArrowUpRight size={14} aria-hidden="true" /></Link>

@@ -254,16 +254,32 @@ export async function carregarAcompanhamento(de: string, ate: string, anterior?:
   const canc = { antes: { receita: 0, cancelado: 0, pedidos: 0, pedidosCancelados: 0 }, agora: { receita: 0, cancelado: 0, pedidos: 0, pedidosCancelados: 0 } };
   for (const l of mantidas) {
     const x = somaDia.get(l.data) ?? { receita: 0, visitas: 0 };
-    x.receita += Number(l.receita ?? 0);
+    // Sem cancelados, como os totais do mesmo slide.
+    x.receita += Number(l.receita ?? 0) - Number(l.valor_cancelado ?? 0);
     x.visitas += Number(l.visitas ?? 0);
     somaDia.set(l.data, x);
     const lado = l.data >= de && l.data <= ate ? canc.agora : l.data >= deAnterior && l.data <= ateAnterior ? canc.antes : null;
     if (lado) {
-      lado.receita += Number(l.receita ?? 0);
+      lado.receita += Number(l.receita ?? 0) - Number(l.valor_cancelado ?? 0);
       lado.cancelado += Number(l.valor_cancelado ?? 0);
       lado.pedidos += Number(l.pedidos ?? 0);
       lado.pedidosCancelados += Number(l.pedidos_cancelados ?? 0);
     }
+  }
+
+  /*
+   * Pedido com dois produtos contava duas vezes na soma por produto, e a
+   * visita só vinha dos anúncios que entram nela: pedidos, visitas e conversão
+   * do canal vêm das vendas diárias, como no Dia e no Anual.
+   */
+  for (const k of ["antes", "agora"] as const) {
+    const [i, f] = k === "agora" ? [de, ate] : [deAnterior, ateAnterior];
+    const ls = mantidas.filter((l) => l.data >= i && l.data <= f);
+    if (!ls.length) continue;
+    const t = totais[k], validos = (l: (typeof ls)[number]) => Number(l.pedidos ?? 0) - Number(l.pedidos_cancelados ?? 0);
+    t.pedidos = ls.reduce((s, l) => s + validos(l), 0);
+    t.visitas = ls.reduce((s, l) => s + Number(l.visitas ?? 0), 0) || null;
+    t.conversao = t.visitas ? (ls.reduce((s, l) => s + (Number(l.visitas) > 0 ? validos(l) : 0), 0) * 100) / t.visitas : null;
   }
 
   /* Reputação: o último retrato de cada conta em cada período. */

@@ -469,12 +469,12 @@ export default function CustosCliente({
             onChange={(e) => aplicarRecorte("fim", e.target.value)}
             className="w-[150px]"
           />
-          </label><label>Canal<SelectRecorte
+          </label><div className="grid gap-1.5 text-[14px] text-ink-2">Canais<SelectRecorte
             grupos={opcoes}
             valor={canalId}
             onChange={(v) => aplicarRecorte("canal", v)}
             className="w-[240px]"
-          /></label>
+          /></div>
           <small>
             O recorte muda o praticado. O cadastro é do produto e não muda.
           </small>

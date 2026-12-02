@@ -48,6 +48,8 @@ export type MesAnual = {
   ads: number;
   pedidosCancelados: number;
   valorCancelado: number;
+  /** Pedidos de conta com visita medida: o numerador da conversão. */
+  pedidosComVisita?: number;
   meta: number;
   /**
    * Receita líquida só dos canais que têm meta no mês. É contra ela que o
@@ -163,6 +165,7 @@ export function somar(
       ...acc,
       receita: c2(acc.receita + m.receita),
       pedidos: acc.pedidos + m.pedidos,
+      pedidosComVisita: (acc.pedidosComVisita ?? 0) + comVisita(m),
       visitas: acc.visitas + m.visitas,
       ads: c2(acc.ads + m.ads),
       pedidosCancelados: acc.pedidosCancelados + m.pedidosCancelados,
@@ -263,19 +266,25 @@ export type DerivadoMes = {
   tacos: number;
   /** % da receita */
   pctCancelado: number;
-  receitaLiquida: number;
+  /** Com os cancelados. `receita` já vem sem eles. */
+  receitaBruta: number;
   /** % da meta */
   pctMeta: number;
   gapMeta: number;
 };
 
+/** Mês sem visita não entra na conversão, nem no total do ano. */
+function comVisita(m: MesAnual): number {
+  return m.pedidosComVisita ?? (m.visitas ? m.pedidos : 0);
+}
+
 export function derivar(m: MesAnual): DerivadoMes {
   return {
     ticket: m.pedidos ? m.receita / m.pedidos : 0,
-    conversao: m.visitas ? (m.pedidos / m.visitas) * 100 : 0,
+    conversao: m.visitas ? (comVisita(m) / m.visitas) * 100 : 0,
     tacos: m.receita ? (m.ads / m.receita) * 100 : 0,
-    pctCancelado: m.receita ? (m.valorCancelado / m.receita) * 100 : 0,
-    receitaLiquida: c2(m.receita - m.valorCancelado),
+    pctCancelado: m.receita + m.valorCancelado ? (m.valorCancelado / (m.receita + m.valorCancelado)) * 100 : 0,
+    receitaBruta: c2(m.receita + m.valorCancelado),
     pctMeta: m.meta ? (baseMeta(m) / m.meta) * 100 : 0,
     gapMeta: c2(baseMeta(m) - m.meta),
   };
@@ -283,5 +292,5 @@ export function derivar(m: MesAnual): DerivadoMes {
 
 /** O realizado que se compara com a meta: líquido e só de canal com meta. */
 export function baseMeta(m: MesAnual): number {
-  return m.receitaMeta ?? m.receita - m.valorCancelado;
+  return m.receitaMeta ?? m.receita;
 }

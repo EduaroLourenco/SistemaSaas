@@ -11,6 +11,7 @@
  *
  *   ?canal=<uuid do canal>        o canal inteiro, todas as contas
  *   ?canal=conta:<uuid da conta>  uma conta
+ *   ?canal=<a>,conta:<b>          vários, somados
  *
  * Um parâmetro e não dois porque os dois nunca valem juntos — e porque os
  * links antigos, que já mandavam o uuid do canal, continuam funcionando.
@@ -19,7 +20,8 @@
  * montar o seletor e rotular o que está filtrado.
  */
 
-export type Recorte = { canalId?: string; contaCanalId?: string };
+/** `varios` só existe com dois ou mais itens; aí a linha entra se couber em QUALQUER um. */
+export type Recorte = { canalId?: string; contaCanalId?: string; varios?: Recorte[] };
 
 export type ContaDoRecorte = {
   contaId: string;
@@ -34,7 +36,9 @@ export type GrupoRecorte = { rotulo?: string; opcoes: OpcaoRecorte[] };
 const PREFIXO_CONTA = "conta:";
 
 export function lerRecorte(valor?: string | null): Recorte {
-  const v = (valor ?? "").trim();
+  const partes = [...new Set((valor ?? "").split(",").map((p) => p.trim()).filter(Boolean))];
+  if (partes.length > 1) return { varios: partes.map((p) => lerRecorte(p)) };
+  const v = partes[0];
   if (!v) return {};
   if (v.startsWith(PREFIXO_CONTA)) {
     const id = v.slice(PREFIXO_CONTA.length);
@@ -44,6 +48,7 @@ export function lerRecorte(valor?: string | null): Recorte {
 }
 
 export function valorRecorte(r: Recorte): string {
+  if (r.varios) return r.varios.map(valorRecorte).join(",");
   if (r.contaCanalId) return PREFIXO_CONTA + r.contaCanalId;
   return r.canalId ?? "";
 }
@@ -58,6 +63,7 @@ export function noRecorte(
   r: Recorte,
   linha: { canalId?: string | null; contaCanalId?: string | null }
 ): boolean {
+  if (r.varios) return r.varios.some((x) => noRecorte(x, linha));
   if (r.contaCanalId) return linha.contaCanalId === r.contaCanalId;
   if (r.canalId) return linha.canalId === r.canalId;
   return true;
@@ -76,6 +82,7 @@ export function contasNoCanal(contas: ContaDoRecorte[], canalId: string): number
 
 /** O recorte é uma conta que divide o canal com outra? */
 export function recorteParcial(r: Recorte, contas: ContaDoRecorte[]): boolean {
+  if (r.varios) return r.varios.some((x) => recorteParcial(x, contas));
   if (!r.contaCanalId) return false;
   const conta = contas.find((c) => c.contaId === r.contaCanalId);
   return conta ? contasNoCanal(contas, conta.canalId) > 1 : false;
@@ -86,6 +93,22 @@ export function canalDoRecorte(r: Recorte, contas: ContaDoRecorte[]): string | u
   if (r.canalId) return r.canalId;
   if (r.contaCanalId) return contas.find((c) => c.contaId === r.contaCanalId)?.canalId;
   return undefined;
+}
+
+/**
+ * Os canais que o recorte cobre POR INTEIRO; nulo quando não há recorte.
+ * Serve ao que é gravado por canal (despesa, meta) e não se divide por conta.
+ */
+export function canaisInteiros(r: Recorte, contas: ContaDoRecorte[]): Set<string> | null {
+  if (!r.varios && !r.canalId && !r.contaCanalId) return null;
+  const inteiros = new Set(
+    contas.map((c) => c.canalId).filter((canalId) =>
+      contas.filter((c) => c.canalId === canalId)
+        .every((c) => noRecorte(r, { canalId, contaCanalId: c.contaId }))
+    )
+  );
+  for (const x of r.varios ?? [r]) if (x.canalId) inteiros.add(x.canalId);
+  return inteiros;
 }
 
 /**
@@ -144,6 +167,7 @@ export function nomeRecorte(
   contas: ContaDoRecorte[],
   rotuloTodos = "Todos os canais"
 ): string {
+  if (r.varios) return r.varios.map((x) => nomeRecorte(x, contas, rotuloTodos)).join(" + ");
   if (r.contaCanalId) {
     const c = contas.find((x) => x.contaId === r.contaCanalId);
     if (!c) return rotuloTodos;

@@ -6,6 +6,7 @@ import { temColunaFamilia } from "./coluna-familia";
 import { carregarBaseMargem, agregar } from "./margem";
 import { carregarContasRecorte } from "./contas-recorte";
 import { lerRecorte, noRecorte, opcoesRecorte, type GrupoRecorte } from "@/lib/recorte";
+import { janelaAnterior, type FatoAds } from "@/lib/trafego-grupos";
 import { conferirInvestimento, periodoTrafego } from "@/lib/trafego-pago-filtros";
 import { classificarOportunidades, type LinhaOportunidade, type Referencias } from "./trafego-oportunidades";
 import { situacaoDeCatalogo, type SituacaoDisputa } from "./disputa-catalogo";
@@ -241,6 +242,10 @@ export type DadosTrafegoPago = {
    */
   oportunidades: LinhaOportunidade[];
   referencias: Referencias | null;
+  /** Um anúncio dentro de uma campanha: a base das visões por conta, SKU e campanha. */
+  fatos: FatoAds[];
+  /** Os mesmos fatos na janela anterior de igual tamanho; vazio quando ela não foi lida. */
+  fatosAntes: FatoAds[];
 };
 
 export async function carregarTrafegoPago(
@@ -272,7 +277,7 @@ export async function carregarTrafegoPago(
       sb
         .from("anuncio_ads")
         .select(
-          "codigo_externo,conta_canal_id,campanha,inicio,fim,impressoes,cliques,investimento,receita,receita_direta,receita_indireta,status"
+          "codigo_externo,conta_canal_id,campanha,inicio,fim,impressoes,cliques,investimento,receita,receita_direta,receita_indireta,vendas_diretas,vendas_indiretas,status"
         )
         .order("inicio")
     ),
@@ -288,7 +293,7 @@ export async function carregarTrafegoPago(
     paginar(() =>
       sb
         .from("vendas_diarias")
-        .select("data,investimento_ads,receita_ads,receita,canal_id,conta_canal_id")
+        .select("data,investimento_ads,receita_ads,receita,valor_cancelado,canal_id,conta_canal_id")
         .order("data")
     ),
     carregarContasRecorte(),
@@ -296,7 +301,7 @@ export async function carregarTrafegoPago(
 
   type Diaria = {
     data: string; investimento_ads: string | number | null; receita_ads: string | number | null;
-    receita: string | number | null; canal_id: string | null; conta_canal_id: string | null;
+    receita: string | number | null; valor_cancelado: string | number | null; canal_id: string | null; conta_canal_id: string | null;
   };
   const diarias = (diariasRaw as unknown as Diaria[]).filter((d) =>
     noRecorte(r, { canalId: d.canal_id, contaCanalId: d.conta_canal_id })
@@ -312,7 +317,7 @@ export async function carregarTrafegoPago(
     x.midiaInformada = x.midiaInformada || d.investimento_ads != null;
     x.investimento += n(d.investimento_ads);
     x.receitaAds += n(d.receita_ads);
-    x.receita += n(d.receita);
+    x.receita += n(d.receita) - n(d.valor_cancelado);
     porDia.set(data, x);
   }
   const serie = [...porDia.values()]
@@ -331,6 +336,8 @@ export async function carregarTrafegoPago(
     receita: string | number;
     receita_direta: string | number;
     receita_indireta: string | number;
+    vendas_diretas: number | null;
+    vendas_indiretas: number | null;
     /** Estado do anúncio dentro da campanha, da API do canal. Nulo em linha vinda de planilha. */
     status: string | null;
   };
@@ -348,6 +355,8 @@ export async function carregarTrafegoPago(
       conferencia: null,
       oportunidades: [],
       referencias: null,
+      fatos: [],
+      fatosAntes: [],
     };
   }
 
@@ -412,7 +421,7 @@ export async function carregarTrafegoPago(
    * um canal escolhido seria inventar.
    */
   const dentro = (codigo: string) => {
-    if (!r.canalId && !r.contaCanalId) return true;
+    if (!recorte) return true;
     const a = info.get(codigo);
     const contaId = contaDoAnuncio.get(codigo);
     return noRecorte(r, { canalId: a?.canal_id ?? contas.get(contaId ?? "")?.canalId, contaCanalId: contaId });
@@ -432,6 +441,8 @@ export async function carregarTrafegoPago(
       conferencia: null,
       oportunidades: [],
       referencias: null,
+      fatos: [],
+      fatosAntes: [],
     };
   }
 
@@ -446,6 +457,20 @@ export async function carregarTrafegoPago(
   /* ── O intervalo que a mídia cobre define a janela da margem ── */
 
   const [inicio, fim] = escolhida.split("|");
+
+  const anterior = janelaAnterior(escolhida, janelas);
+  const fato = (a: Ads): FatoAds => ({
+    mlb: a.codigo_externo,
+    sku: info.get(a.codigo_externo)?.sku_canal ?? "",
+    conta: nomeConta(a.codigo_externo),
+    campanha: a.campanha,
+    impressoes: n(a.impressoes),
+    cliques: n(a.cliques),
+    investimento: n(a.investimento),
+    receita: n(a.receita),
+    vendas: n(a.vendas_diretas) + n(a.vendas_indiretas),
+    vendasDiretas: n(a.vendas_diretas),
+  });
 
   const idsContasRelatorio = new Set(noCanal.filter((a) => `${a.inicio}|${a.fim}` === escolhida).map((a) => contaDoAnuncio.get(a.codigo_externo)).filter((v): v is string => Boolean(v)));
   const contaNaoIdentificada = ads.some((a) => !contaDoAnuncio.has(a.codigo_externo));
@@ -798,6 +823,8 @@ export async function carregarTrafegoPago(
     conferencia,
     oportunidades,
     referencias,
+    fatos: ads.map(fato),
+    fatosAntes: (anterior ? noCanal.filter((a) => `${a.inicio}|${a.fim}` === anterior) : []).filter((a) => a.impressoes > 0 || a.cliques > 0).map(fato),
   };
 }
 

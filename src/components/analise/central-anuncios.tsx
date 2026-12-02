@@ -39,6 +39,28 @@ const dataCurta = (d: string, hoje: string) => d.slice(0,4) === hoje.slice(0,4) 
 const faixa = (p: Periodo, hoje: string) => p.de === p.ate ? dataCurta(p.de,hoje) : `${dataCurta(p.de,hoje)} – ${dataCurta(p.ate,hoje)}`;
 const taxa = (t: Totais | null) => t?.visitas ? t.vendasComVisita / t.visitas * 100 : null;
 
+/**
+ * As duas datas do período.
+ *
+ * Só vale quando as duas fazem sentido juntas. Antes, uma inicial depois da
+ * final (até no meio da digitação: "3" de "30" é dia 03) trocava as duas de
+ * lugar, e a tela somava um período que ninguém pediu.
+ */
+function Datas({ periodo, aoMudar, min, max, rotulos }: { periodo: Periodo; aoMudar: (p: Periodo) => void; min: string | null; max: string; rotulos: [string, string] }) {
+  const [rascunho, setRascunho] = React.useState(periodo);
+  React.useEffect(() => setRascunho({ de: periodo.de, ate: periodo.ate }), [periodo.de, periodo.ate]);
+  const mudar = (p: Periodo) => {
+    setRascunho(p);
+    if (p.de <= p.ate && p.ate <= max && p.de >= "2000" && periodoValido(p.de, p.ate)) aoMudar(p);
+  };
+  const pendente = rascunho.de !== periodo.de || rascunho.ate !== periodo.ate;
+  return <>
+    <input type="date" aria-label={rotulos[0]} min={min ?? undefined} max={max} value={rascunho.de} onChange={e => mudar({ ...rascunho, de: e.target.value })}/>
+    <input type="date" aria-label={rotulos[1]} min={min ?? undefined} max={max} value={rascunho.ate} onChange={e => mudar({ ...rascunho, ate: e.target.value })}/>
+    {pendente && <small role="status" className="col-span-2 text-[12px] text-warn">{rascunho.de && rascunho.ate && rascunho.de > rascunho.ate ? "A inicial está depois da final" : "Complete as duas datas"}. Os números ainda são de {faixa(periodo, max)}.</small>}
+  </>;
+}
+
 /** A comparação de um número: variação e o valor de antes, que dá o tamanho dela. */
 function Variacao({ atual, antes, formato, motivo }: { atual: number | null; antes: number | null; formato: (v: number) => string; motivo?: string }) {
   if (motivo) return <small className="ads-var">{motivo}</small>;
@@ -171,8 +193,8 @@ export default function CentralAnuncios({ dados, inicial }: { dados: DadosAnalis
     <PageHeader title="Anúncios" breadcrumb="Mercado Livre" areaNavigation={false} actions={<><Button onClick={()=>setFiltros(true)}><SlidersHorizontal size={16}/>Filtros{[conta,tipo,status].filter(Boolean).length>0?` (${[conta,tipo,status].filter(Boolean).length})`:""}</Button><Button className="hidden md:inline-flex" onClick={exportar} disabled={!filtrados.length}><Download size={16}/>CSV</Button></>} />
     <PageBody className="ads-center">
       <div className="ads-period">
-        <div role="group" aria-label="Período"><span>Período</span><div className="ads-chips">{atalhos.map(x=><button type="button" key={x.id} aria-pressed={x.de===recorte.de&&x.ate===recorte.ate} onClick={()=>mudarPeriodo({de:x.de,ate:x.ate})}>{x.nome}</button>)}</div><div className="ads-dates"><input type="date" aria-label="Data inicial" min={dados.primeiraData??undefined} max={dados.hoje} value={recorte.de} onChange={e=>{const p=periodoValido(e.target.value,recorte.ate);if(p)mudarPeriodo(p);}}/><input type="date" aria-label="Data final" min={dados.primeiraData??undefined} max={dados.hoje} value={recorte.ate} onChange={e=>{const p=periodoValido(recorte.de,e.target.value);if(p)mudarPeriodo(p);}}/></div></div>
-        <div role="group" aria-label="Comparar com"><span>Comparar com</span><div className="ads-chips">{MODOS.map(x=><button type="button" key={x.id} aria-pressed={modo===x.id} onClick={()=>mudarModo(x.id)}>{x.nome}</button>)}</div>{modo==="livre"&&livre&&<div className="ads-dates"><input type="date" aria-label="Início da comparação" min={dados.primeiraData??undefined} max={dados.hoje} value={livre.de} onChange={e=>{const p=periodoValido(e.target.value,livre.ate);if(p)mudarLivre(p);}}/><input type="date" aria-label="Fim da comparação" min={dados.primeiraData??undefined} max={dados.hoje} value={livre.ate} onChange={e=>{const p=periodoValido(livre.de,e.target.value);if(p)mudarLivre(p);}}/></div>}</div>
+        <div role="group" aria-label="Período"><span>Período</span><div className="ads-chips">{atalhos.map(x=><button type="button" key={x.id} aria-pressed={x.de===recorte.de&&x.ate===recorte.ate} onClick={()=>mudarPeriodo({de:x.de,ate:x.ate})}>{x.nome}</button>)}</div><div className="ads-dates"><Datas periodo={recorte} aoMudar={mudarPeriodo} min={dados.primeiraData} max={dados.hoje} rotulos={["Data inicial","Data final"]}/></div></div>
+        <div role="group" aria-label="Comparar com"><span>Comparar com</span><div className="ads-chips">{MODOS.map(x=><button type="button" key={x.id} aria-pressed={modo===x.id} onClick={()=>mudarModo(x.id)}>{x.nome}</button>)}</div>{modo==="livre"&&livre&&<div className="ads-dates"><Datas periodo={livre} aoMudar={mudarLivre} min={dados.primeiraData} max={dados.hoje} rotulos={["Início da comparação","Fim da comparação"]}/></div>}</div>
       </div>
       <div className="ads-context"><span>{periodo}{recorte.ate>=dados.hoje?" · hoje parcial":""}{base?` × ${faixa(base,dados.hoje)}`:""}{base&&!baseInteira&&dados.primeiraData?` · sem dado antes de ${dataCurta(dados.primeiraData,dados.hoje)}`:""}</span><span>{conta || "Todas as contas"}</span><details><summary>Ferramentas</summary><nav><Link href="/anuncios/tipo">Clássico e Premium</Link><Link href="/anuncios/catalogo">Catálogo</Link><Link href="/anuncios/preco-ideal">Preço de referência</Link><Link href="/anuncios/trafego-pago">Tráfego pago</Link><Link href="/importar">Importar dados</Link><button type="button" onClick={exportar} disabled={!filtrados.length}>Exportar CSV</button></nav></details></div>
       <div className="ads-summary-box"><div className="ads-summary" aria-label="Totais dos resultados filtrados">

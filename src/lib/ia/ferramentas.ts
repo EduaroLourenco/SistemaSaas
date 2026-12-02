@@ -418,7 +418,7 @@ async function vendas(a: {
       receita: r2(g.receita),
       valorCancelado: r2(g.valorCancelado),
       receitaLiquida: r2(g.receita - g.valorCancelado),
-      ticketMedio: g.pedidos ? r2(g.receita / g.pedidos) : 0,
+      ticketMedio: g.pedidos > g.cancelados ? r2((g.receita - g.valorCancelado) / (g.pedidos - g.cancelados)) : 0,
       taxaCancelamento: g.receita ? r2((g.valorCancelado * 100) / g.receita) : 0,
     }))
     .sort((x, y) =>

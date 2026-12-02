@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { GrupoRecorte } from "@/lib/recorte";
 
 /* ══ Seletor de vários canais ══════════════════════════════════
@@ -14,15 +15,21 @@ export function SeletorCanais({
   grupos,
   selecionados,
   aoAplicar,
+  rotuloTodos = "Todos os canais",
+  className,
 }: {
   grupos: GrupoRecorte[];
   selecionados: string[];
   aoAplicar: (valores: string[]) => void;
+  rotuloTodos?: string;
+  className?: string;
 }) {
   const [aberto, setAberto] = React.useState(false);
   const [marcados, setMarcados] = React.useState<string[]>(selecionados);
   const caixa = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => setMarcados(selecionados), [selecionados]);
+  // Pela chave, não pela lista: quem monta a lista na hora não pode apagar as marcas a cada desenho.
+  const chave = selecionados.join(",");
+  React.useEffect(() => setMarcados(chave ? chave.split(",") : []), [chave]);
   React.useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => {
@@ -41,9 +48,9 @@ export function SeletorCanais({
   const nome = (v: string) => todas.find((o) => o.valor === v)?.rotulo ?? v;
   const rotulo =
     selecionados.length === 0
-      ? "Todos os canais"
-      : selecionados.length === 1
-        ? nome(selecionados[0])
+      ? rotuloTodos
+      : selecionados.length <= 2
+        ? selecionados.map(nome).join(" + ")
         : `${selecionados.length} canais`;
   const alternar = (v: string) =>
     setMarcados((m) => (m.includes(v) ? m.filter((x) => x !== v) : [...m, v]));
@@ -52,10 +59,10 @@ export function SeletorCanais({
     <div ref={caixa} className="relative">
       <button
         type="button"
-        onClick={() => setAberto((v) => !v)}
+        onClick={() => { setMarcados(selecionados); setAberto((v) => !v); }}
         aria-haspopup="dialog"
         aria-expanded={aberto}
-        className="flex h-10 w-[260px] max-w-full items-center justify-between gap-2 rounded-r1 border border-line-2 bg-panel px-3 text-[13px] text-ink"
+        className={cn("flex h-10 w-[260px] max-w-full items-center justify-between gap-2 rounded-r1 border border-line-2 bg-panel px-3 text-[13px] text-ink max-md:h-11", className)}
       >
         <span className="truncate">{rotulo}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-ink-3" />

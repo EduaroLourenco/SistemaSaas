@@ -3,6 +3,7 @@ import { clienteServidor } from "@/lib/supabase/servidor";
 import { paginar } from "./paginar";
 import { carregarTarifasCobradas } from "./tarifa-cobrada";
 import { carregarFormulaBase } from "./formula-base";
+import { carregarExclusoes, estaExcluido } from "./exclusoes";
 import { carregarVitrineSemanal } from "./vitrine-semanal";
 import type { Anuncio } from "@/lib/analise";
 import type { DiaMovimento } from "@/lib/periodo-anuncios";
@@ -81,7 +82,7 @@ function precoDeTabela(
 export async function carregarAnalise(): Promise<DadosAnalise> {
   const sb = await clienteServidor();
 
-  const [visitas, itens, tarifas, base, vitrine, cadastro] = await Promise.all([
+  const [visitas, itens, tarifas, base, vitrine, cadastro, exclusoes] = await Promise.all([
     paginar(() =>
       sb
         .from("anuncio_desempenho_diario")
@@ -96,7 +97,7 @@ export async function carregarAnalise(): Promise<DadosAnalise> {
     paginar(() =>
       sb
         .from("pedido_itens")
-        .select("codigo_externo,quantidade,preco_unitario,pedidos!inner(data,cancelado)")
+        .select("codigo_externo,quantidade,preco_unitario,pedidos!inner(data,cancelado,canal_id,conta_canal_id)")
         .eq("pedidos.cancelado", false)
         .ilike("codigo_externo", "MLB%")
     ),
@@ -104,6 +105,7 @@ export async function carregarAnalise(): Promise<DadosAnalise> {
     carregarFormulaBase(),
     carregarVitrineSemanal(sb),
     paginar(() => sb.from("anuncios").select("codigo_externo,titulo,sku_canal,tipo,status,estoque,preco_atual,sincronizado_em,contas_canal(id,nome)").ilike("codigo_externo", "MLB%").order("codigo_externo")),
+    carregarExclusoes(),
   ]);
 
   /* Hoje no fuso de São Paulo, não no do servidor. */
@@ -123,8 +125,10 @@ export async function carregarAnalise(): Promise<DadosAnalise> {
   for (const v of visitas as unknown as { data: string; visitas: number; anuncios: { codigo_externo: string } | null }[]) {
     if (v.anuncios) diaDe(v.anuncios.codigo_externo.toUpperCase(), v.data.slice(0, 10))[1] = v.visitas;
   }
-  for (const it of itens as unknown as { codigo_externo: string; quantidade: number; preco_unitario: number; pedidos: { data: string } | null }[]) {
+  for (const it of itens as unknown as { codigo_externo: string; quantidade: number; preco_unitario: number; pedidos: { data: string; canal_id: string; conta_canal_id: string } | null }[]) {
     if (!it.pedidos?.data) continue;
+    // Dia que o dono tirou da análise sai daqui também, como nas telas de vendas.
+    if (estaExcluido({ data: it.pedidos.data, canalId: it.pedidos.canal_id, contaCanalId: it.pedidos.conta_canal_id }, exclusoes)) continue;
     const dia = diaDe(it.codigo_externo.toUpperCase(), it.pedidos.data.slice(0, 10));
     const unidades = Number(it.quantidade) || 0;
     dia[2] += unidades;

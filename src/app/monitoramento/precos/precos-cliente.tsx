@@ -4,7 +4,7 @@ import * as React from "react";
 import { PageHeader, PageBody } from "@/components/layout/app-shell";
 import { OperationMethod } from "@/components/analise/operation-layout";
 import { Panel, PanelHeader, Badge } from "@/components/ui/primitives";
-import { SeletorCanal } from "@/components/ui/seletor-canal";
+import { SeletorCanais } from "@/components/ui/seletor-canais";
 import { SemFonte } from "@/components/ui/sem-fonte";
 import { Segmented } from "@/components/ui/controls";
 import { AXIS, GRID } from "@/components/ui/chart";
@@ -74,7 +74,7 @@ const CORES_CURVA: Record<string, "up" | "brand" | "neutral"> = {
 };
 
 export default function MonitoramentoPrecos({ dados }: { dados: DadosPrecos }) {
-  const [canal, setCanal] = React.useState("");
+  const [canais, setCanais] = React.useState<string[]>([]);
   const [curva, setCurva] = React.useState("todas");
   const [busca, setBusca] = React.useState("");
   const [aberto, setAberto] = React.useState<string | null>(null);
@@ -87,7 +87,7 @@ export default function MonitoramentoPrecos({ dados }: { dados: DadosPrecos }) {
     const q = busca.trim().toLowerCase();
     return dados.skus
       .map((s) =>
-        canal ? { ...s, vendas: s.vendas.filter((v) => v.canalId === canal) } : s
+        canais.length ? { ...s, vendas: s.vendas.filter((v) => canais.includes(v.canalId)) } : s
       )
       .filter((s) => s.vendas.length)
       .filter((s) => curva === "todas" || s.curva === curva)
@@ -98,7 +98,7 @@ export default function MonitoramentoPrecos({ dados }: { dados: DadosPrecos }) {
           s.titulo.toLowerCase().includes(q) ||
           s.anuncios.some((a) => a.mlb.toLowerCase().includes(q))
       );
-  }, [dados.skus, canal, curva, busca]);
+  }, [dados.skus, canais, curva, busca]);
 
   const selecionado = React.useMemo(
     () => filtrados.find((s) => s.sku === aberto) ?? null,
@@ -166,7 +166,11 @@ export default function MonitoramentoPrecos({ dados }: { dados: DadosPrecos }) {
         breadcrumb="Monitoramento"
         filters={
           <>
-            <SeletorCanal canais={dados.canais} valor={canal} onChange={setCanal} />
+            <SeletorCanais
+              grupos={[{ opcoes: dados.canais.map((c) => ({ valor: c.id, rotulo: c.nome })) }]}
+              selecionados={canais}
+              aoAplicar={setCanais}
+            />
             <Segmented
               options={[
                 { value: "todas", label: "Todas" },

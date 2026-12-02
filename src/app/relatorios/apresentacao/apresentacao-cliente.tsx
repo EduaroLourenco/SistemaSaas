@@ -20,7 +20,7 @@ import {
 } from "recharts";
 import { Play, ChevronLeft, ChevronRight, X, Presentation } from "lucide-react";
 
-import { SeletorCanal } from "@/components/ui/seletor-canal";
+import { SeletorCanais } from "@/components/ui/seletor-canais";
 import { TrocaRoteiro } from "./troca-roteiro";
 import { montarRoteiro, type Slide } from "@/lib/roteiro";
 import type { DadosApresentacao } from "@/lib/dados/apresentacao";
@@ -28,8 +28,8 @@ import type { DadosApresentacao } from "@/lib/dados/apresentacao";
 
 /** Recortes prontos. "Personalizada" abre o calendário. */
 const FORMATOS: { value: FormatoDeck; label: string; descricao: string }[] = [
-  { value: "diaria", label: "Diária", descricao: "O último dia com movimento, contra o mesmo dia da semana anterior." },
-  { value: "semanal", label: "Semanal", descricao: "Os últimos 7 dias, contra os 7 anteriores." },
+  { value: "diaria", label: "Diária", descricao: "O último dia fechado (sem hoje), contra o mesmo dia da semana anterior." },
+  { value: "semanal", label: "Semanal", descricao: "Os últimos 7 dias fechados (sem hoje), contra os 7 anteriores." },
   { value: "mensal", label: "Mensal", descricao: "Último mês civil fechado com dados, comparado ao mês civil anterior." },
   { value: "personalizada", label: "Personalizada", descricao: "Escolha o intervalo — a comparação é com o período de mesmo tamanho logo antes." },
 ];
@@ -51,7 +51,7 @@ function recuar(iso: string, dias: number) {
 
 export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
   const [formato, setFormato] = React.useState<FormatoDeck>("semanal");
-  const [canal, setCanal] = React.useState("");
+  const [canais, setCanais] = React.useState<string[]>([]);
   const [emTelaCheia, setEmTelaCheia] = React.useState(false);
 
   /*
@@ -87,10 +87,10 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
             dados.canais,
             intervalo.de,
             intervalo.ate,
-            canal || undefined,
+            canais,
             formato === "mensal" && intervalo.de ? { de: new Date(Date.parse(intervalo.de + "T00:00:00Z") - 86400000).toISOString().slice(0, 7) + "-01", ate: recuar(intervalo.de, 1) } : undefined
           ),
-    [dados, intervalo, canal, formato]
+    [dados, intervalo, canais, formato]
   );
 
   const [selecionados, setSelecionados] = React.useState<string[]>([]);
@@ -151,7 +151,7 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
 
       <PageBody className="presentation-workspace">
         <div className="flex flex-wrap items-center gap-3">
-          <SeletorCanal canais={dados.canais} valor={canal} onChange={setCanal} />
+          <SeletorCanais grupos={[{ opcoes: dados.canais.map((c) => ({ valor: c.id, rotulo: c.nome })) }]} selecionados={canais} aoAplicar={setCanais} />
           {formato === "personalizada" && <><input aria-label="Data inicial" type="date" min={dados.primeiraData} max={dados.ultimaData} value={de} onChange={e => { if (e.target.value) setDe(e.target.value); }} /><input aria-label="Data final" type="date" min={dados.primeiraData} max={dados.ultimaData} value={ate} onChange={e => { if (e.target.value) setAte(e.target.value); }} /></>}
         </div>
         <div className="border-b border-line pb-4">

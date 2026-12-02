@@ -1,3 +1,4 @@
+import { contasDaSelecao, nomeDaSelecao } from "@/lib/selecao-canais";
 import type { LinhaDia, CanalInfo } from "./periodo";
 import { ticketMedio } from "./ticket";
 
@@ -101,7 +102,8 @@ export function montarRoteiro(
   canais: CanalInfo[],
   de: string,
   ate: string,
-  canal?: string,
+  /** Ids escolhidos no seletor; vazio é todos. */
+  selecao: string[] = [],
   comparacao?: { de: string; ate: string }
 ): Slide[] {
   // Um dia só se compara com o mesmo dia da semana anterior: sábado não se parece com sexta.
@@ -112,19 +114,16 @@ export function montarRoteiro(
    * conta; o grupo "Mercado Livre" existe só no seletor. Comparar o id do
    * grupo com o da linha zerava a apresentação inteira do canal.
    */
-  const escolhido = canal
-    ? (canais.find((c) => c.id === canal) as { agrupa?: string[] } | undefined)
-    : undefined;
-  const alvo = canal ? (escolhido?.agrupa ?? [canal]) : undefined;
+  const contas = contasDaSelecao(selecao, canais);
+  const alvo = contas ? [...contas] : undefined;
   const a = somar(linhas, de, ate, alvo);
   const b = somar(linhas, ant.de, ant.ate, alvo);
 
-  const nomeCanal = canal ? canais.find((c) => c.id === canal)?.nome : null;
-  const escopo = nomeCanal ?? "todos os canais";
+  const escopo = selecao.length ? nomeDaSelecao(selecao, canais) : "todos os canais";
 
   /* ── séries ── */
 
-  const ticket = (t: Soma) => ticketMedio(t.receita, t.cancelado, t.pedidos, t.pedidosCancelados);
+  const ticket = (t: Soma) => ticketMedio(t.receita, 0, t.pedidos, 0);
   const conv = (t: Soma) => t.visitas > 0 ? (t.pedidosComVisita * 100) / t.visitas : null;
   const tacos = (t: Soma) => t.receita > 0 ? (t.ads * 100) / t.receita : null;
   const datas = [...new Set(linhas.filter(l => l.data >= de && l.data <= ate && (!alvo || alvo.includes(l.canalId))).map(l => l.data))].sort();
@@ -165,7 +164,7 @@ export function montarRoteiro(
     if (!a.receita) return "Sem receita registrada no período.";
     if (!b.receita) return `${brl(a.receita)} em ${escopo}. Sem período anterior comparável.`;
     const lider = puxaram[0];
-    if (!lider || canal) return `Receita ${movimento(variacao(a.receita, b.receita))} contra o período anterior.`;
+    if (!lider || selecao.length) return `Receita ${movimento(variacao(a.receita, b.receita))} contra o período anterior.`;
     const direcao = lider.dif > 0 ? "puxada por" : "segurada por";
     return `Receita ${movimento(variacao(a.receita, b.receita))}, ${direcao} ${lider.nome} (${lider.dif > 0 ? "+" : "−"}${brl(Math.abs(lider.dif))}).`;
   })();
@@ -214,7 +213,8 @@ export function montarRoteiro(
 
   const comentarioCancelado = (() => {
     if (!a.cancelado) return "Nenhum cancelamento no período.";
-    const fatia = a.receita ? (a.cancelado / a.receita) * 100 : 0;
+    const bruta = a.receita + a.cancelado;
+    const fatia = bruta ? (a.cancelado / bruta) * 100 : 0;
     return `${brl(a.cancelado)} cancelados — ${pc(fatia)} da receita bruta.`;
   })();
 

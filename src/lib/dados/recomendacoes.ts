@@ -187,7 +187,7 @@ export async function carregarPainelNovo(): Promise<DadosPainelNovo> {
     });
   }
 
-  const cancA = a.rec ? (a.canc / a.rec) * 100 : 0;
+  const cancA = a.rec + a.canc ? (a.canc / (a.rec + a.canc)) * 100 : 0;
   if (cancA >= 5) {
     recomendacoes.push({
       id: "cancelamento-7d",
@@ -200,7 +200,7 @@ export async function carregarPainelNovo(): Promise<DadosPainelNovo> {
       destino: "/vendas/diario",
       metricas: [
         { rotulo: "Cancelado", valor: brl(a.canc) },
-        { rotulo: "Sobre a receita", valor: `${cancA.toFixed(1)}%` },
+        { rotulo: "Do que foi vendido", valor: `${cancA.toFixed(1)}%` },
       ],
     });
   }
