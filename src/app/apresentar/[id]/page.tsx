@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import { validarManifesto } from "@/lib/apresentacoes/contrato";
+import { clarearApresentacao } from "@/lib/dados/clarear-apresentacao";
 import PalcoIndependente from "./palco";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Apresentação executiva", robots: { index: false, follow: false } };
@@ -13,5 +14,5 @@ export default async function Pagina({params}:{params:Promise<{id:string}>}){
  if(!user)redirect("/entrar?destino="+encodeURIComponent("/apresentar/"+id));
  const r=await sb.from("apresentacoes_executivas").select("operacao_id,manifesto").eq("id",id).maybeSingle();
  if(r.error||!r.data||!validarManifesto(r.data.manifesto,r.data.operacao_id)||r.data.manifesto.tipo!=="executiva")notFound();
- return <PalcoIndependente manifesto={r.data.manifesto}/>;
+ return <PalcoIndependente manifesto={await clarearApresentacao(sb,r.data.manifesto)}/>;
 }

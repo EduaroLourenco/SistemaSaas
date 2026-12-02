@@ -20,6 +20,7 @@ import { Segmented } from "@/components/ui/controls";
 import { Disclosure } from "@/components/ui/disclosure";
 import { AXIS, GRID } from "@/components/ui/chart";
 import { money, moneyShort, count, pct } from "@/lib/format";
+import { rotuloPromocao } from "@/lib/promocao-rotulos";
 import { cn } from "@/lib/utils";
 import { HeroMetric, MetricStrip } from "@/components/ui/workspace";
 import type {
@@ -40,7 +41,7 @@ const TOM: Record<Veredito, "up" | "neutral" | "down" | "info"> = {
   "cedo demais": "info",
 };
 
-type Aba = "planejamento" | "promocoes";
+type Aba = "planejamento" | "meli" | "planilha";
 
 const dataBr = (iso: string) => iso.split("-").reverse().join("/");
 const curta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -59,10 +60,13 @@ const corEfeito = (v: number | null) => (v == null ? "" : v >= 10 ? "text-up" : 
  */
 export default function ResultadosCliente({ dados }: { dados: DadosResultados }) {
   const [aba, setAba] = React.useState<Aba>(
-    dados.linhas.some((l) => l.atual) || !dados.promocoes.length ? "planejamento" : "promocoes"
+    dados.linhas.some((l) => l.atual) || !dados.promocoes.length ? "planejamento" : "meli"
   );
+  const doMeli = dados.promocoes.filter((p) => p.origem === "Meli");
+  const dePlanilha = dados.promocoes.filter((p) => p.origem !== "Meli");
+  const promos = aba === "meli" ? doMeli : dePlanilha;
   const contar = (lista: { veredito: Veredito }[], v: Veredito) => lista.filter((l) => l.veredito === v).length;
-  const lista = aba === "planejamento" ? dados.linhas : dados.promocoes;
+  const lista = aba === "planejamento" ? dados.linhas : promos;
 
   return (
     <>
@@ -86,14 +90,15 @@ export default function ResultadosCliente({ dados }: { dados: DadosResultados })
 
         <Segmented
           options={[
-            { value: "planejamento" as Aba, label: `Suas campanhas · ${dados.linhas.length}` },
-            { value: "promocoes" as Aba, label: `Promoções do Mercado Livre · ${dados.promocoes.length}` },
+            { value: "meli" as Aba, label: `Mercado Livre (API) · ${doMeli.length}` },
+            { value: "planilha" as Aba, label: `Planilhas processadas · ${dePlanilha.length}` },
+            { value: "planejamento" as Aba, label: `Criadas na Gerizo · ${dados.linhas.length}` },
           ]}
           value={aba}
           onChange={setAba}
         />
 
-        <HeroMetric label="Registros acompanhados" value={count(lista.length)} hint={aba === "planejamento" ? "Campanhas e ações do planejamento" : "Promoções processadas do Mercado Livre"} />
+        <HeroMetric label="Registros acompanhados" value={count(lista.length)} hint={aba === "planejamento" ? "Criadas na Gerizo, no Planejamento" : aba === "meli" ? "Lidas da API do Mercado Livre" : "Planilhas processadas na Gerizo"} />
         <MetricStrip>
           <Contador rotulo="Deram certo" valor={contar(lista, "deu certo")} tom="text-up" />
           <Contador rotulo="Neutras" valor={contar(lista, "neutra")} tom="text-ink" />
@@ -141,6 +146,12 @@ export default function ResultadosCliente({ dados }: { dados: DadosResultados })
         ) : (
           <>
             <Disclosure title="Como as promoções são medidas">
+              {aba === "meli" ? (
+                <p>
+                  Cada promoção lida da API vira uma linha. Cada anúncio é medido <strong>da data em que entrou</strong>, contra
+                  os mesmos dias antes, e comparado com os convites não aceitos da mesma campanha ou, sem eles, com o resto do canal.
+                </p>
+              ) : (
               <p>
                 Cada planilha da Central de Promoções processada aqui vira uma linha. A data é a do processamento (a
                 planilha não traz a data da campanha). A medida compara os <strong>14 dias depois</strong> com os 14
@@ -148,23 +159,24 @@ export default function ResultadosCliente({ dados }: { dados: DadosResultados })
                 da mesma campanha. É a comparação mais justa possível: mesmas datas, mesma campanha, só a decisão de
                 participar muda.
               </p>
+              )}
               <p className="mt-2">
                 Um anúncio que está em duas campanhas ao mesmo tempo aparece nas duas: as campanhas se sobrepõem, e a
                 venda dele não se separa entre elas.
               </p>
             </Disclosure>
-            {dados.promocoes.length === 0 ? (
+            {promos.length === 0 ? (
               <Panel>
                 <EmptyState
                   icon={Target}
-                  title="Nenhuma promoção processada"
-                  description="Processe as planilhas da Central de Promoções em Mercado Livre › Promoções."
+                  title={aba === "meli" ? "Nenhuma promoção lida do Mercado Livre" : "Nenhuma planilha processada"}
+                  description={aba === "meli" ? "As promoções aceitas aparecem aqui depois da leitura da API." : "Processe as planilhas da Central de Promoções em Mercado Livre › Promoções."}
                 />
               </Panel>
             ) : (
               <Panel className="overflow-hidden">
                 <ul className="divide-y divide-line">
-                  {dados.promocoes.map((p) => (
+                  {promos.map((p) => (
                     <LinhaPromo key={p.id} p={p} />
                   ))}
                 </ul>
@@ -563,7 +575,7 @@ function LinhaPromo({ p }: { p: LinhaPromocao }) {
         titulo={p.nome}
         sub={
           p.origem === "Meli"
-            ? `no Meli desde ${dataBr(p.processadaEm)} · ${p.tipo ?? "API"}${p.peloGerizo ? ` · ${p.peloGerizo} pelo Gerizo` : ""} · ${p.participam} entraram, ${p.fora} convites não aceitos`
+            ? `no Meli desde ${dataBr(p.processadaEm)} · ${rotuloPromocao(p.tipo ?? "API")}${p.peloGerizo ? ` · ${p.peloGerizo} pelo Gerizo` : ""} · ${p.participam} entraram, ${p.fora} convites não aceitos`
             : `planilha de ${dataBr(p.processadaEm)}${p.comReducao ? " · com redução de tarifa" : ""} · ${p.participam} entraram, ${p.fora} de fora`
         }
         colunas={[

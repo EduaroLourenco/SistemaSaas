@@ -5,6 +5,7 @@ import { paginar } from "./paginar";
 import { carregarQueda, serieDaQueda, type DiaQueda } from "./queda";
 import { carregarExclusoes, aplicar } from "./exclusoes";
 import { carregarAcontecimentos, type Acontecimento } from "./acontecimentos-semana";
+import { carregarPromocoesNoCanal } from "./promocoes-no-canal";
 import { carregarSaude } from "./saude";
 import { carregarTrafegoPago } from "./trafego-pago";
 import { carregarResultadosPlanejamento } from "./planejamento-resultados";
@@ -404,7 +405,9 @@ export async function carregarAcompanhamento(de: string, ate: string, anterior?:
   const doPreco = gatilhos.filter((g) => g.item && g.lados && ["S3", "S4", "S5"].includes(g.slide));
   const skus = [...new Set(doPreco.map((g) => g.item!.sku))].slice(0, 6);
   const [acontecimentos, tabelaBruta, padraoBruto, recordes, ...series] = await Promise.all([
-    carregarAcontecimentos(sb, queda.deAnterior, queda.ate, [], idsContas).catch(() => [] as Acontecimento[]),
+    carregarPromocoesNoCanal(sb, idsContas, new Map())
+      .then((noCanal) => carregarAcontecimentos(sb, queda.deAnterior, queda.ate, noCanal.filter((p) => p.grupo !== "relampago"), idsContas))
+      .catch(() => [] as Acontecimento[]),
     skus.length
       ? sb
           .from("formula_base_precos")
@@ -476,10 +479,17 @@ export async function carregarAcompanhamento(de: string, ate: string, anterior?:
 
   const skusDaOperacao = new Set(queda.linhas.map((l) => l.sku.toUpperCase()));
   const titulosDoPlano = acoesMeli.map((l) => l.titulo);
-  const promocoes = promocoesUnicas
+  const medidas = promocoesUnicas
     .map((p) => ({ p, inicio: p.processadaEm.slice(0, 10), fim: mais(p.processadaEm.slice(0, 10), Math.max(0, p.dias - 1)) }))
     .filter(({ inicio, fim }) => inicio <= queda.ate && fim >= queda.deAnterior)
     .map(({ p, inicio, fim }) => ({ nome: p.nome, tipo: p.tipo ?? null, origem: p.origem ?? "planilha", inicio, fim, veredito: p.veredito, efeito: p.efeito, participam: p.participam }));
+  /* As criadas no Planejamento vêm à parte, com a própria origem: a tela nunca soma com as da API. */
+  const promocoes: DadosAcompanhamento["promocoes"] = [
+    ...medidas,
+    ...acoesMeli
+      .filter((l) => l.feito.status !== "Rascunho" && l.feito.status !== "Cancelada" && l.inicio <= queda.ate && l.fim >= queda.deAnterior)
+      .map((l) => ({ nome: l.titulo, tipo: l.feito.tipo, origem: "planejamento", inicio: l.inicio, fim: l.fim, veredito: l.veredito as string, efeito: l.efeito, participam: l.skus })),
+  ];
 
   return {
     de: queda.de,
@@ -497,7 +507,7 @@ export async function carregarAcompanhamento(de: string, ate: string, anterior?:
      * leitura diária de estoque não filtra por operação).
      */
     acontecimentos: acontecimentos.filter((a) =>
-      a.sku ? skusDaOperacao.has(a.sku.toUpperCase()) : titulosDoPlano.some((t) => a.texto.endsWith(`: ${t}`))
+      a.origem === "canal" ? true : a.sku ? skusDaOperacao.has(a.sku.toUpperCase()) : titulosDoPlano.some((t) => a.texto.endsWith(`: ${t}`))
     ),
     historicos,
     promocoes,

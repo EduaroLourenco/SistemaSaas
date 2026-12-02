@@ -48,6 +48,8 @@ export type Acontecimento = {
   tom: "up" | "down" | "neutral";
   /** Para a tela poder levar ao produto. */
   sku?: string;
+  /** Só em campanha: lida da API do canal ou criada no Planejamento. */
+  origem?: "canal" | "gerizo";
   /** Só em preço: a tela ordena e mostra sem reler o texto. */
   de?: number;
   para?: number;
@@ -107,13 +109,14 @@ export async function carregarAcontecimentos(
   /* ── Campanhas que começaram ou terminaram ── */
   for (const i of plano) {
     if (i.status === "Cancelada") continue;
-    const oque = i.natureza === "campanha" ? "Campanha" : "Ação";
+    const oque = i.natureza === "campanha" ? "Campanha da Gerizo" : "Ação da Gerizo";
     if (i.inicio >= de && i.inicio <= ate) {
       saida.push({
         data: i.inicio,
         tipo: "campanha",
         texto: `${oque} começou: ${i.titulo}`,
         tom: "up",
+        origem: "gerizo",
       });
     }
     if (i.fim >= de && i.fim <= ate) {
@@ -122,6 +125,7 @@ export async function carregarAcontecimentos(
         tipo: "campanha",
         texto: `${oque} terminou: ${i.titulo}`,
         tom: "down",
+        origem: "gerizo",
       });
     }
   }
@@ -131,13 +135,13 @@ export async function carregarAcontecimentos(
     if (p.grupo === "automatica" || p.grupo === "cupom") continue;
     if (p.grupo === "relampago") {
       if (p.dia >= de && p.dia <= ate) {
-        saida.push({ data: p.dia, tipo: "campanha", texto: `Relâmpago: ${p.anuncios ?? 0} anúncios · ${p.nome}`, tom: "up" });
+        saida.push({ data: p.dia, tipo: "campanha", origem: "canal", texto: `Relâmpago: ${p.anuncios ?? 0} anúncios · ${p.nome}`, tom: "up" });
       }
       continue;
     }
-    if (p.dia >= de && p.dia <= ate) saida.push({ data: p.dia, tipo: "campanha", texto: `No canal, começou: ${p.nome}`, tom: "up" });
+    if (p.dia >= de && p.dia <= ate) saida.push({ data: p.dia, tipo: "campanha", origem: "canal", texto: `No canal, começou: ${p.nome}`, tom: "up" });
     if (p.diaFim >= de && p.diaFim <= ate && p.situacao === "encerrada") {
-      saida.push({ data: p.diaFim, tipo: "campanha", texto: `No canal, terminou: ${p.nome}`, tom: "down" });
+      saida.push({ data: p.diaFim, tipo: "campanha", origem: "canal", texto: `No canal, terminou: ${p.nome}`, tom: "down" });
     }
   }
 

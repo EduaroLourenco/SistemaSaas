@@ -223,21 +223,36 @@ export function montarRoteiro(
   return [
     {
       id: "faturamento",
-      titulo: "Faturamento",
-      subtitulo: `${intervalo} · ${escopo}`,
+      titulo: "Faturamento líquido",
+      subtitulo: `${intervalo} · ${escopo} · sem cancelamentos`,
       valor: a.receita,
       formato: "money",
       delta: variacao(a.receita, b.receita),
       comparavel: b.registros > 0 && b.receita > 0 && a.registros > 0,
       disponivel: a.registros > 0,
-      comentario: comentarioReceita,
+      comentario: a.cancelado > 0
+        ? `${comentarioReceita} Bruto ${brl(a.receita + a.cancelado)} − cancelados ${brl(a.cancelado)} = líquido ${brl(a.receita)}.`
+        : comentarioReceita,
       tipo: "linha",
       serie: serieReceita,
     },
     {
+      id: "bruto",
+      titulo: "Faturamento bruto",
+      subtitulo: "Tudo que foi vendido, com os cancelamentos",
+      valor: a.receita + a.cancelado,
+      formato: "money",
+      delta: variacao(a.receita + a.cancelado, b.receita + b.cancelado),
+      comparavel: b.registros > 0 && b.receita > 0 && a.registros > 0,
+      disponivel: a.registros > 0,
+      comentario: comentarioCancelado,
+      tipo: "linha",
+      serie: serie((v) => v.receita + v.cancelado),
+    },
+    {
       id: "pedidos",
       titulo: "Pedidos",
-      subtitulo: "Volume de vendas concluídas",
+      subtitulo: "Sem os cancelados",
       valor: a.pedidos,
       formato: "count",
       delta: variacao(a.pedidos, b.pedidos),
@@ -250,7 +265,7 @@ export function montarRoteiro(
     {
       id: "ticket",
       titulo: "Ticket médio",
-      subtitulo: "Valor médio por pedido",
+      subtitulo: "Líquido por pedido, sem cancelados",
       valor: ticket(a) ?? 0,
       disponivel: ticket(a) != null,
       comparavel: ticket(a) != null && (ticket(b) ?? 0) > 0,
@@ -263,7 +278,7 @@ export function montarRoteiro(
     {
       id: "canais",
       titulo: "Participação por canal",
-      subtitulo: "Onde o faturamento é gerado",
+      subtitulo: "Do faturamento líquido, conta por conta",
       valor: serieCanais[0]?.valor ?? 0,
       formato: "pct",
       delta: 0,

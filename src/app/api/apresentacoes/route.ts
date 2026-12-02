@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import { operacaoPadrao } from "@/lib/dados/operacao";
 import { gerarApresentacao } from "@/lib/dados/apresentacoes-executivas";
+import { clarearApresentacao } from "@/lib/dados/clarear-apresentacao";
 import { dataValida, validarManifesto } from "@/lib/apresentacoes/contrato";
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -30,7 +31,7 @@ export async function GET(req:NextRequest){
   if(!uuid.test(id))return resposta({erro:"Edição inválida."},400);
   const r=await c.sb.from("apresentacoes_executivas").select("id,manifesto,publicado_em").eq("operacao_id",c.op.id).eq("id",id).maybeSingle();
   if(r.error||!r.data||!validarManifesto(r.data.manifesto,c.op.id))return resposta({erro:"Edição indisponível."},404);
-  return resposta(r.data);
+  return resposta({...r.data,manifesto:await clarearApresentacao(c.sb,r.data.manifesto)});
  }
  const r=await c.sb.from("apresentacoes_executivas").select("id,titulo,periodo_inicio,periodo_fim,criado_em,publicado_em").eq("operacao_id",c.op.id).order("criado_em",{ascending:false}).limit(100);
  if(r.error)return resposta({erro:"Catálogo indisponível. Verifique a migração 53 e as permissões."},503);

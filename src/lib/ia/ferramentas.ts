@@ -205,7 +205,7 @@ export async function executar(
 }
 
 async function gatilhosDoPeriodo({ de, ate }: { de: string; ate: string }) {
-  const iso = /^d{4}-d{2}-d{2}$/;
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
   if (!iso.test(de) || !iso.test(ate) || de > ate) return { erro: "Datas inválidas: use AAAA-MM-DD, início antes do fim." };
   const d = await carregarAcompanhamento(de, ate);
   const dias = d.serie.map((p) => ({ dia: p.dia, receita: p.receita, diaAnterior: p.diaAnterior, receitaAnterior: p.receitaAnterior }));

@@ -157,11 +157,11 @@ export function OQueAconteceu({ lista }: { lista: Evento[] }) {
         ))}
       </div>
       <div className="grid gap-5 border-t border-line p-4 lg:grid-cols-3">
-        {campanhas.length > 0 && (
-          <div className="min-w-0">
-            <p className="mb-1 text-[13px] font-semibold text-ink">Campanhas</p>
+        {([["No Mercado Livre", campanhas.filter((e) => e.origem === "canal")], ["Criadas na Gerizo", campanhas.filter((e) => e.origem !== "canal")]] as const).map(([titulo, itens]) => itens.length > 0 && (
+          <div key={titulo} className="min-w-0">
+            <p className="mb-1 text-[13px] font-semibold text-ink">{titulo}</p>
             <ul className="flex flex-col gap-1.5">
-              {campanhas.map((e) => (
+              {itens.map((e) => (
                 <li key={e.texto} className="flex items-baseline gap-2 text-[12.5px] text-ink-2">
                   <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 translate-y-[-1px] rounded-full", e.tom === "up" ? "bg-up" : "bg-down")} />
                   {e.texto}
@@ -169,7 +169,7 @@ export function OQueAconteceu({ lista }: { lista: Evento[] }) {
               ))}
             </ul>
           </div>
-        )}
+        ))}
         <ListaPreco key={`b${aberto}`} titulo="Baixou" tom="down" itens={precos.filter((e) => (e.pct ?? 0) < 0)} />
         <ListaPreco key={`s${aberto}`} titulo="Subiu" tom="up" itens={precos.filter((e) => (e.pct ?? 0) > 0)} />
         {estoque.length > 0 && (
@@ -201,7 +201,7 @@ export function NoAr({ canal, campanhas, hoje }: { canal: PromoCanal[]; campanha
   return (
     <Panel className="overflow-hidden">
       <PanelHeader
-        title="No ar agora"
+        title="No ar agora no Mercado Livre"
         hint={resto ? `+ ${resto}` : undefined}
         action={
           <Link href="/planejamento" className="inline-flex min-h-11 items-center text-[12.5px] font-medium text-brand hover:underline">
@@ -209,7 +209,7 @@ export function NoAr({ canal, campanhas, hoje }: { canal: PromoCanal[]; campanha
           </Link>
         }
       />
-      {principais.length + doPlano.length === 0 ? (
+      {principais.length === 0 ? (
         <p className="px-4 py-6 text-[13px] text-ink-3">nenhuma promoção na última leitura</p>
       ) : (
         <ul className="grid border-t border-line sm:grid-cols-2 xl:grid-cols-3">
@@ -223,10 +223,15 @@ export function NoAr({ canal, campanhas, hoje }: { canal: PromoCanal[]; campanha
               <span className="num text-[12px] text-ink-3">{count(p.anuncios ?? 0)} anúncios</span>
             </li>
           ))}
+        </ul>
+      )}
+      {doPlano.length > 0 && <p className="border-t border-line px-4 pt-3 text-[13px] font-semibold text-ink">Criadas na Gerizo</p>}
+      {doPlano.length > 0 && (
+        <ul className="grid sm:grid-cols-2 xl:grid-cols-3">
           {doPlano.map((c) => (
             <li key={`${c.titulo}-${c.inicio}`} className="flex min-w-0 flex-col gap-1 border-b border-line px-4 py-3">
               <span className="flex items-center justify-between gap-2">
-                <Badge tone="info">Plano</Badge>
+                <Badge tone="info">Gerizo</Badge>
                 <span className="num text-[12px] text-ink-3">até {dataBr(c.fim)}</span>
               </span>
               <span className="text-[13.5px] font-medium text-ink">{c.titulo}</span>
@@ -238,7 +243,7 @@ export function NoAr({ canal, campanhas, hoje }: { canal: PromoCanal[]; campanha
       {terminaram.length > 0 && (
         <details className="border-t border-line px-4">
           <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-ink-2">
-            Terminaram nas duas semanas · {terminaram.length}
+            Criadas na Gerizo que terminaram nas duas semanas · {terminaram.length}
           </summary>
           <ul className="pb-3 text-[12.5px] text-ink-2">
             {terminaram.map((c) => (

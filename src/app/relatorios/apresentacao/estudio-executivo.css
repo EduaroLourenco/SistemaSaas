@@ -29,7 +29,7 @@
 .gx-stage-heading .gx-kicker{color:#687971}.gx-stage h1{font-size:clamp(24px,4.1vw,55px);font-weight:650;letter-spacing:-.055em;line-height:1.05;margin:10px 0 0;max-width:25ch}
 .gx-stage-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 25px}.gx-stage-value strong{font-size:clamp(32px,6.4vw,82px);line-height:1;font-weight:650;letter-spacing:-.055em;font-variant-numeric:tabular-nums;color:var(--gx-accent)}
 .gx-stage-value p{font-size:clamp(14px,1.6vw,20px);font-weight:550;color:#52635e}
-.gx-chart{height:clamp(150px,35vh,340px);min-height:130px;flex-shrink:1;width:100%}
+.gx-chart{height:clamp(150px,44vh,440px);min-height:130px;flex-shrink:1;width:100%}
 .gx-insight{min-height:56px;max-width:85ch;font-size:clamp(14px,1.5vw,19px);line-height:1.4}
 .gx-decision{border-left:3px solid var(--gx-accent);padding-left:12px;margin-top:10px;font-weight:550}.gx-decision span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#52635e;margin-bottom:4px}
 .gx-deck footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px clamp(18px,5vw,76px) 16px;position:relative;border-top:1px solid #d9ded9}.gx-source{display:grid;gap:3px;font-size:11px;color:#687971;max-width:75ch}.gx-source small{font-size:10px}.gx-controls{display:flex;align-items:center;gap:10px;flex-shrink:0;font-size:12px;font-variant-numeric:tabular-nums}

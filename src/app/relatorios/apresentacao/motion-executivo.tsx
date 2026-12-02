@@ -28,10 +28,11 @@ const story=(m:Manifesto):Capitulo[]=>{
  add("exposicao","Produtos","Exposição não é necessariamente venda","compare",["motion-product-visits","motion-product-conv"],"motion-product-conv");
  add("movimento","Produtos","O que cresceu. O que precisa voltar.","compare",["growth","fall"],"growth");
  add("estoque","Estoque","Não deixar a demanda escapar","stock",["ruptura","ruptura-top","ruptura-*","baixo"],"ruptura");
- add("campanhas","Promoções","Quais ações tiveram resposta comercial?","compare",["motion-campaign-sales","motion-campaign-effect","campanhas","camp-res-*"],"motion-campaign-effect");
- add("flash","Relâmpagos","Nem toda janela trouxe a mesma resposta","trend",["flash","flash-alta","flash-baixa"],"flash");
- add("precos","Preço e tarifa","Condições comerciais sob controle","compare",["tarifa","motion-prices"],"tarifa");
- add("agenda","Próximas ações","Dezembro já começou","agenda",["agenda","agenda-*","planejado-*","plano-vazio"],"agenda");
+ add("campanhas","Promoções do Mercado Livre (API)","Quais promoções do Mercado Livre trouxeram venda?","compare",["motion-campaign-sales","motion-campaign-effect","campanhas","camp-res-*"],"motion-campaign-effect");
+ add("flash","Relâmpagos do Mercado Livre (API)","Nem toda janela trouxe a mesma resposta","trend",["flash","flash-alta","flash-baixa"],"flash");
+ add("precos","Planilhas processadas na Gerizo","Preço e tarifa das propostas que processamos","compare",["tarifa","motion-prices"],"tarifa");
+ add("agenda","Promoções do Mercado Livre (API)","O que já está aceito no Mercado Livre","agenda",["agenda","agenda-*"],"agenda");
+ add("gerizo","Criadas na Gerizo","O que foi planejado na Gerizo","agenda",["planejado-*","plano-vazio"]);
  add("close","Decisões","O próximo passo é transformar resultado em continuidade","close",["prioridades","fechamento"]);
  const restantes=m.cenas.filter(c=>!seen.has(c.id));for(let i=0;i<restantes.length;i+=4){const cenas=restantes.slice(i,i+4);result.push({id:"extra-"+i,nome:cenas[0].capitulo,titulo:cenas[0].titulo,estilo:"compare",cenas});}
  return result;
