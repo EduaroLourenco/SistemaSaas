@@ -206,6 +206,10 @@ export async function POST(req: NextRequest) {
         .filter((l) => l.tags.includes("tabela_acima_ml"))
         .sort((a, b) => (a.folga ?? 0) - (b.folga ?? 0)),
 
+      ajustado_tabela: todasLinhas
+        .filter((l) => l.tags.includes("ajustado_tabela"))
+        .sort((a, b) => (a.folga ?? 0) - (b.folga ?? 0)),
+
       tabela_acima_original: todasLinhas
         .filter((l) => l.tags.includes("tabela_acima_original"))
         .sort(

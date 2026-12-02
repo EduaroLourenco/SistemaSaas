@@ -77,6 +77,8 @@ function localizar(
  */
 export type Tag =
   | "tabela_acima_ml"
+  /** Campanha nossa: o preço da planilha foi trocado pelo mais próximo da tabela. */
+  | "ajustado_tabela"
   | "tabela_acima_original"
   | "quase"
   | "folga"
@@ -772,10 +774,10 @@ export async function processarPlanilha(
           : result.pendencia || "OK",
     });
 
-    // Folga = quanto o preço proposto pelo canal está acima do preço de
+    // Folga = quanto o preço que sai na planilha (ou a proposta, se não mexemos) está acima do preço de
     // tabela. Positiva sobra margem, negativa a margem não fecha.
     const folga =
-      finalPrice !== null && tabela > 0 ? +(finalPrice - tabela).toFixed(2) : null;
+      precoFinalAplicado > 0 && tabela > 0 ? +(precoFinalAplicado - tabela).toFixed(2) : null;
 
     const tags: Tag[] = [];
     // Duas razões distintas para não escrever, duas tags: a leitura da
@@ -783,8 +785,13 @@ export async function processarPlanilha(
     if (jaFechada) tags.push("participando");
     if (!podeEscolher) tags.push("sem_acao_disponivel");
 
-    if (finalPrice !== null && tabela > 0 && tabela > finalPrice) {
+    // Na campanha nossa o preço é nosso: vale o que sai, não o que veio na planilha.
+    const precoNosso = campanhaPropria && !jaParticipando && aprovado;
+    const avaliado = precoNosso ? precoFinalAplicado : finalPrice;
+    if (avaliado !== null && tabela > 0 && tabela > avaliado + (precoNosso ? 0.01 : 0)) {
       tags.push("tabela_acima_ml");
+    } else if (precoNosso && tabela > 0 && finalPrice !== null && Math.abs(finalPrice - precoFinalAplicado) > 0.01) {
+      tags.push("ajustado_tabela");
     }
     if (originalPrice && tabela > 0 && tabela > originalPrice) {
       tags.push("tabela_acima_original");
@@ -795,7 +802,8 @@ export async function processarPlanilha(
       tags.push("quase");
     }
     // Aprovado com sobra: dava para descontar mais e a margem ainda fecharia.
-    if (aprovado && folga !== null && folga > 0) {
+    // Na nossa a sobra é só o arredondamento da porcentagem inteira.
+    if (aprovado && !precoNosso && folga !== null && folga > 0) {
       tags.push("folga");
     }
 

@@ -29,6 +29,7 @@ import {
 
 type Tag =
   | "tabela_acima_ml"
+  | "ajustado_tabela"
   | "tabela_acima_original"
   | "quase"
   | "folga"
@@ -131,6 +132,15 @@ const CENARIOS: {
       "O preço que o canal propôs está abaixo do que a sua tabela aguenta para aquela comissão.",
     acao:
       "Participar assim corrói margem. Vale só se o volume compensar — compare com o histórico do anúncio.",
+  },
+  {
+    tag: "ajustado_tabela",
+    rotulo: "Preço ajustado para a tabela",
+    tom: "up",
+    regra:
+      "Campanha criada por nós: o sistema trocou o preço da planilha pelo mais próximo da tabela, subindo ou baixando.",
+    acao:
+      "Nada a corrigir. A pequena sobra vem da porcentagem inteira: um ponto a mais já ficaria abaixo da tabela.",
   },
   {
     tag: "quase",
@@ -1205,22 +1215,26 @@ function PainelRevisao({ revisao }: { revisao: Record<Tag, Linha[]> }) {
     width: "150px",
     sortValue: (l) => l.folga ?? 0,
     cell: (l) => {
-      if (l.folga === null) return <span className="text-ink-3">—</span>;
-      const sobra = l.folga > 0;
+      const folga = l.folga;
+      if (folga === null) return <span className="text-ink-3">—</span>;
+      const sobra = folga > 0;
       const base = l.precoTabela || 1;
       return (
         <span className="flex items-center justify-end gap-1.5">
           <span className={"num font-semibold " + (sobra ? "text-up" : "text-down")}>
             {sobra ? "+" : "−"}
-            {money(Math.abs(l.folga))}
+            {money(Math.abs(folga))}
           </span>
           <span className="num text-[12px] text-ink-3 hidden lg:inline">
-            {pct((Math.abs(l.folga) / base) * 100)}
+            {pct((Math.abs(folga) / base) * 100)}
           </span>
         </span>
       );
     },
   });
+
+  /* Só quem participa tem oferta nossa; no resto, `precoOferta` é a proposta do canal. */
+  const colunaOferta = preco("oferta", "Nossa oferta", (l) => (l.aprovado ? l.precoOferta : null), true);
 
   const colunas: Column<Linha>[] =
     tag === "tabela_acima_original"
@@ -1229,6 +1243,7 @@ function PainelRevisao({ revisao }: { revisao: Record<Tag, Linha[]> }) {
           colunaCampanha,
           preco("publicado", "Publicado hoje", (l) => l.precoOriginal),
           preco("tabela", "Preço de tabela", (l) => l.precoTabela, true),
+          colunaOferta,
           {
             key: "gap",
             header: "Quanto falta subir",
@@ -1254,15 +1269,26 @@ function PainelRevisao({ revisao }: { revisao: Record<Tag, Linha[]> }) {
         ? [
             colunaAnuncio,
             colunaCampanha,
-            preco("proposto", "Preço aplicado", (l) => l.precoOferta, true),
-            preco("tabela", "Piso da tabela", (l) => l.precoTabela),
-            colunaFolga("Sobra até o piso"),
+            preco("proposto", "Proposto pelo canal", (l) => l.precoPropostoML),
+            preco("tabela", "Preço de tabela", (l) => l.precoTabela),
+            colunaOferta,
+            colunaFolga("Sobra até a tabela"),
           ]
+        : tag === "ajustado_tabela"
+          ? [
+              colunaAnuncio,
+              colunaCampanha,
+              preco("proposto", "Proposta na planilha", (l) => l.precoPropostoML),
+              preco("tabela", "Preço de tabela", (l) => l.precoTabela),
+              colunaOferta,
+              colunaFolga("Sobra até a tabela"),
+            ]
         : [
             colunaAnuncio,
             colunaCampanha,
             preco("proposto", "Proposto pelo canal", (l) => l.precoPropostoML),
             preco("tabela", "Preço de tabela", (l) => l.precoTabela, true),
+            colunaOferta,
             colunaFolga(tag === "quase" ? "Quanto faltou" : "Diferença"),
           ];
 
