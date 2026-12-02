@@ -296,13 +296,20 @@ export async function carregarDia(
      * mesma métrica ter dois valores no sistema.
      */
     pedidosComVisita: number;
+    /** Líquida só dos canais que têm meta: é contra ela que o dia bate ou não. */
+    liquidaMeta: number;
   };
+  // Canal sem meta (a Loja própria) somado ao realizado fazia o dia parecer
+  // batido: a meta é só dos canais que têm meta.
+  const canaisComMeta = new Set(
+    (metasRaw as unknown as { canal_id: string }[]).map((m) => m.canal_id)
+  );
   const porDia = new Map<string, Acum>();
   for (const l of linhas) {
     const k = String(l.data).slice(0, 10);
     const a = porDia.get(k) ?? {
       receita: 0, pedidos: 0, visitas: 0, ads: 0, cancelado: 0,
-      pedidosCancelados: 0, pedidosComVisita: 0,
+      pedidosCancelados: 0, pedidosComVisita: 0, liquidaMeta: 0,
     };
     a.receita += n(l.receita);
     a.pedidos += l.pedidos;
@@ -311,6 +318,7 @@ export async function carregarDia(
     a.cancelado += n(l.valor_cancelado);
     a.pedidosCancelados += l.pedidos_cancelados;
     if (l.visitas > 0) a.pedidosComVisita += l.pedidos;
+    if (canaisComMeta.has(l.canal_id)) a.liquidaMeta += n(l.receita) - n(l.valor_cancelado);
     porDia.set(k, a);
   }
 
@@ -385,12 +393,12 @@ export async function carregarDia(
       conversao:
         visitas > 0 ? r2(((a?.pedidosComVisita ?? 0) / visitas) * 100) : null,
       meta: r2(meta),
-      sobraMeta: r2(liquida - meta),
+      sobraMeta: r2((a?.liquidaMeta ?? 0) - meta),
       /*
        * Enquanto o dia corre não há veredito: comparar o acumulado das
        * dez da manhã com a meta de 24 horas só produz vermelho.
        */
-      bateu: meta > 0 && !parcial && !emAndamento ? liquida >= meta : null,
+      bateu: meta > 0 && !parcial && !emAndamento ? (a?.liquidaMeta ?? 0) >= meta : null,
       parcial,
       emAndamento,
     };

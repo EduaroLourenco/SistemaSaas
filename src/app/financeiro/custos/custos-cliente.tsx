@@ -281,20 +281,24 @@ export default function CustosCliente({
     setSalvando(true);
     setErro(null);
     try {
-      const r = await gerizoFetch("/api/custos", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          edicoes: [...edicoes.entries()].map(([produtoId, campos]) => ({
-            produtoId,
-            ...campos,
-          })),
-        }),
-      });
-      const corpo = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        setErro(corpo.erro ?? `Falha ao gravar (HTTP ${r.status})`);
-        return;
+      // A rota aceita até 500 por chamada; "aplicar a todos" passa disso,
+      // então manda em pacotes, um depois do outro.
+      const todas = [...edicoes.entries()].map(([produtoId, campos]) => ({ produtoId, ...campos }));
+      let gravados = 0;
+      for (let i = 0; i < todas.length; i += 500) {
+        const r = await gerizoFetch("/api/custos", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ edicoes: todas.slice(i, i + 500) }),
+        });
+        const corpo = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          const msg = corpo.erro ?? `Falha ao gravar (HTTP ${r.status})`;
+          setErro(gravados ? `${msg} — ${gravados} de ${todas.length} já tinham sido gravados.` : msg);
+          if (gravados) gerizoReload();
+          return;
+        }
+        gravados += Math.min(500, todas.length - i);
       }
       setSalvo(true);
       // Recarrega para que a margem apareça recalculada pelo servidor —
@@ -586,8 +590,13 @@ export default function CustosCliente({
                     variant="primary"
                     disabled={valorLote.trim() === ""}
                     onClick={() => {
-                      const v = Number(valorLote.replace(",", "."));
-                      if (!Number.isFinite(v) || v < 0) return;
+                      // Mesma leitura da célula: aceita "18%", "1.055,50", "R$ 10".
+                      const v = ler(valorLote.replace("%", ""));
+                      if (v == null) {
+                        setErro(`"${valorLote}" não é um número.`);
+                        return;
+                      }
+                      setErro(null);
                       for (const id of selecionados) editar(id, campoLote, v);
                       setValorLote("");
                     }}

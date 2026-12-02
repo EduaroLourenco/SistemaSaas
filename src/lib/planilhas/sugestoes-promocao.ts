@@ -451,8 +451,8 @@ export function sugerir(i: ItemBruto, pIn: Parametros, ajuste: Ajuste = {}, hoje
   opcoes.sort((a, b) => a.comprador - b.comprador || b.recebe - a.recebe);
   const recomendada = opcoes[0] ?? null;
 
-  if (recomendada?.regra === "meli_paga" && recomendada.meliPct) {
-    tags.push({ texto: `Meli paga ${String(recomendada.meliPct).replace(".", ",")}%`, tom: "up" });
+  if (recomendada?.regra === "meli_paga") {
+    tags.push({ texto: `Meli paga ${brl(recomendada.recebe - recomendada.comprador)} do desconto`, tom: "up" });
   }
   const boost = i.promos.find((x) => x.status === "candidate" && x.boost);
   if (boost?.boost) tags.push({ texto: `Boost do Meli ${brl(boost.boost)}`, tom: "up" });

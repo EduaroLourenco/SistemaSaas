@@ -590,9 +590,9 @@ export function agregar(base: BaseMargem, dimensao: Dimensao, opcoes: { incluirC
  *   Receita bruta
  *   − cancelamentos
  *   = Receita líquida
- *   − comissão, frete, juros, impostos, embalagem, mercadoria
+ *   − comissão, frete, juros, impostos, embalagem, mercadoria, mídia
  *   = Margem de contribuição          ← o que a venda deixa
- *   − mídia, fixas, variáveis, avulsas
+ *   − fixas, variáveis, avulsas
  *   = Resultado                        ← o que a operação deixa
  *
  * A separação entre as duas margens é o ponto. A de contribuição responde
@@ -619,10 +619,13 @@ export type Resultado = {
   impostos: number;
   embalagem: number;
   mercadoria: number;
+  /** Mídia descontada na margem: inteira com cobertura cheia, proporcional quando parcial. */
+  adsNaMargem: number;
 
   margemContribuicao: number;
   margemPct: number | null;
 
+  /** Mídia do período, inteira. */
   ads: number;
   fixaRecorrente: number;
   variavelRecorrente: number;
@@ -797,9 +800,18 @@ export async function carregarResultado(
     }
   }
 
-  const margemContribuicao = r2(total.margem);
   const cobertura =
     total.receita > 0 ? r2((total.receitaApurada * 100) / total.receita) : 0;
+
+  /*
+   * Publicidade é custo variável da venda e vem da API do canal: entra na
+   * margem de contribuição. A margem sai só da parte com custo completo, então
+   * a mídia entra na mesma proporção — inteira com cobertura cheia, para o
+   * resultado fechar com a mídia toda.
+   */
+  // ponytail: rateio pela receita apurada; trocar por mídia por anúncio quando o Ads trouxer o gasto por MLB
+  const adsNaMargem = r2(cobertura >= 99.5 ? ads : (ads * cobertura) / 100);
+  const margemContribuicao = r2(total.margem - adsNaMargem);
 
   /*
    * Só existe resultado quando a contribuição cobre a receita.
@@ -814,7 +826,6 @@ export async function carregarResultado(
     cobertura >= 99.5
       ? r2(
           margemContribuicao -
-            ads -
             porNatureza.fixa_recorrente -
             porNatureza.variavel_recorrente -
             porNatureza.variavel_avulsa
@@ -839,6 +850,7 @@ export async function carregarResultado(
         ? r2((margemContribuicao * 100) / total.receitaApurada)
         : null,
     ads: r2(ads),
+    adsNaMargem,
     fixaRecorrente: r2(porNatureza.fixa_recorrente),
     variavelRecorrente: r2(porNatureza.variavel_recorrente),
     variavelAvulsa: r2(porNatureza.variavel_avulsa),

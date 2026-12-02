@@ -24,10 +24,10 @@ import type { CampoCusto } from "@/lib/financeiro-resumo";
  *
  * A de CONTRIBUIÇÃO é o que a venda deixa depois dos custos que só
  * existem porque ela aconteceu — comissão, frete, imposto, embalagem,
- * mercadoria. Responde "vender mais desta unidade melhora o resultado?".
+ * mercadoria e publicidade. Responde "vender mais desta unidade melhora o resultado?".
  *
  * O RESULTADO desconta também o que a operação gasta exista venda ou não
- * — mídia, mensalidade, taxas. Responde "a operação fechou no azul?".
+ * — mensalidade, taxas, folha. Responde "a operação fechou no azul?".
  *
  * Elas ficam separadas de propósito. Ratear custo fixo dentro do preço de
  * um SKU é o erro clássico: produto de giro alto e margem apertada
@@ -275,6 +275,7 @@ export default function FinanceiroCliente({
             <Linha rotulo="Impostos" valor={custo("impostos")} nota={coberturaCusto("impostos")} indent />
             <Linha rotulo="Embalagem" valor={custo("embalagem")} nota={coberturaCusto("embalagem")} indent />
             <Linha rotulo="Mercadoria" valor={custo("mercadoria")} nota={coberturaCusto("mercadoria")} indent />
+            <Linha rotulo="Publicidade (Ads)" valor={r.adsNaMargem} nota={r.cobertura < 99.5 && r.ads > 0 ? `${pct(r.cobertura, 0)} de ${money(r.ads)}` : undefined} indent />
 
             <Linha
               rotulo={semCusto ? "Margem dos SKUs completos" : "Margem de contribuição"}
@@ -290,7 +291,6 @@ export default function FinanceiroCliente({
             <GrupoDre
               titulo="Custos da operação"
             />
-            <Linha rotulo="Mídia (Ads)" valor={r.ads} indent />
             <Linha rotulo="Fixas recorrentes" valor={r.fixaRecorrente} indent />
             <Linha
               rotulo="Variáveis recorrentes"

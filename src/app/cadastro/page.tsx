@@ -74,7 +74,9 @@ export default function Cadastro() {
       setErro(
         error.message.toLowerCase().includes("already")
           ? "Já existe conta com esse e-mail. Entre, ou use outro endereço."
-          : error.message
+          : error.code === "email_address_invalid"
+            ? "Esse e-mail não existe. Confira se foi digitado certo, principalmente o que vem depois do @."
+            : error.message
       );
       setEnviando(false);
       return;

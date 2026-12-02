@@ -49,6 +49,11 @@ export type MesAnual = {
   pedidosCancelados: number;
   valorCancelado: number;
   meta: number;
+  /**
+   * Receita líquida só dos canais que têm meta no mês. É contra ela que o
+   * atingimento se mede: a Loja própria sem meta inflava o percentual.
+   */
+  receitaMeta?: number;
 };
 
 /* ── geração determinística ─────────────────────────────────── */
@@ -163,6 +168,7 @@ export function somar(
       pedidosCancelados: acc.pedidosCancelados + m.pedidosCancelados,
       valorCancelado: c2(acc.valorCancelado + m.valorCancelado),
       meta: acc.meta + m.meta,
+      receitaMeta: c2((acc.receitaMeta ?? 0) + baseMeta(m)),
     }),
     {
       mes: -1,
@@ -270,7 +276,12 @@ export function derivar(m: MesAnual): DerivadoMes {
     tacos: m.receita ? (m.ads / m.receita) * 100 : 0,
     pctCancelado: m.receita ? (m.valorCancelado / m.receita) * 100 : 0,
     receitaLiquida: c2(m.receita - m.valorCancelado),
-    pctMeta: m.meta ? (m.receita / m.meta) * 100 : 0,
-    gapMeta: c2(m.receita - m.meta),
+    pctMeta: m.meta ? (baseMeta(m) / m.meta) * 100 : 0,
+    gapMeta: c2(baseMeta(m) - m.meta),
   };
+}
+
+/** O realizado que se compara com a meta: líquido e só de canal com meta. */
+export function baseMeta(m: MesAnual): number {
+  return m.receitaMeta ?? m.receita - m.valorCancelado;
 }

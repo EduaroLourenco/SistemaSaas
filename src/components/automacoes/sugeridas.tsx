@@ -361,8 +361,11 @@ function Linha({ s, opcao, marcada, onMarcar, onEscolher, onLapis, onSimular }: 
               <span className="sug-preco"><s>{money(opcao.precoAtual!)}</s> → <b>{money(opcao.comprador)}</b></span>
             ) : (
               <span className="sug-preco">
-                <b>{money(opcao.comprador)}</b>
-                {opcao.recebe > opcao.comprador + 0.005 && <> · você recebe <b>{money(opcao.recebe)}</b></>}
+                {opcao.recebe > opcao.comprador + 0.005 ? (
+                  <>cliente paga <b>{money(opcao.comprador)}</b> · Meli completa {money(opcao.recebe - opcao.comprador)} · você recebe <b>{money(opcao.recebe)}</b></>
+                ) : (
+                  <b>{money(opcao.comprador)}</b>
+                )}
                 {opcao.unidades != null && <> · {count(opcao.unidades)} un.</>}
               </span>
             )}

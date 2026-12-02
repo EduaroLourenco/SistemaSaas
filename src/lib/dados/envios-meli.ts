@@ -37,7 +37,8 @@ export type EnvioMeli = {
   compra: string;
   /** Limite para despachar, ISO com -03:00. Nulo = o canal não informou. */
   limite: string | null;
-  origem: "canal" | "prazo" | null;
+  /** canal = sla do Meli; prazo = manuseio informado; estimado = regra da casa, o canal não mandou. */
+  origem: "canal" | "prazo" | "estimado" | null;
   /** Dias de calendário até o limite, em Brasília. Negativo = atrasado. */
   dias: number | null;
   /** O que falta para sair, em palavras do operador. */
@@ -85,8 +86,27 @@ type Ordem = {
   total_amount?: number;
   buyer?: { nickname?: string };
   shipping?: { id?: number };
-  order_items?: { quantity?: number; item?: { title?: string; seller_sku?: string | null } }[];
+  order_items?: { quantity?: number; manufacturing_days?: number | null; item?: { title?: string; seller_sku?: string | null } }[];
 };
+
+/*
+ * Prazo de manuseio do envio próprio (conta a prazo).
+ *
+ * Até 19/11 o Meli recebia manuseio e transporte separados
+ * (`estimated_delivery_time.schedule` = horas de produção). Desde que a
+ * Intelipost passou a cotar o frete, chega um prazo único em `shipping` e o
+ * `schedule` vem nulo; os anúncios também perderam o MANUFACTURING_TIME.
+ * Sem nenhum dos dois, vale a regra da casa — 10 dias corridos da compra —
+ * marcada como "estimado" para não se passar por dado do canal.
+ */
+const MANUSEIO_PADRAO_H = 240; // ponytail: regra fixa da conta a prazo; trocar pela Intelipost se ela expuser o manuseio
+const somarHoras = (iso: string, h: number) => brt(Date.parse(iso) + h * 3600_000).slice(0, 19) + "-03:00";
+function limiteProprio(criado: string, schedule: number | null | undefined, o: Ordem, me1: boolean): { limite: string; origem: "prazo" | "estimado" } | null {
+  if (schedule != null) return { limite: somarHoras(criado, schedule), origem: "prazo" };
+  const fab = o.order_items?.find((i) => i.manufacturing_days)?.manufacturing_days;
+  if (fab) return { limite: somarHoras(criado, fab * 24), origem: "prazo" };
+  return me1 ? { limite: somarHoras(criado, MANUSEIO_PADRAO_H), origem: "estimado" } : null;
+}
 
 const SITUACAO: Record<string, string> = {
   invoice_pending: "Falta emitir a nota",
@@ -171,12 +191,9 @@ async function doConta(contaId: string, nome: string, hoje: string): Promise<{ e
           if (sla?.expected_date) {
             limite = sla.expected_date;
             origem = "canal";
-          } else {
-            const h = sh?.lead_time?.estimated_delivery_time?.schedule;
-            if (h != null && sh?.date_created) {
-              limite = brt(Date.parse(sh.date_created) + h * 3600_000).slice(0, 19) + "-03:00";
-              origem = "prazo";
-            }
+          } else if (sh) {
+            const p = limiteProprio(sh.date_created ?? o.date_created, sh.lead_time?.estimated_delivery_time?.schedule, o, logistica === "me1");
+            if (p) ({ limite, origem } = p);
           }
         }
 
@@ -232,25 +249,30 @@ async function doConta(contaId: string, nome: string, hoje: string): Promise<{ e
               mode?: string;
               status_history?: { date_shipped?: string | null; date_delivered?: string | null };
               receiver_address?: { receiver_name?: string };
-              shipping_option?: { estimated_delivery_time?: { date?: string | null } };
+              date_created?: string;
+              shipping_option?: { estimated_delivery_time?: { date?: string | null; schedule?: number | null } };
             }>(`/shipments/${o.shipping.id}`, contaId).catch(() => null)
           : null;
         const entregue = status === "delivered";
         const despachadoEm = sh?.status_history?.date_shipped ?? null;
         let limite: string | null = null;
+        let origem: EnvioMeli["origem"] = null;
         let atrasou: boolean | null = null;
         if (sh?.mode === "me2" && o.shipping?.id) {
           const sla = await meliGet<{ status?: string; expected_date?: string }>(`/shipments/${o.shipping.id}/sla`, contaId).catch(() => null);
           limite = sla?.expected_date ?? null;
+          origem = limite ? "canal" : null;
           atrasou = sla?.status ? sla.status === "delayed" : null;
-        } else {
-          /* Envio próprio: a data prometida é o fim do prazo de produção. */
-          limite = sh?.shipping_option?.estimated_delivery_time?.date ?? null;
+        } else if (sh) {
+          /* Envio próprio: o limite é o fim do manuseio, não a data de entrega
+             (comparar com a entrega fazia nada sair atrasado). */
+          const p = limiteProprio(sh.date_created ?? o.date_created, sh.shipping_option?.estimated_delivery_time?.schedule, o, sh.mode === "me1");
+          if (p) ({ limite, origem } = p);
           if (limite && despachadoEm) atrasou = brt(Date.parse(despachadoEm)).slice(0, 10) > limite.slice(0, 10);
         }
         despachados.push({
           conta: nome, contaId, envio: o.shipping?.id ?? null, pedido: o.id, venda: o.pack_id ?? o.id, saiu: true,
-          compra: o.date_created, limite, origem: null, dias: null,
+          compra: o.date_created, limite, origem, dias: null,
           situacao: entregue ? "Entregue" : "A caminho",
           comprador: o.buyer?.nickname ?? null,
           cliente: sh?.receiver_address?.receiver_name ?? null,

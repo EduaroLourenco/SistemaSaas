@@ -80,6 +80,8 @@ export type DadosMtd = {
   receitaBruta: number;
   receitaCancelada: number;
   receitaPaga: number;
+  /** Receita paga só dos canais com meta: é contra ela que se mede o atraso. */
+  receitaComMeta: number;
   pedidos: number;
   pedidosCancelados: number;
   visitas: number;
@@ -255,14 +257,38 @@ export async function carregarMtd(
     canaisComMeta.includes(m.canal_id)
   );
 
-  const metaAteAqui = r2(
-    metasDia
-      .filter((m) => ateNoMes && String(m.data).slice(0, 10) <= ateNoMes)
-      .reduce((s, m) => s + n(m.receita_meta), 0)
-  );
-
+  /*
+   * Meta até aqui = meta do mês − o que os dias futuros ainda carregam.
+   *
+   * Somar as metas dos dias passados contava o atraso duas vezes depois de
+   * redistribuir: os dias já vividos guardam a meta inflada da
+   * redistribuição anterior, e os futuros recebem o atraso de novo. Sem
+   * redistribuição as duas contas dão o mesmo número.
+   */
   const totalDias = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   const diasDecorridos = ateNoMes ? Number(ateNoMes.slice(8, 10)) : 0;
+
+  // Por canal: quem não tem meta diária gravada entra pela proporção de
+  // dias — senão "meta − futuro (zero)" daria a meta do mês inteira.
+  let metaAteAqui = 0;
+  if (ateNoMes) {
+    for (const [canal, meta] of metaPorCanal) {
+      const doCanal = metasDia.filter((m) => m.canal_id === canal);
+      metaAteAqui += doCanal.length
+        ? Math.max(0, meta - doCanal
+            .filter((m) => String(m.data).slice(0, 10) > ateNoMes)
+            .reduce((s, m) => s + n(m.receita_meta), 0))
+        : (meta * diasDecorridos) / totalDias;
+    }
+  }
+  metaAteAqui = r2(metaAteAqui);
+
+  // O atraso se mede contra a venda dos canais que TÊM meta: a Loja
+  // própria sem meta somada ao realizado escondia o atraso inteiro.
+  const receitaComMeta = doMes
+    .filter((d) => metaPorCanal.has(d.canalId))
+    .reduce((s, d) => s + n(d.receita) - n(d.valor_cancelado), 0);
+
   const diasRestantes = totalDias - diasDecorridos;
 
   const diasLivres = new Set(
@@ -271,8 +297,8 @@ export async function carregarMtd(
       .map((m) => String(m.data).slice(0, 10))
   ).size;
 
-  const gap = r2(metaAteAqui - receitaPaga);
-  const faltaNoMes = r2(Math.max(0, metaMes - receitaPaga));
+  const gap = r2(metaAteAqui - receitaComMeta);
+  const faltaNoMes = r2(Math.max(0, metaMes - receitaComMeta));
 
   /* ── As três alavancas ── */
 
@@ -322,7 +348,7 @@ export async function carregarMtd(
   const ticketNecessario =
     metaMes > 0 && pedidosProjetados > 0 ? r2(metaMes / pedidosProjetados) : null;
 
-  const projecao = escala > 0 ? r2(receitaPaga * escala) : null;
+  const projecao = escala > 0 ? r2(receitaComMeta * escala) : null;
 
   return {
     vazio: false,
@@ -338,6 +364,7 @@ export async function carregarMtd(
     receitaBruta: r2(receitaBruta),
     receitaCancelada: r2(receitaCancelada),
     receitaPaga: r2(receitaPaga),
+    receitaComMeta: r2(receitaComMeta),
     pedidos,
     pedidosCancelados,
     visitas,
@@ -366,7 +393,7 @@ function vazio(
   return {
     vazio: true, ano, mes, ate: "", diasDecorridos: 0, diasRestantes: 0,
     canais, selecionados: sel, canaisComMeta: [], metaIncompleta: [],
-    receitaBruta: 0, receitaCancelada: 0, receitaPaga: 0,
+    receitaBruta: 0, receitaCancelada: 0, receitaPaga: 0, receitaComMeta: 0,
     pedidos: 0, pedidosCancelados: 0, visitas: 0,
     conversao: null, ticket: null,
     metaMes: 0, metaAteAqui: 0, gap: 0, faltaNoMes: 0,
