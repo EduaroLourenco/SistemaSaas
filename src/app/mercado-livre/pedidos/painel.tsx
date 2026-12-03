@@ -4,7 +4,7 @@ import { gerizoFetch } from "@/lib/demo/runtime";
 import { cn } from "@/lib/utils";
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink } from "lucide-react";
 import type { DadosEnvios, EnvioMeli } from "@/lib/dados/envios-meli";
-import { entregaAtrasada, etapaDe, type Etapa } from "@/lib/envios/etapas";
+import { META_ENVIOS_ME1, desempenhoMe1, entregaAtrasada, etapaDe, type Etapa } from "@/lib/envios/etapas";
 import {
   CORES, STATUS_MANUAL, atrasado, cor, corAtual, folga, limites, prever, taxa,
   type Cor, type ReputacaoMeli, type StatusManual, type Variavel,
@@ -43,16 +43,19 @@ function Regua({ hoje, previsto, rotulo }: { hoje: number; previsto: number; rot
   );
 }
 
-function Termometros({ conta, rep, envios, status }: { conta: string; rep: ReputacaoMeli | null; envios: EnvioMeli[]; status: Mapa }) {
+function Termometros({ conta, rep, envios, status, hoje }: { hoje: string; conta: string; rep: ReputacaoMeli | null; envios: EnvioMeli[]; status: Mapa }) {
   if (!rep) return (
     <section className="termo-conta"><h3>{conta}</h3><p className="text-[14px] text-ink-3">sem reputação nesta leitura · atualize os envios</p></section>
   );
   /* O que já saiu está na conta do Meli; a previsão olha só o que falta sair. */
   const abertos = envios.filter((e) => !e.saiu && status[e.pedido]?.s !== "entregue");
   const conta1 = (lista: EnvioMeli[]) => ({ abertos: lista.length, atrasados: lista.filter((e) => atrasado(e, status[e.pedido]?.s)).length });
-  /* O Meli mede o despacho de toda venda com Envios, inclusive Mercado Envios 1 (conta a prazo). */
+  /* Mercado Envios 1 (conta a prazo) não tem atraso na reputação: o Meli o mede à parte, pela previsão de entrega. */
+  const me1 = envios.some((e) => e.logistica === "me1");
+  const dm = me1 ? desempenhoMe1(envios, hoje) : null;
+  const corretos = dm && dm.vencidos ? ((dm.vencidos - dm.incorretos) * 100) / dm.vencidos : null;
   const me = conta1(abertos);
-  const p = prever(rep, { abertosME: me.abertos, atrasadosME: me.atrasados, abertosProprio: 0, atrasadosProprio: 0 });
+  const p = prever(rep, me1 ? { abertosME: 0, atrasadosME: 0, abertosProprio: me.abertos, atrasadosProprio: 0 } : { abertosME: me.abertos, atrasadosME: me.atrasados, abertosProprio: 0, atrasadosProprio: 0 });
   const hojeCor = corAtual(rep);
   const vHoje = piorVariavel(rep, rep.periodo);
   const vPrev = piorVariavel(p, rep.periodo);
@@ -81,8 +84,17 @@ function Termometros({ conta, rep, envios, status }: { conta: string; rep: Reput
           </dl>
         </div>
         <div className="termo">
-          <p className="termo-rotulo">Envios</p>
-          <>
+          <p className="termo-rotulo">{dm ? "Envios corretos na semana" : "Envios"}</p>
+          {dm ? <>
+            <p className="termo-valor">
+              {corretos == null ? "—" : <span className={corretos >= META_ENVIOS_ME1 ? "termo-txt-verde" : "termo-txt-vermelho"}>{pct(corretos)}</span>}
+            </p>
+            <p className="text-[14px] text-ink-3">{corretos == null ? "nenhum envio venceu nesta semana" : `${dm.vencidos - dm.incorretos} de ${dm.vencidos} envios`} · meta {META_ENVIOS_ME1}% · calculado pela previsão de entrega</p>
+            <dl className="termo-numeros">
+              <div><dt>Fora da previsão</dt><dd>{dm.incorretos}</dd></div>
+              <div><dt>Vencem até {ddmm(dm.fim)}</dt><dd>{dm.aVencer}</dd></div>
+            </dl>
+          </> : <>
             <p className="termo-valor">
               <span className={`termo-txt-${cor("atrasos", atrasoHoje, rep.periodo)}`}>{pct(atrasoHoje)}</span>
               {Math.abs(atrasoPrev - atrasoHoje) > 0.005 && <span className="termo-seta">→ <span className={`termo-txt-${p.corEnvios}`}>{pct(atrasoPrev)}</span></span>}
@@ -92,7 +104,7 @@ function Termometros({ conta, rep, envios, status }: { conta: string; rep: Reput
               <div><dt>Atrasos</dt><dd>{rep.atrasos.valor}{me.atrasados > 0 && <b> + {me.atrasados}</b>}</dd></div>
               <div><dt>Cabem</dt><dd>{folgaAtrasos == null ? "—" : `${folgaAtrasos} no ${NOME_COR[p.corEnvios].toLowerCase()}`}</dd></div>
             </dl>
-          </>
+          </>}
         </div>
       </div>
     </section>
@@ -327,7 +339,7 @@ export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas
     <div className="painel">
       <div className="termo-lista">
         {reputacao.length ? reputacao.map((r) => (
-          <Termometros key={r.contaId} conta={r.conta} rep={r.rep} envios={envios.filter((e) => e.contaId === r.contaId)} status={status} />
+          <Termometros key={r.contaId} hoje={hoje} conta={r.conta} rep={r.rep} envios={envios.filter((e) => e.contaId === r.contaId)} status={status} />
         )) : <p className="text-[14px] text-ink-3">sem reputação nesta leitura · atualize os envios</p>}
       </div>
 

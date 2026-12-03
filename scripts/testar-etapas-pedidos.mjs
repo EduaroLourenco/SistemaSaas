@@ -10,7 +10,7 @@ import { createJiti } from "../node_modules/jiti/lib/jiti.mjs";
 
 const raiz = fileURLToPath(new URL("../", import.meta.url));
 const jiti = createJiti(import.meta.url, { alias: { "@": path.join(raiz, "src") } });
-const { etapaDe, entregaAtrasada } = await jiti.import(path.join(raiz, "src/lib/envios/etapas.ts"));
+const { etapaDe, entregaAtrasada, desempenhoMe1 } = await jiti.import(path.join(raiz, "src/lib/envios/etapas.ts"));
 
 const meli = (status, entregueEm = null) => ({ saiu: true, meli: { status, despachadoEm: null, entregueEm }, entrega: "2026-12-01" });
 
@@ -30,4 +30,17 @@ assert.equal(entregaAtrasada(meli("entregue", "2026-12-02T02:30:00Z"), "2026-12-
 assert.equal(entregaAtrasada(meli("entregue", "2026-12-02T12:00:00Z"), "2026-12-09"), true);
 assert.equal(entregaAtrasada(meli("entregue"), "2026-12-09"), null, "sem data de entrega não dá para dizer");
 assert.equal(entregaAtrasada({ ...meli("despachado"), entrega: null }, "2026-12-09"), null);
+
+
+// Painel do Meli em 03/12/2026 (conta a prazo): 2 de 5 envios corretos.
+const me1 = (entrega, status, entregueEm = null) => ({ ...meli(status, entregueEm), entrega, logistica: "me1" });
+const semana = [
+  me1("2026-11-30", "despachado"), me1("2026-11-30", "entregue", "2026-11-19T12:00:00.000-04:00"),
+  me1("2026-12-01", "entregue", "2026-11-24T12:00:00.000-04:00"),
+  me1("2026-12-02", "despachado"), me1("2026-12-02", "despachado"),
+  me1("2026-12-03", "entregue", "2026-12-02T12:00:00.000-04:00"),
+  me1("2026-11-27", "despachado"), { ...me1("2026-12-01", "despachado"), logistica: "me2" },
+  { ...me1("2026-12-01", "despachado"), cancelada: true },
+];
+assert.deepEqual(desempenhoMe1(semana, "2026-12-03"), { inicio: "2026-11-30", fim: "2026-12-06", vencidos: 5, incorretos: 3, aVencer: 1 });
 console.log("ok");

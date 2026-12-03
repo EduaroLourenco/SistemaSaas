@@ -19,3 +19,29 @@ export function entregaAtrasada(e: EnvioMeli, hoje: string): boolean | null {
   if (e.meli.status === "entregue") return e.meli.entregueEm ? brasilia(e.meli.entregueEm).slice(0, 10) > e.entrega : null;
   return hoje > e.entrega;
 }
+
+/**
+ * Desempenho em envios do Mercado Envios 1 (Métricas › Envios do Meli). A API
+ * não o devolve: a reputação traz 0 atrasos. O Meli conta cada envio na semana
+ * (segunda a domingo) da previsão de entrega, e incorreto é passar dela. Abaixo
+ * de 90% de corretos a exposição fica muito ruim. Conferido com o painel em
+ * 03/12/2026: 2 de 5 = 40%.
+ */
+export const META_ENVIOS_ME1 = 90;
+export function desempenhoMe1(envios: EnvioMeli[], hoje: string) {
+  const seg = new Date(hoje + "T12:00:00Z");
+  seg.setUTCDate(seg.getUTCDate() - ((seg.getUTCDay() + 6) % 7));
+  const inicio = seg.toISOString().slice(0, 10);
+  seg.setUTCDate(seg.getUTCDate() + 6);
+  const fim = seg.toISOString().slice(0, 10);
+  const r = { inicio, fim, vencidos: 0, incorretos: 0, aVencer: 0 };
+  for (const e of envios) {
+    if (e.logistica !== "me1" || e.cancelada || !e.entrega || e.entrega < inicio || e.entrega > fim) continue;
+    const late = e.meli ? entregaAtrasada(e, hoje) : hoje > e.entrega;
+    if (late == null) continue;
+    /* O que vence de hoje em diante só entra na conta do Meli quando o dia fecha. */
+    if (e.entrega >= hoje) r.aVencer++;
+    else { r.vencidos++; if (late) r.incorretos++; }
+  }
+  return r;
+}
