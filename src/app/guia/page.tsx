@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/layout/app-shell";
+import { SeAbre } from "@/components/layout/so-admin";
 import { Panel } from "@/components/ui/primitives";
 import { Disclosure } from "@/components/ui/disclosure";
 
@@ -74,11 +75,11 @@ export default function Guia() {
       </Panel>
       {grupos.map((g,i) => <section key={g.nome} id={`guia-${i}`} className="guide-section space-y-4">
         <h2 className="text-sm font-semibold text-ink">{g.nome}</h2>
-        <div className="guide-entries">{g.telas.map(([nome, href, uso, olhar]) => <Panel key={href} className="guide-entry">
+        <div className="guide-entries">{g.telas.map(([nome, href, uso, olhar]) => <SeAbre key={href} rota={href}><Panel className="guide-entry">
           <Link href={href} className="flex items-center justify-between gap-3 text-sm font-semibold text-ink hover:text-brand">{nome}<ArrowUpRight size={16} className="shrink-0 text-brand" /></Link>
           <p className="mt-2 text-sm text-ink-2">{uso}</p>
           <Disclosure title="O que olhar"><p>{olhar}</p></Disclosure>
-        </Panel>)}</div>
+        </Panel></SeAbre>)}</div>
       </section>)}
       <Disclosure title="O que ainda vale evoluir">
         <p>Prioridade: completar custos dos SKUs, conectar visitas da loja e mídia dos canais ainda sem API, e acompanhar a cobertura de cada fonte. Depois, comparar ações semelhantes no Planejamento e guardar o aprendizado.</p>

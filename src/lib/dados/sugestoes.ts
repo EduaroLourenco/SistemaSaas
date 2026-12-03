@@ -91,9 +91,13 @@ export async function gravarParametros(p: Parametros): Promise<{ erro?: string }
   const sb = await clienteServidor();
   const { data: sessao } = await sb.auth.getUser();
   const { regrasDesligadas, ...parametros } = p;
+  /* As chaves da planilha moram na mesma linha e não podem sumir aqui. */
+  const { data: atual, error: erroLeitura } = await sb.from("robo_promocoes").select("parametros").eq("operacao_id", op.id).maybeSingle();
+  if (erroLeitura && !SEM_TABELA.has(erroLeitura.code)) return { erro: erroLeitura.message };
+  const planilha = (atual?.parametros as Record<string, unknown> | undefined)?.planilha;
   const { error } = await sb.from("robo_promocoes").upsert({
     operacao_id: op.id,
-    parametros,
+    parametros: planilha === undefined ? parametros : { ...parametros, planilha },
     regras_desligadas: regrasDesligadas,
     atualizado_por: sessao.user?.id ?? null,
     atualizado_em: new Date().toISOString(),

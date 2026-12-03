@@ -85,23 +85,111 @@ export interface RegraPreco {
    * "piso".
    */
   toleranciaPct?: number;
-  /**
-   * Ofertar NO NOSSO MÍNIMO quando a proposta do canal fica acima dele.
-   *
-   * Desligado (padrão) a linha entra no preço do canal: é a maior margem
-   * que a campanha permite. Ligado, o sistema reescreve com o mínimo — um
-   * preço mais baixo, margem menor, e a aposta de que o volume compensa.
-   *
-   * Descer o canal aceita; o que ele recusa é subir (ver o teto em
-   * `processar.ts`). Então isto é sempre ofertável, ao contrário do que o
-   * Caso B fazia antes, que escrevia o mínimo até quando ele era MAIOR
-   * que a proposta e levava a planilha inteira à recusa.
-   *
-   * ponytail: é um interruptor de uma campanha por vez, e o Eduardo quer
-   * um painel de regras — por anúncio, por curva, por margem. Quando ele
-   * existir, isto vira uma das regras dele.
-   */
-  reescrever?: boolean;
+  /** As regras do painel. Ausente = como o motor sempre decidiu. */
+  chaves?: Partial<ChavesPlanilha>;
+}
+
+export type CasoPlanilha = "reducao" | "semReducao" | "nossa";
+
+/**
+ * A que preço se oferta.
+ *
+ *   canal      — fica no preço que veio (a maior margem que a campanha permite).
+ *   minimo     — desce até o nosso mínimo.
+ *   tolerancia — desce até o mínimo menos a tolerância, para ganhar das outras
+ *                promoções do mesmo anúncio. O Meli mostra a de menor preço.
+ *
+ * Só desce: subir o canal recusa (ver o teto em `processar.ts`).
+ */
+export type PrecoDaOferta = "canal" | "minimo" | "tolerancia";
+
+/** O que a pessoa escolhe no painel da planilha, por tipo de campanha. */
+export interface ChavesPlanilha {
+  /** Entrar em campanha com redução de tarifa. */
+  reducao: boolean;
+  /** Aceitar proposta até a tolerância abaixo do mínimo. */
+  reducaoTolerancia: boolean;
+  /** Só tem efeito na linha em que o canal deixa mudar o preço. */
+  reducaoPreco: PrecoDaOferta;
+  semReducao: boolean;
+  semReducaoTolerancia: boolean;
+  semReducaoPreco: PrecoDaOferta;
+  nossa: boolean;
+  /** Na nossa: quando o mínimo não dá os 5% de desconto, usar a tolerância. */
+  nossaTolerancia: boolean;
+  /** Na nossa, "canal" é a porcentagem que já está na planilha. */
+  nossaPreco: PrecoDaOferta;
+  /** Subir todos os mínimos em `aumentoPct`%, para caber cupom. */
+  aumento: boolean;
+  aumentoPct: number;
+}
+
+/** Reproduz o motor de antes das chaves. */
+export const CHAVES_PADRAO: ChavesPlanilha = {
+  reducao: true,
+  reducaoTolerancia: true,
+  reducaoPreco: "canal",
+  semReducao: true,
+  semReducaoTolerancia: true,
+  semReducaoPreco: "canal",
+  nossa: true,
+  nossaTolerancia: false,
+  nossaPreco: "minimo",
+  aumento: false,
+  aumentoPct: 5,
+};
+
+export const PRECOS_DA_OFERTA: PrecoDaOferta[] = ["canal", "minimo", "tolerancia"];
+
+/** Só valores conhecidos; o resto fica no padrão. Serve a formulário e a banco. */
+export function lerChaves(v: unknown): ChavesPlanilha {
+  const r: Record<string, boolean | string | number> = { ...CHAVES_PADRAO };
+  if (v && typeof v === "object") {
+    for (const k of Object.keys(r)) {
+      const x = (v as Record<string, unknown>)[k];
+      if (typeof x !== typeof r[k]) continue;
+      if (typeof x === "boolean") r[k] = x;
+      else if (typeof x === "number") { if (Number.isFinite(x)) r[k] = Math.min(50, Math.max(0, x)); }
+      else if (PRECOS_DA_OFERTA.includes(x as PrecoDaOferta)) r[k] = x as string;
+    }
+  }
+  return r as unknown as ChavesPlanilha;
+}
+
+const chavesDe = (data: FormulaBaseData): ChavesPlanilha => ({ ...CHAVES_PADRAO, ...data.regra?.chaves });
+
+/** Quanto os mínimos sobem, em fração. Zero com a regra desligada. */
+export function aumentoDoMinimo(data: FormulaBaseData): number {
+  const c = chavesDe(data);
+  return c.aumento ? c.aumentoPct / 100 : 0;
+}
+
+/** A base com tolerância zero, quando a chave dela está desligada. */
+const semTolerancia = (data: FormulaBaseData): FormulaBaseData => ({
+  ...data,
+  regra: { modo: "tabela", margemMinima: 0, ...data.regra, toleranciaPct: 0 },
+});
+
+/**
+ * Se a tolerância entra naquele tipo de campanha. Quem desce o preço até ela
+ * também a aceita: recusar proposta mais alta que a nossa não faria sentido.
+ */
+const usaTolerancia = (data: FormulaBaseData, caso: CasoPlanilha): boolean => {
+  const c = chavesDe(data);
+  return c[`${caso}Tolerancia`] || c[`${caso}Preco`] === "tolerancia";
+};
+
+/** A tolerância que vale naquele tipo de campanha, em fração. */
+export function toleranciaDoCaso(data: FormulaBaseData, caso: CasoPlanilha): number {
+  return usaTolerancia(data, caso) ? toleranciaEfetiva(data) : 0;
+}
+
+/** O preço que se escreve quando a proposta está acima dele. Nulo = fica o do canal. */
+function precoMenor(data: FormulaBaseData, caso: CasoPlanilha, tabela: number, folga: number, proposta: number): number | null {
+  const preco = chavesDe(data)[`${caso}Preco`];
+  if (preco === "canal") return null;
+  const alvo = r2(preco === "minimo" ? tabela : tabela * (1 - folga));
+  return alvo < proposta - 0.01 ? alvo : null;
 }
 
 /**
@@ -251,7 +339,14 @@ export interface ResultadoItem {
   tabelaCalculada?: number;
 }
 
+/** O nosso mínimo naquela comissão, já com o aumento quando ele está ligado. */
 export function getPrecoTabela(data: FormulaBaseData, sku: string, mlb: string, comissao: number): number | null {
+  const preco = precoSemAumento(data, sku, mlb, comissao);
+  const aumento = aumentoDoMinimo(data);
+  return preco == null || aumento === 0 ? preco : r2(preco * (1 + aumento));
+}
+
+function precoSemAumento(data: FormulaBaseData, sku: string, mlb: string, comissao: number): number | null {
   const tabela = precoDaFormula(data, sku, mlb, comissao);
   const modo = data.regra?.modo ?? "tabela";
   if (modo === "tabela") return tabela;
@@ -368,15 +463,18 @@ export function processItem(
    */
   campanhaPropria: boolean = false
 ): ResultadoItem {
+  const chaves = chavesDe(data);
   // Caso C: campanha nossa — a porcentagem é a alavanca
   if (campanhaPropria) {
     return itemCampanhaPropria(
-      mlb, sku, originalPrice, data, positiveAction, negativeAction, extraDiscount, config
+      mlb, sku, originalPrice, finalPrice, data, positiveAction, negativeAction, extraDiscount, config
     );
   }
 
   // Caso A: Com Redução de Tarifa
   if (saleFee !== null && saleFee > 0) {
+    if (!chaves.reducao) return { action: negativeAction, pendencia: "regra desligada: entrar com redução de tarifa", newPrice: null };
+    if (!usaTolerancia(data, "reducao")) data = semTolerancia(data);
     if (!finalPrice) return { action: negativeAction, pendencia: "redução ou preço final ausente", newPrice: null };
     
     /*
@@ -417,9 +515,10 @@ export function processItem(
      * ninguém decidiu abrir mão.
      */
     if (data.regra?.comoUsar === "piso") {
-      const minimo = tabela * (1 - tolerancia(data, 0));
+      const folga = tolerancia(data, 0);
+      const minimo = tabela * (1 - folga);
       if (finalPrice >= minimo - 0.01) {
-        return { action: positiveAction, pendencia: "", newPrice: null, tabelaCalculada: tabela };
+        return { action: positiveAction, pendencia: "", newPrice: precoMenor(data, "reducao", tabela, folga, finalPrice), tabelaCalculada: tabela };
       }
       return {
         action: negativeAction,
@@ -445,12 +544,20 @@ export function processItem(
         ? ""
         : `proposta de ${reais(finalPrice)} abaixo do mínimo de ${reais(limite)} ` +
           `(tabela ${reais(tabela)} na tarifa reduzida, menos ${(folgaAceita * 100).toFixed(1)}% de tolerância)`,
-      newPrice: null, // Caso A não altera preço
+      /*
+       * Baixar com redução: `processar.ts` só escreve onde o canal deixa.
+       * O mínimo usado é o da tarifa reduzida de agora. Se o Meli mantiver
+       * os mesmos reais de redução no preço menor, a tarifa cai mais ainda
+       * e o mínimo também: este é o lado seguro das duas contas.
+       */
+      newPrice: aprovado ? precoMenor(data, "reducao", tabela, folgaAceita, finalPrice) : null,
       tabelaCalculada: tabela
     };
   } 
   // Caso B: Sem Redução de Tarifa
   else {
+    if (!chaves.semReducao) return { action: negativeAction, pendencia: "regra desligada: entrar sem redução de tarifa", newPrice: null };
+    if (!usaTolerancia(data, "semReducao")) data = semTolerancia(data);
     const entry = data.baseMlb.get(mlb);
 
     /*
@@ -547,13 +654,10 @@ export function processItem(
 
       if (finalPrice != null && finalPrice > 0) {
         if (finalPrice >= minimo - 0.01) {
-          /* Ofertar no mínimo é desCER o preço: o canal aceita. Só quando
-             de fato é mais baixo — igual ou acima não há o que reescrever. */
-          const reescreve = data.regra?.reescrever && minimo < finalPrice - 0.01;
           return {
             action: positiveAction,
             pendencia: "",
-            newPrice: reescreve ? minimo : null,
+            newPrice: precoMenor(data, "semReducao", p, tolerancia(data, 0), finalPrice),
             tabelaCalculada: p,
           };
         }
@@ -614,14 +718,10 @@ export function processItem(
       const folga = tolerancia(data, config.descontoMinimo);
       const minimo = r2(p * (1 - folga));
       if (finalPrice >= minimo - 0.01) {
-        /* Ofertar no mínimo é desCER o preço, e descer o canal aceita. Só
-           quando de fato é mais baixo — igual ou acima não há o que
-           reescrever, e escrever acima é a recusa que o teto impede. */
-        const reescreve = data.regra?.reescrever && minimo < finalPrice - 0.01;
         return {
           action: positiveAction,
           pendencia: "",
-          newPrice: reescreve ? minimo : null,
+          newPrice: precoMenor(data, "semReducao", p, folga, finalPrice),
           tabelaCalculada: p,
         };
       }
@@ -677,12 +777,15 @@ function itemCampanhaPropria(
   mlb: string,
   sku: string,
   originalPrice: number | null,
+  finalPrice: number | null,
   data: FormulaBaseData,
   positiveAction: string,
   negativeAction: string,
   extraDiscount: number,
   config: ConfigCanal
 ): ResultadoItem {
+  const chaves = chavesDe(data);
+  if (!chaves.nossa) return { action: negativeAction, pendencia: "regra desligada: entrar em campanha nossa", newPrice: null, newPercentage: null };
   if (!originalPrice || originalPrice <= 0) {
     return { action: negativeAction, pendencia: "sem preço original", newPrice: null, newPercentage: null };
   }
@@ -722,17 +825,38 @@ function itemCampanhaPropria(
     return { action: negativeAction, pendencia: semPreco(data), newPrice: null, newPercentage: null };
   }
 
+  const limite = r2(tabela * (1 - toleranciaDoCaso(data, "nossa")));
+
+  /* Preço da planilha mantido: só entra se couber. */
+  if (chaves.nossaPreco === "canal") {
+    const cabe = finalPrice != null && finalPrice >= limite - 0.01;
+    return {
+      action: cabe ? positiveAction : negativeAction,
+      pendencia: cabe ? "" : finalPrice == null ? "sem preço na planilha" : `preço da planilha ${reais(finalPrice)} abaixo do mínimo de ${reais(limite)}`,
+      newPrice: null,
+      newPercentage: null,
+      tabelaCalculada: tabela,
+    };
+  }
+
   /*
-   * O alvo é a tabela cheia. O desconto extra, quando alguém o informa, é
+   * O alvo é a tabela cheia, ou o mínimo menos a tolerância quando a pessoa
+   * escolheu descer até lá. O desconto extra, quando alguém o informa, é
    * uma decisão consciente de ir abaixo dela — e parte do PISO, igual ao
    * Caso B, para não ficar 5% acima do pretendido.
    */
   const alvo =
     extraDiscount > 0
       ? precoComExtra(tabela, extraDiscount, config.descontoMinimo)
-      : Math.round((tabela + 1e-9) * 100) / 100;
+      : chaves.nossaPreco === "tolerancia" ? limite : r2(tabela);
 
-  const melhor = melhorPorcentagem(originalPrice, alvo, config.descontoMinimo);
+  /* O mínimo não dá os 5% que o canal exige, mas a tolerância dá: entra no
+     menor desconto possível, sem gastar a tolerância inteira. */
+  const pctMinimo = Math.max(1, Math.ceil(config.descontoMinimo * 100 - 1e-9));
+  const precoNoPctMinimo = precoDaPorcentagem(originalPrice, pctMinimo);
+  const melhor =
+    melhorPorcentagem(originalPrice, alvo, config.descontoMinimo) ??
+    (extraDiscount <= 0 && precoNoPctMinimo >= limite - 0.01 ? { pct: pctMinimo, preco: precoNoPctMinimo } : null);
 
   if (!melhor) {
     return {

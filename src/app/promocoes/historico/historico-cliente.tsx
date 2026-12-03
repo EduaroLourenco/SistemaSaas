@@ -4,6 +4,7 @@ import * as React from "react";
 import { DemoLink as Link } from "@/lib/demo/runtime";
 import { PageHeader, PageBody } from "@/components/layout/app-shell";
 import { FerramentasPromocoes } from "@/components/promocoes/ferramentas";
+import { SeAbre } from "@/components/layout/so-admin";
 import { Panel, Button, Badge } from "@/components/ui/primitives";
 import { Segmented, Sheet } from "@/components/ui/controls";
 import { SemFonte } from "@/components/ui/sem-fonte";
@@ -134,7 +135,7 @@ export default function HistoricoPromocoes({ dados }: { dados: DadosPromocoes })
           </button>)}
           {grupos.length>limite&&<Button variant="ghost" className="w-full" onClick={()=>setLimite(l=>l+50)}>Mostrar mais {Math.min(50,grupos.length-limite)}</Button>}
         </div> : <Panel className="overflow-hidden"><ul className="promo-processing-list">{!rodadas.length&&<li><p>Nenhuma rodada encontrada.</p></li>}{rodadas.map(p=><li key={p.id}><div className="min-w-0 flex-1"><strong>{p.arquivos.length?p.arquivos.join(", "):"Rodada sem nome de arquivo"}</strong><p>{dataBr(p.quando)}{p.descontoExtra>0?` · desconto extra ${pct(p.descontoExtra*100)}`:""}</p><p>{count(p.lidos)} itens · {count(p.aprovados)} aprovados · {count(p.reprovados)} fora</p>{(p.status==="falhou"||p.status==="sem_registro")&&<Link href="/promocoes/processar" className="inline-flex min-h-11 items-center text-[13px] text-brand">Reprocessar arquivo</Link>}</div><Badge tone={p.status==="falhou"||p.status==="sem_registro"?"down":"neutral"}>{p.status==="falhou"||p.status==="sem_registro"?"Não gravado":p.status==="executando"?"Em processamento":"Processado"}</Badge></li>)}</ul><div className="px-5 py-3 border-t border-line"><Link href="/promocoes/campanhas" className="inline-flex min-h-11 items-center gap-2 text-[14px] text-brand">Ver campanhas por rodada <ChevronRight size={15} /></Link></div></Panel>}
-        <details className="promo-secondary"><summary>O que este histórico mostra<ChevronDown size={15} /></summary><div>Decisões das rodadas processadas, com os preços usados em cada uma. A aprovação registrada deve ser conferida no canal. Para ver as oportunidades abertas agora, acesse <Link href="/automacoes" className="text-brand">Promoções abertas</Link>.</div></details>
+        <details className="promo-secondary"><summary>O que este histórico mostra<ChevronDown size={15} /></summary><div>Decisões das rodadas processadas, com os preços usados em cada uma. A aprovação registrada deve ser conferida no canal.<SeAbre rota="/automacoes"> Para ver as oportunidades abertas agora, acesse <Link href="/automacoes" className="text-brand">Promoções abertas</Link>.</SeAbre></div></details>
       </>}
     </PageBody>
     {selecionado&&<Sheet title="Histórico do produto" subtitle={selecionado.sku} onClose={()=>setAberto(null)} width="650px"><div className="promo-detail">

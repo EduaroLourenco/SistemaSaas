@@ -28,6 +28,7 @@ const stubServidor = path.join(pasta, "servidor.cjs");
 writeFileSync(stubServidor, [
   `const { createClient } = require(${JSON.stringify(pacote)});`,
   `const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false }, global: { headers: { "x-operacao": process.env.OPERACAO_CONFERENCIA } } });`,
+  `const rpc = sb.rpc.bind(sb); sb.rpc = (n, a) => n === "eh_admin_plataforma" ? Promise.resolve({ data: true, error: null }) : rpc(n, a);`,
   `module.exports = { clienteServidor: async () => sb, usuarioAtual: async () => null, COOKIE_OPERACAO: "operacao", HEADER_OPERACAO: "x-operacao" };`,
 ].join("\n"));
 const stubOperacao = path.join(pasta, "operacao.cjs");

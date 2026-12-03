@@ -3,6 +3,7 @@
 import { DemoLink as Link } from "@/lib/demo/runtime";
 import { useGerizoPathname as usePathname } from "@/lib/demo/runtime";
 import { ArrowUpRight, Compass } from "lucide-react";
+import { useRotaVisivel } from "./so-admin";
 
 const ROTAS = [
   { prefix: "/vendas", nome: "Vendas", passos: [["Compare os canais", "/vendas/canais"], ["Encontre a queda", "/vendas/queda"], ["Acompanhe as metas", "/vendas/metas"]] },
@@ -16,10 +17,11 @@ const ROTAS = [
 
 export function RoteiroArea() {
   const pathname = usePathname();
+  const visivel = useRotaVisivel();
   const area = ROTAS.find((a) => pathname === a.prefix || pathname.startsWith(a.prefix + "/"));
   if (!area) return null;
   return <details className="gerizo-route-guide">
     <summary><Compass size={15} /><span>Atalhos de {area.nome.toLowerCase()}</span></summary>
-    <nav aria-label={`Roteiro de ${area.nome}`}>{area.passos.map(([nome, href]) => <Link href={href} key={href} aria-current={pathname === href ? "page" : undefined}>{nome}<ArrowUpRight size={15} /></Link>)}</nav>
+    <nav aria-label={`Roteiro de ${area.nome}`}>{area.passos.filter(([, href]) => visivel(href)).map(([nome, href]) => <Link href={href} key={href} aria-current={pathname === href ? "page" : undefined}>{nome}<ArrowUpRight size={15} /></Link>)}</nav>
   </details>;
 }

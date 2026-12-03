@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useGerizoRouter as useRouter } from "@/lib/demo/runtime";
 import { NAV, NAV_FOOTER, AREAS } from "@/lib/nav";
+import { useRotaVisivel } from "./so-admin";
 import { Search, CornerDownLeft, X } from "lucide-react";
 
 /**
@@ -75,7 +76,8 @@ export function BuscaGlobal() {
   const campo = React.useRef<HTMLInputElement>(null);
   const dialog = React.useRef<HTMLDialogElement>(null);
 
-  const indice = React.useMemo(montarIndice, []);
+  const visivel = useRotaVisivel();
+  const indice = React.useMemo(() => montarIndice().filter((a) => visivel(a.href)), [visivel]);
 
   // `/` e Ctrl+K abrem. `/` só quando não se está digitando em outro campo.
   React.useEffect(() => {

@@ -3,7 +3,8 @@ import JSZip from "jszip";
 import { lerFormulaBase, resumoFormulaBase } from "@/lib/planilhas/formula-base";
 import { carregarFormulaBase } from "@/lib/dados/formula-base";
 import { carregarCustosPromocao, baseDosAnuncios } from "@/lib/dados/custos-promocao";
-import { toleranciaEfetiva, type RegraPreco } from "@/lib/planilhas/motor-promocoes";
+import { aumentoDoMinimo, lerChaves, toleranciaEfetiva, type RegraPreco } from "@/lib/planilhas/motor-promocoes";
+import { simularRegras } from "@/lib/planilhas/simular-regras";
 import { processarPlanilha, type LinhaProcessada } from "@/lib/planilhas/processar";
 import { generateReport, type ReportItem } from "@/lib/planilhas/relatorio-gerencial";
 import { guardarPacote } from "@/lib/planilhas/pacotes";
@@ -49,12 +50,9 @@ export async function POST(req: NextRequest) {
     const bruta = formData.get("toleranciaPct");
     const toleranciaPct =
       bruta == null || String(bruta).trim() === "" ? undefined : Math.min(50, Math.max(0, parseFloat(String(bruta)) || 0));
-    /*
-     * Ofertar no nosso mínimo quando a proposta do canal fica acima dele.
-     * Decisão por processamento, não cadastro da empresa: é a aposta de
-     * trocar margem por volume numa campanha específica.
-     */
-    const reescrever = String(formData.get("reescrever") ?? "") === "1";
+    let chaves = lerChaves(null);
+    try { chaves = lerChaves(JSON.parse(String(formData.get("chaves") ?? "null"))); } catch { /* ilegível: vale o padrão */ }
+    const simular = String(formData.get("simular") ?? "") === "1";
     const modo: RegraPreco["modo"] = pedida === "margem" || pedida === "maior" ? pedida : "tabela";
     const margemMinima = Math.min(60, Math.max(0, parseFloat((formData.get("margemMinima") as string) || "0") || 0));
 
@@ -124,10 +122,10 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      formulaData = { ...formulaData, custos, regra: { modo, margemMinima, comoUsar, toleranciaPct, reescrever } };
+      formulaData = { ...formulaData, custos, regra: { modo, margemMinima, comoUsar, toleranciaPct, chaves } };
     }
     // A tolerância salva também deve valer para tabela usada como alvo.
-    formulaData = { ...formulaData, regra: { modo, margemMinima, comoUsar, toleranciaPct, reescrever } };
+    formulaData = { ...formulaData, regra: { modo, margemMinima, comoUsar, toleranciaPct, chaves } };
 
     const resumoBase = resumoFormulaBase(formulaData);
 
@@ -139,6 +137,12 @@ export async function POST(req: NextRequest) {
         },
         { status: 400 }
       );
+    }
+
+    /* Simulação não guarda arquivo nem histórico. */
+    if (simular) {
+      const arquivos = await Promise.all(planilhas.map(async (f) => ({ nome: f.name, buffer: Buffer.from(await f.arrayBuffer()) })));
+      return NextResponse.json(await simularRegras(arquivos, formulaData, descontoExtra));
     }
 
     const zip = new JSZip();
@@ -258,7 +262,7 @@ export async function POST(req: NextRequest) {
       // De onde veio a base — a tela mostra, para ninguém processar uma
       // semana inteira com a versão errada sem perceber.
       origemBase,
-      regra: { modo, margemMinima, comoUsar, toleranciaPct: toleranciaEfetiva(formulaData) * 100, custosUsados, custosIncompletos },
+      regra: { modo, margemMinima, comoUsar, toleranciaPct: toleranciaEfetiva(formulaData) * 100, aumentoPct: aumentoDoMinimo(formulaData) * 100, custosUsados, custosIncompletos },
       arquivos,
       resumo: {
         lidos: todasLinhas.length,

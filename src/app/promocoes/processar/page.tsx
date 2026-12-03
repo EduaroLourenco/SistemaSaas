@@ -5,6 +5,11 @@ import { gerizoFetch, DemoAnchor } from "@/lib/demo/runtime";
 import { DemoLink as Link } from "@/lib/demo/runtime";
 import * as React from "react";
 import { PageHeader, PageBody } from "@/components/layout/app-shell";
+import { SeAbre } from "@/components/layout/so-admin";
+import { PainelRegras } from "@/components/promocoes/painel-regras";
+import { REGRAS_INICIAIS, RegrasPlanilha, fracaoExtra, numeroBr, paraSalvar, resumoPlanilha, type EstadoRegras } from "@/components/promocoes/regras-planilha";
+import { lerChaves } from "@/lib/planilhas/motor-promocoes";
+import type { Simulacao } from "@/lib/planilhas/simular-regras";
 import { FerramentasPromocoes } from "@/components/promocoes/ferramentas";
 import "@/components/analise/operation-pages.css";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -73,16 +78,10 @@ type Linha = {
 
 type Regra = "tabela" | "margem" | "maior";
 
-const REGRAS: { value: Regra; label: string }[] = [
-  { value: "tabela", label: "Tabela de preço" },
-  { value: "margem", label: "Margem pelos custos" },
-  { value: "maior", label: "As duas (mais seguro)" },
-];
-
 type Resultado = {
   id: string;
   resumoBase: { itens: number; precosPorSku: number; precosPorMlb: number };
-  regra?: { modo: Regra; margemMinima: number; comoUsar?: "alvo" | "piso"; toleranciaPct?: number; custosUsados: number; custosIncompletos: number };
+  regra?: { modo: Regra; margemMinima: number; comoUsar?: "alvo" | "piso"; toleranciaPct?: number; aumentoPct?: number; custosUsados: number; custosIncompletos: number };
   arquivos: { nome: string; campanha: string; linhas: number }[];
   resumo: {
     lidos: number;
@@ -191,18 +190,18 @@ export default function ProcessarPromocoes() {
   const [visao, setVisao] = React.useState<Visao>("todos");
   const [planilhas, setPlanilhas] = React.useState<File[]>([]);
   const [base, setBase] = React.useState<File[]>([]);
-  const [descontoExtra, setDescontoExtra] = React.useState("0");
-  const [regra, setRegra] = React.useState<Regra>("tabela");
-  /* Separado da origem de propósito: as duas perguntas são independentes —
-     de ONDE vem o mínimo, e se ele é alvo a propor ou piso a respeitar. */
-  const [comoPiso, setComoPiso] = React.useState(false);
-  const [tolerancia, setTolerancia] = React.useState("5");
-  /* Por processamento, não cadastro da empresa: trocar margem por volume é
-     decisão de uma campanha, não regra permanente.
-     ponytail: enquanto o painel de regras não existe. */
-  const [reescrever, setReescrever] = React.useState(false);
-  const [pisoSalvo, setPisoSalvo] = React.useState<"nada" | "salvando" | "ok" | "erro">("nada");
-  const [erroPiso, setErroPiso] = React.useState<string | null>(null);
+  const [regras, setRegras] = React.useState<EstadoRegras>(REGRAS_INICIAIS);
+  /** As guardadas para a empresa, e as da última rodada processada. */
+  const [salvas, setSalvas] = React.useState<EstadoRegras>(REGRAS_INICIAIS);
+  const [usadas, setUsadas] = React.useState<EstadoRegras | null>(null);
+  const iguais = (a: EstadoRegras, b: EstadoRegras) => JSON.stringify(paraSalvar(a)) === JSON.stringify(paraSalvar(b));
+  const [simulacao, setSimulacao] = React.useState<Simulacao | null>(null);
+  const [simulando, setSimulando] = React.useState(false);
+  /* Mudou regra ou arquivo: a simulação na tela já não vale. */
+  const rodadaSim = React.useRef(0);
+  React.useEffect(() => { rodadaSim.current++; setSimulacao(null); }, [regras, planilhas, base]);
+  const [salvandoRegras, setSalvandoRegras] = React.useState(false);
+  const [situacao, setSituacao] = React.useState<{ texto: string; erro?: boolean } | null>(null);
 
   /* O piso é da EMPRESA: duas pessoas processando a mesma campanha têm de
      chegar ao mesmo resultado, então o valor vem do banco (db/36). */
@@ -210,28 +209,40 @@ export default function ProcessarPromocoes() {
     let vivo = true;
     gerizoFetch("/api/promocoes/piso")
       .then((r) => r.json())
-      .then((j) => { if (!vivo) return; if (j.erro) { setErroPiso(j.erro); return; } setComoPiso(Boolean(j.usarComoPiso)); setTolerancia(String(j.toleranciaPct ?? 5)); })
-      .catch(() => { if (vivo) setErroPiso("Não foi possível carregar a regra salva."); });
+      .then((j) => {
+        if (!vivo) return;
+        if (j.erro) { setSituacao({ texto: j.erro, erro: true }); return; }
+        const lidas: EstadoRegras = {
+          ...REGRAS_INICIAIS,
+          comoPiso: Boolean(j.usarComoPiso),
+          tolerancia: String(j.toleranciaPct ?? 5).replace(".", ","),
+          ...(j.planilha ? { modo: j.planilha.modo, margemMinima: String(j.planilha.margemMinima).replace(".", ","), chaves: lerChaves(j.planilha.chaves) } : {}),
+        };
+        setRegras(lidas);
+        setSalvas(lidas);
+      })
+      .catch(() => { if (vivo) setSituacao({ texto: "Não foi possível carregar as regras salvas.", erro: true }); });
     return () => { vivo = false; };
   }, []);
 
-  async function salvarPiso() {
-    setPisoSalvo("salvando");
-    setErroPiso(null);
+  async function salvarRegras() {
+    setSalvandoRegras(true);
+    setSituacao(null);
     try {
-      const pct = Number(tolerancia.trim().replace(",", "."));
-      if (!tolerancia.trim() || !Number.isFinite(pct) || pct < 0 || pct > 50) throw new Error("Informe uma tolerância de 0 a 50%.");
+      const pct = Number(regras.tolerancia.trim().replace(",", "."));
+      if (!regras.tolerancia.trim() || !Number.isFinite(pct) || pct < 0 || pct > 50) throw new Error("Informe uma tolerância de 0 a 50%.");
       const r = await gerizoFetch("/api/promocoes/piso", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ usarComoPiso: comoPiso, toleranciaPct: pct }),
+        body: JSON.stringify(paraSalvar(regras)),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.erro ?? `Não foi possível salvar (resposta ${r.status}).`);
-      setPisoSalvo("ok");
-    } catch (e) { setPisoSalvo("erro"); setErroPiso(e instanceof Error ? e.message : "Não foi possível salvar. Tente novamente."); }
+      setSalvas(regras);
+      setSituacao({ texto: "Salvo para a empresa." });
+    } catch (e) { setSituacao({ texto: e instanceof Error ? e.message : "Não foi possível salvar. Tente novamente.", erro: true }); }
+    finally { setSalvandoRegras(false); }
   }
-  const [margemMinima, setMargemMinima] = React.useState("8");
   const [processando, setProcessando] = React.useState(false);
   const [erro, setErro] = React.useState<string | null>(null);
   const [resultado, setResultado] = React.useState<Resultado | null>(null);
@@ -346,25 +357,44 @@ export default function ProcessarPromocoes() {
     }
   }
 
+  /* O mesmo formulário para processar e simular: os dois decidem igual. */
+  function formulario() {
+    const fd = new FormData();
+    planilhas.forEach((f) => fd.append("planilha", f));
+    if (base[0]) fd.append("formulaBase", base[0]);
+    fd.append("descontoExtra", String(fracaoExtra(regras.descontoExtra)));
+    fd.append("regra", regras.modo);
+    fd.append("comoUsar", regras.comoPiso ? "piso" : "alvo");
+    fd.append("toleranciaPct", regras.tolerancia.replace(",", "."));
+    fd.append("margemMinima", String(numeroBr(regras.margemMinima)));
+    fd.append("chaves", JSON.stringify(regras.chaves));
+    return fd;
+  }
+
+  async function simular() {
+    const rodada = ++rodadaSim.current;
+    setSimulando(true);
+    setErro(null);
+    try {
+      const fd = formulario();
+      fd.append("simular", "1");
+      const r = await gerizoFetch("/api/promocoes/processar", { method: "POST", body: fd });
+      const j = await r.json().catch(() => ({ erro: `Não consegui simular (HTTP ${r.status}).` }));
+      if (rodada !== rodadaSim.current) return;
+      if (!r.ok || j.erro) setErro(j.erro ?? "Não consegui simular.");
+      else setSimulacao(j as Simulacao);
+    } catch {
+      setErro("Sem conexão: a simulação não rodou.");
+    } finally {
+      setSimulando(false);
+    }
+  }
+
   async function processar() {
     setProcessando(true);
     setErro(null);
 
-    const fd = new FormData();
-    planilhas.forEach((f) => fd.append("planilha", f));
-    if (base[0]) fd.append("formulaBase", base[0]);
-    // O campo aceita 5 ou 0,05 — o motor espera fração.
-    const d = parseFloat(descontoExtra.replace(",", ".")) || 0;
-    fd.append("descontoExtra", String(d > 1 ? d / 100 : d));
-    fd.append("regra", regra);
-    fd.append("comoUsar", comoPiso ? "piso" : "alvo");
-    fd.append("reescrever", reescrever ? "1" : "0");
-    /* Com a vírgula trocada, como nos dois campos acima. Sem isso "2,5"
-       chegava na rota e o `parseFloat` dela parava na vírgula: virava 2, e
-       a meia casa sumia sem aviso. O botão de salvar já trocava — o mesmo
-       campo era lido de dois jeitos dependendo de onde o número ia. */
-    fd.append("toleranciaPct", tolerancia.replace(",", "."));
-    fd.append("margemMinima", String(parseFloat(margemMinima.replace(",", ".")) || 0));
+    const fd = formulario();
 
     try {
       const r = await gerizoFetch("/api/promocoes/processar", { method: "POST", body: fd });
@@ -399,6 +429,7 @@ export default function ProcessarPromocoes() {
 
       setResultado(json as unknown as Resultado);
       setAjustes({});
+      setUsadas(regras);
       setEtapa(2);
     } catch (e) {
       const detalhe = e instanceof Error ? ` (${e.message})` : "";
@@ -493,7 +524,7 @@ export default function ProcessarPromocoes() {
     },
     {
       key: "precoTabela",
-      header: "Preço de tabela",
+      header: regraUsada?.aumentoPct ? `Preço de tabela +${pct(regraUsada.aumentoPct)}` : "Preço de tabela",
       align: "right",
       width: "140px",
       sortValue: (l) => l.precoTabela,
@@ -642,6 +673,34 @@ export default function ProcessarPromocoes() {
       />
 
       <PageBody className="op-workspace op-promocoes-processar promo-workspace">
+        <PainelRegras
+          id="planilha"
+          titulo="Regras da planilha"
+          escopo={<>Só o preenchimento da planilha.<SeAbre rota="/automacoes"> As <Link href="/automacoes">Promoções sugeridas</Link> têm regras próprias, e uma não muda a outra.</SeAbre></>}
+          resumo={resumoPlanilha(regras)}
+          mudou={!iguais(regras, salvas)}
+          salvando={salvandoRegras}
+          situacao={situacao}
+          onSalvar={salvarRegras}
+          onDesfazer={() => { setRegras({ ...salvas, descontoExtra: regras.descontoExtra }); setSituacao(null); }}
+        >
+          <RegrasPlanilha
+            estado={regras}
+            onMudar={(r) => { setRegras(r); setSituacao(null); }}
+            simulacao={simulacao}
+            podeSimular={planilhas.length > 0}
+            simulando={simulando}
+            onSimular={simular}
+          />
+        </PainelRegras>
+
+        {etapa > 1 && usadas && (!iguais(regras, usadas) || regras.descontoExtra !== usadas.descontoExtra) && (
+          <Panel className="bg-warn-wash border-transparent px-4 py-3 flex flex-wrap items-center gap-3">
+            <p className="text-[13px] text-ink flex-1">As regras mudaram depois desta rodada. O resultado abaixo é o das anteriores.</p>
+            <Button size="sm" className="max-sm:h-11" onClick={() => setEtapa(1)}>Processar de novo</Button>
+          </Panel>
+        )}
+
         <nav className="op-processing-steps" aria-label="Etapas do processamento">
           <ol className="flex items-stretch">
             {ETAPAS.map((e) => {
@@ -721,90 +780,6 @@ export default function ProcessarPromocoes() {
               </div>
             </Panel>
 
-            <Panel className="overflow-hidden lg:col-span-2">
-              <PanelHeader title="Regra do preço mínimo" hint="abaixo dele, o item não entra na promoção" />
-              <div className="flex flex-col gap-3 p-4">
-                <Segmented options={REGRAS} value={regra} onChange={setRegra} />
-                {/* Piso: cadastro da empresa, não escolha de quem processa.
-                    Fica aqui porque é onde o número age, mas grava na
-                    operação — duas pessoas na mesma campanha têm de chegar
-                    ao mesmo resultado (db/36). */}
-                <div className="flex flex-col gap-3 rounded-r1 border border-line bg-panel-2 px-3 py-3">
-                  <Toggle
-                    checked={comoPiso}
-                    onChange={(v) => { setComoPiso(v); setPisoSalvo("nada"); }}
-                    label="Usar como preço mínimo"
-                    hint={
-                      regra === "tabela"
-                        ? "só muda a regra de margem — na tabela, quem decide é a tolerância"
-                        : "desligado, a tolerância nunca fura a margem pedida; ligado, fura"
-                    }
-                  />
-                  <Field
-                    label="Tolerância abaixo do piso (%)"
-                    hint={
-                      comoPiso
-                        ? "quanto a oferta pode furar o piso e ainda entrar — 0 a 50"
-                        : "quanto a oferta pode ficar abaixo da tabela e ainda entrar — 0 a 50"
-                    }
-                  >
-                    <Input
-                      inputMode="decimal"
-                      value={tolerancia}
-                      onChange={(e) => { setTolerancia(e.target.value); setPisoSalvo("nada"); }}
-                      className="max-w-[120px] max-sm:h-11"
-                    />
-                  </Field>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Button size="sm" onClick={salvarPiso} disabled={pisoSalvo === "salvando"}>
-                      {pisoSalvo === "salvando" ? "Salvando…" : "Salvar para esta empresa"}
-                    </Button>
-                    {pisoSalvo === "ok" && <span className="text-[12px] text-up">Salvo.</span>}
-                    {erroPiso && <span role="alert" className="text-[12px] text-down">{erroPiso}</span>}
-                  </div>
-                </div>
-
-                {/* Fora da caixa do piso porque NÃO é cadastro da empresa: vale
-                    só neste processamento. Trocar margem por volume é decisão
-                    de uma campanha. */}
-                <div className="rounded-r1 border border-line bg-panel-2 px-3 py-3">
-                  <Toggle
-                    checked={reescrever}
-                    onChange={setReescrever}
-                    label="Ofertar no nosso mínimo"
-                    hint="quando o canal pede menos desconto do que o mínimo permite"
-                  />
-                  <Disclosure title="Efeito sobre o preço e a margem">
-                    Desligado, a linha entra no preço do canal — a maior margem da campanha. Ligado, o sistema
-                    reescreve com o mínimo: preço mais baixo, margem menor, aposta no volume. Nunca sobe o preço,
-                    que é o que o canal recusa.
-                  </Disclosure>
-                </div>
-                {regra !== "tabela" && (
-                  <Field
-                    label="Margem mínima (%)"
-                    hint="O que precisa sobrar depois de mercadoria, embalagem, frete, comissão e imposto."
-                  >
-                    <Input
-                      inputMode="decimal"
-                      value={margemMinima}
-                      onChange={(e) => setMargemMinima(e.target.value)}
-                      className="max-w-[140px] max-sm:h-11"
-                    />
-                  </Field>
-                )}
-                <Disclosure title="Entender a regra escolhida">
-                  {regra === "tabela" &&
-"O preço mínimo vem da Fórmula base, como sempre foi."}
-
-                  {regra === "margem" &&
-                    "O preço mínimo é calculado dos custos de cada SKU (Financeiro › Custos): o menor preço que ainda deixa a margem pedida, já com a comissão da campanha. Não precisa de Fórmula base. SKU sem custo completo fica de fora, como pendência."}
-                  {regra === "maior" &&
-                    "O item precisa passar pela Fórmula base e pela margem mínima calculada pelos custos. SKU sem custo cadastrado segue só a tabela."}
-                </Disclosure>
-              </div>
-            </Panel>
-
             <Panel className="overflow-hidden">
               <PanelHeader title="Fórmula base" hint="referência de preço de tabela" />
               <div className="p-4">
@@ -819,47 +794,9 @@ export default function ProcessarPromocoes() {
                     onFiles={(f) => setBase(f.slice(0, 1))}
                     onRemove={() => setBase([])}
                   />
-                  <Field
-                    label="Desconto extra"
-                    hint="5 ou 0,05"
-                  >
-                    <Input
-                      inputMode="decimal"
-                      value={descontoExtra}
-                      onChange={(e) => setDescontoExtra(e.target.value)}
-                      className="max-sm:h-11"
-                    />
-                  </Field>
                 </div>
               </div>
             </Panel>
-
-            {/*
-              Não existe botão de "que tipo de planilha é esta" de propósito:
-              o sistema reconhece pelos nomes técnicos das colunas, então dá
-              para subir tipos diferentes juntos e cada um é lido com a sua
-              lógica. Um botão criaria um jeito de errar que hoje não existe.
-            */}
-            <Disclosure title="Como o sistema decide cada planilha" className="lg:col-span-2">
-              <ul className="mt-2 flex flex-col gap-1.5 pl-4 list-disc">
-                <li>
-                  <strong>Com redução de tarifa</strong>: o canal propõe o preço e abate parte da comissão. O preço não muda;
-                  só se aceita ou recusa, comparando com o preço mínimo da comissão que sobrou.
-                </li>
-                <li>
-                  <strong>Sem redução de tarifa</strong>: comissão cheia. Também se aceita ou recusa — o canal não aceita
-                  contraproposta de preço mais alto que o dele. Quem entra entra no preço do canal.
-                </li>
-                <li>
-                  <strong>Criada por nós</strong>: a alavanca é a porcentagem, e o sistema busca o maior desconto que o
-                  preço mínimo aguenta.
-                </li>
-              </ul>
-              <p className="mt-2">
-                O preço mínimo vem da regra escolhida acima (tabela, margem ou as duas). Oferta já fechada é analisada mas
-                nunca reescrita: mexer num acordo no ar tira o anúncio da campanha.
-              </p>
-            </Disclosure>
 
             <div className="lg:col-span-2 flex justify-end">
               <Button

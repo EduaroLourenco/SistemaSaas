@@ -12,6 +12,7 @@ import { LinkRapido } from "./link-rapido";
 import { SeletorEmpresa } from "./seletor-empresa";
 import { paginaComercial } from "@/lib/rotas-publicas";
 import { COOKIE_EXPEDICAO } from "@/lib/acesso-expedicao";
+import { useRotaVisivel } from "./so-admin";
 import {
   ChevronDown,
   Bell,
@@ -284,6 +285,14 @@ function NavSection({
   );
 }
 
+/** O menu sem o que a pessoa não abre; grupo que ficou vazio sai junto. */
+function useMenuVisivel(): NavGroup[] {
+  const visivel = useRotaVisivel();
+  return React.useMemo(() => NAV
+    .map((g) => (g.items ? { ...g, items: g.items.filter((i) => visivel(i.href)) } : g))
+    .filter((g) => (g.href ? visivel(g.href) : g.items?.length)), [visivel]);
+}
+
 function NavTree({
   pathname,
   onNavigate,
@@ -291,9 +300,10 @@ function NavTree({
   pathname: string;
   onNavigate?: () => void;
 }) {
+  const grupos = useMenuVisivel();
   return (
     <nav aria-label="Navegação principal" className="flex flex-col gap-1 px-3 py-4">
-      {NAV.map((g) => (
+      {grupos.map((g) => (
         <NavSection
           key={g.label}
           group={g}
@@ -404,6 +414,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const soExpedicao = React.useSyncExternalStore(semAssinatura, lerExpedicao, expedicaoServidor);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const menu = useMenuLateral(pathname);
+  const grupos = useMenuVisivel();
 
   React.useEffect(() => {
     setMoreOpen(false);
@@ -477,7 +488,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div className="flex-1 overflow-y-auto">
           {menu.aberto ? <NavTree pathname={pathname} /> : <nav aria-label="Navegação recolhida" className="flex flex-col items-center gap-1 py-4">
-            {NAV.map((group) => {
+            {grupos.map((group) => {
               const Icon = group.icon;
               const active = group.href ? group.href === pathname : group.items?.some((item) => item.href === pathname || item.rotas?.includes(pathname));
               return <LinkRapido key={group.label} href={group.href ?? group.items![0].href} title={group.label} aria-label={group.label} aria-current={active ? "page" : undefined} className={cn("grid h-11 w-11 place-items-center rounded-r1 text-ink-2 hover:bg-panel-3", active && "gerizo-nav-active")}><Icon size={19} strokeWidth={1.75} /></LinkRapido>;

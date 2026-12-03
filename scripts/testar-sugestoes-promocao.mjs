@@ -5,7 +5,7 @@
  * Uso: node scripts/gerar-lib.mjs && node scripts/testar-sugestoes-promocao.mjs
  */
 import { strict as assert } from "node:assert";
-import { casaBusca, desempenhoPorPreco, sugerir, sugerirTodos, giroDoItem, comTabela, faltaNaLinha, minimosDaLinha, cobertura, estadoDaRegra, REGRAS_DO_ROBO, PARAMETROS_PADRAO as P } from "./lib/sugestoes-promocao.mjs";
+import { casaBusca, desempenhoPorPreco, sugerir, sugerirTodos, giroDoItem, comTabela, faltaNaLinha, minimosDaLinha, cobertura, estadoDaRegra, virarRegra, virarAlvo, REGRAS_DO_ROBO, PARAMETROS_PADRAO as P } from "./lib/sugestoes-promocao.mjs";
 
 import { corpoDaAlteracao } from "./lib/corpo-promocao.mjs";
 import { conferirPedido, jaEntrou } from "./lib/conferir-pedido.mjs";
@@ -319,6 +319,50 @@ const black = (o) => promo({ codigo: "C-MLB6565848", tipo: "SELLER_CAMPAIGN", no
   const p = sugerir(item({ statusAnuncio: "pausado", promos: [black({})] }), P, {}, HOJE);
   assert.deepEqual(p.decisoes.map((x) => [x.opcao, x.porque]), [[null, "anúncio pausado"]]);
   assert.ok(casaBusca("colchao MLB-123", ["Colchão Probel", null, "MLB1234"]) && !casaBusca("colchão sofá", ["Colchão", null]));
+}
+
+/* ── Até onde desce: mínimo ou mínimo menos a tolerância, regra por regra ── */
+{
+  const i = item({
+    precoCheio: 150, minimo: { valor: 100, fonte: "tabela", vigencia: null },
+    promos: [
+      black({ codigo: "CONVITE", tipo: "DEAL", minimo: 50, maximo: 140 }),
+      black({ codigo: "NOAR", status: "started", preco: 120, precoCheio: 150 }),
+      black({ codigo: "AGENDADA", status: "pending", preco: 120, precoCheio: 150 }),
+    ],
+  });
+  const precos = (p) => new Map(sugerir(i, { ...P, toleranciaPct: 5, ...p }, {}, HOJE).decisoes.map((d) => [d.promo.codigo, d.opcao?.comprador ?? null]));
+  assert.deepEqual([...precos({}).values()], [100, 100, 100], "sem escolher, tolerância não desce preço nosso");
+  assert.deepEqual([...precos({ ateTolerancia: ["meta"] }).values()], [95, 100, 100]);
+  assert.deepEqual([...precos({ ateTolerancia: ["meta", "baixar", "reescrever"] }).values()], [95, 95, 95]);
+  const s = sugerir(i, { ...P, toleranciaPct: 5, ateTolerancia: ["meta"] }, {}, HOJE);
+  assert.ok(s.marcada && s.noMinimo.includes(s.recomendada) && !s.foraDaTabela.length, "a pessoa escolheu: não é fora da tabela");
+  /* Parado soma 5% para ACEITAR o teto do canal, mas não para descer por conta própria. */
+  const parado = { ...i, vendas: { u7: 0, u30: 0, u90: 0, ultimaVenda: null } };
+  assert.equal(sugerir(parado, { ...P, toleranciaPct: 5, ateTolerancia: ["meta"] }, {}, HOJE).recomendada.comprador, 95);
+  const teto = sugerir({ ...parado, promos: [black({ codigo: "T", tipo: "DEAL", minimo: 50, maximo: 92 })] }, { ...P, toleranciaPct: 5, ateTolerancia: ["meta"] }, {}, HOJE);
+  assert.ok(teto.recomendada.comprador === 92 && !teto.marcada, "abaixo da tolerância comum segue desmarcada");
+  /* Margem é piso: a tolerância não fura. */
+  assert.equal(sugerir({ ...i, minimo: null, custo: { mercadoria: 50, embalagem: 1, frete: 9, impostoPct: 6 }, margemMinimaPct: 10 },
+    { ...P, baseMinimo: "margem", toleranciaPct: 5, ateTolerancia: ["meta"] }, {}, HOJE).recomendada.comprador, 82.76);
+  assert.deepEqual(virarAlvo(virarAlvo(P, "meta"), "meta").ateTolerancia, []);
+}
+
+/* ── Aumento do mínimo: só com a regra ligada ── */
+{
+  const i = item({ precoCheio: 200, minimo: { valor: 100, fonte: "tabela", vigencia: null }, promos: [black({ codigo: "C", tipo: "DEAL", minimo: 50, maximo: 190 })] });
+  const min = (p, a = {}) => sugerir(i, { ...P, ...p }, a, HOJE).minimo;
+  assert.equal(min({}), 100, "empresa que nunca ligou");
+  assert.equal(min({ aumentoMinimoPct: 5 }), 105);
+  assert.equal(min({ aumentoMinimoPct: 5, regrasDesligadas: ["aumento"] }), 100);
+  assert.equal(min({ aumentoMinimoPct: 5 }, { minimo: 90 }), 90, "o lápis não sobe");
+  assert.equal(sugerir(i, { ...P, aumentoMinimoPct: 5 }, {}, HOJE).recomendada.comprador, 105);
+  const ligada = virarRegra(P, "aumento");
+  assert.equal(min(ligada), 105);
+  assert.equal(min(virarRegra(ligada, "aumento")), 100);
+  assert.equal(min(virarRegra(virarRegra(ligada, "aumento"), "aumento")), 105);
+  const margem = { ...i, minimo: null, custo: { mercadoria: 50, embalagem: 1, frete: 9, impostoPct: 6 }, margemMinimaPct: 10 };
+  assert.equal(sugerir(margem, { ...P, baseMinimo: "margem", aumentoMinimoPct: 5 }, {}, HOJE).minimo, 86.9, "a margem sobe também");
 }
 
 console.log("promoções sugeridas: ok");

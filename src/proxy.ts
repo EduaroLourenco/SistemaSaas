@@ -10,6 +10,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { paginaComercial } from "@/lib/rotas-publicas";
 import { caminhoDemo } from "@/lib/demo/rotas";
 import { barrarForaDaExpedicao } from "@/lib/acesso-expedicao-proxy";
+import { barrarForaDoAdmin } from "@/lib/acesso-admin-proxy";
 import { COOKIE_VERSAO } from "@/lib/versao-dados";
 
 /*
@@ -160,7 +161,8 @@ export async function proxy(req: NextRequest) {
   }
 
   if (data.user && !publica) {
-    const bloqueio = await barrarForaDaExpedicao(req, sb, data.user.id, resposta);
+    const bloqueio = (await barrarForaDaExpedicao(req, sb, data.user.id, resposta))
+      ?? (await barrarForaDoAdmin(req, sb, data.user.id, resposta));
     if (bloqueio) return bloqueio;
   }
 

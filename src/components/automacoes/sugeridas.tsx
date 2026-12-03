@@ -1,15 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, ChevronDown, LineChart, Pencil, RefreshCw, Search, Settings2, X, Upload } from "lucide-react";
-import { gerizoFetch } from "@/lib/demo/runtime";
+import { AlertTriangle, ChevronDown, LineChart, Pencil, RefreshCw, Search, X, Upload } from "lucide-react";
+import { gerizoFetch, DemoLink as Link } from "@/lib/demo/runtime";
+import { PainelRegras, type ResumoRegra } from "@/components/promocoes/painel-regras";
+import { AumentoPct } from "@/components/promocoes/regras-planilha";
 import { Badge, Button, EmptyState, Panel, Skeleton } from "@/components/ui/primitives";
 import { Checkbox, Field, Input, Segmented, Select, Sheet, Toggle } from "@/components/ui/controls";
 import { FotoAnuncio } from "@/components/ui/foto-anuncio";
 import { count, money } from "@/lib/format";
 import type { DadosSugestoes, SugestoesDaConta } from "@/lib/dados/sugestoes";
 import {
+  REGRAS_DE_PRECO,
   REGRAS_DO_ROBO,
+  efeitoDaRegra,
+  virarAlvo,
+  virarRegra,
+  sugerir,
   cobertura,
   comTabela,
   desempenhoPorPreco,
@@ -17,11 +24,14 @@ import {
   margemNoPreco,
   sugerirTodos,
   type Ajuste,
+  type CodigoRegra,
+  type RegraDePreco,
   type Decisao,
   type DiaDoAnuncio,
   type Grupo,
   type ItemBruto,
   type Opcao,
+  type EfeitoRegra,
   type Parametros,
   type TabelaPromocao,
   type Sugestao,
@@ -50,7 +60,7 @@ type EstadoConta = { estado: "lendo" } | { estado: "ok"; dados: SugestoesDaConta
 type Aba = Grupo | "no_minimo" | "fora_tabela" | "nao_atrativa";
 const ABAS: { k: Aba; rotulo: string }[] = [
   { k: "aceitar", rotulo: "Para aceitar" },
-  { k: "no_minimo", rotulo: "Reescrever no mínimo" },
+  { k: "no_minimo", rotulo: "Preço nosso" },
   { k: "baixar", rotulo: "Baixar preço" },
   { k: "fora_tabela", rotulo: "Fora da tabela" },
   { k: "nao_atrativa", rotulo: "Não atrativas" },
@@ -78,9 +88,9 @@ const FILTROS: { k: string; tipo: string; rotulo: string; vale: (s: Sugestao, o:
   { k: "giro", tipo: "tabela", rotulo: "Abaixo · tolerância de giro", vale: (s, o) => o != null && posicao(s, o) === "giro" },
   { k: "fora", tipo: "tabela", rotulo: "Abaixo · fora da tolerância", vale: (s, o) => o != null && posicao(s, o) === "fora" },
   { k: "meli_paga", tipo: "regra", rotulo: "Meli paga a diferença", vale: (_s, o) => o?.regra === "meli_paga" },
-  { k: "entrar", tipo: "regra", rotulo: "Entrar no mínimo", vale: (_s, o) => o?.acao === "entrar" },
-  { k: "sobe", tipo: "regra", rotulo: "Agendada abaixo do mínimo", vale: (_s, o) => o?.acao === "reescrever" && o.comprador > (o.precoAtual ?? 0) },
-  { k: "desce", tipo: "regra", rotulo: "Agendada acima do mínimo", vale: (_s, o) => o?.acao === "reescrever" && o.comprador < (o.precoAtual ?? 0) },
+  { k: "entrar", tipo: "regra", rotulo: "Entrar com preço nosso", vale: (_s, o) => o?.acao === "entrar" },
+  { k: "sobe", tipo: "regra", rotulo: "Agendada: sobe", vale: (_s, o) => o?.acao === "reescrever" && o.comprador > (o.precoAtual ?? 0) },
+  { k: "desce", tipo: "regra", rotulo: "Agendada: desce", vale: (_s, o) => o?.acao === "reescrever" && o.comprador < (o.precoAtual ?? 0) },
   { k: "parado", tipo: "giro", rotulo: "Parado", vale: (s) => s.giro.parado },
   { k: "sobrando", tipo: "giro", rotulo: "Estoque sobrando", vale: (s) => s.giro.sobrando },
   { k: "acabando", tipo: "giro", rotulo: "Estoque acabando", vale: (s) => s.giro.acabando },
@@ -141,7 +151,6 @@ export function PainelSugeridas({ contaFiltro, busca = "" }: { contaFiltro: stri
   const [filtros, setFiltros] = React.useState<Set<string>>(new Set());
   const [lapis, setLapis] = React.useState<Sugestao[] | null>(null);
   const [simular, setSimular] = React.useState<Sugestao | null>(null);
-  const [regras, setRegras] = React.useState(false);
   const [tabela, setTabela] = React.useState<TabelaPromocao | null>(null);
   const [erroTabela, setErroTabela] = React.useState<string | null>(null);
   const [verTabela, setVerTabela] = React.useState<{ filtro: FiltroTabela; vista: "preco" | "margem" } | null>(null);
@@ -282,12 +291,28 @@ export function PainelSugeridas({ contaFiltro, busca = "" }: { contaFiltro: stri
           </span>
         </div>
         <div className="sug-acoes">
-          {!busca && <Button variant="ghost" onClick={() => setRegras(true)}><Settings2 size={15} /> Regras do robô</Button>}
           <Button variant="ghost" onClick={() => void carregar(true)} disabled={lendo}>
             <RefreshCw size={15} className={lendo ? "animate-spin" : undefined} /> {lendo ? "Lendo…" : "Atualizar"}
           </Button>
         </div>
       </div>
+
+      {!busca && (
+        <div className="sug-painel-regras">
+          <PainelDoRobo
+            params={params}
+            itens={itensVivos}
+            onAplicar={async (p) => {
+              const erro = await gravarParams(p);
+              if (erro) setParams(p);
+              /* Marcação e promoção escolhida eram das regras anteriores. */
+              setMarcacao(new Map());
+              setEscolha(new Map());
+              return erro;
+            }}
+          />
+        </div>
+      )}
 
       {!busca && <EscolhaDaBase
         params={params}
@@ -370,7 +395,7 @@ export function PainelSugeridas({ contaFiltro, busca = "" }: { contaFiltro: stri
 
       {acionaveis.length > 0 && (
         <div className="sug-barra">
-          <Checkbox checked={todasMarcadas} onChange={marcarTodas} label={todasMarcadas ? "Desmarcar todas" : aba === "no_minimo" ? `Oferecer o mínimo nas ${count(acionaveis.length)}` : `Marcar ${acionaveis.length === daAba.length ? "todas" : `as ${count(acionaveis.length)}`}`} />
+          <Checkbox checked={todasMarcadas} onChange={marcarTodas} label={todasMarcadas ? "Desmarcar todas" : aba === "no_minimo" ? `Oferecer o preço das regras nas ${count(acionaveis.length)}` : `Marcar ${acionaveis.length === daAba.length ? "todas" : `as ${count(acionaveis.length)}`}`} />
           <Button
             variant="ghost"
             disabled={!acionaveis.some(marcadaNaAba)}
@@ -444,14 +469,6 @@ export function PainelSugeridas({ contaFiltro, busca = "" }: { contaFiltro: stri
           onParams={gravarParams}
           onSalvo={carregarTabela}
           onFechar={() => setVerTabela(null)}
-        />
-      )}
-      {regras && (
-        <Regras
-          params={params}
-          itens={itensVivos}
-          onSalvar={(p, msg) => { setParams(p); setAviso(msg); setRegras(false); }}
-          onFechar={() => setRegras(false)}
         />
       )}
       {simular && <Simulacao s={simular} onFechar={() => setSimular(null)} />}
@@ -808,10 +825,11 @@ function Lapis({ alvo, params, ajustes, onAplicar, onFechar }: {
   );
 }
 
-/* ══ Regras do robô ═══════════════════════════════════════════ */
+/* ══ Regras das sugeridas ══════════════════════════════════════ */
 
 const ROTULO_PARAM: Partial<Record<keyof Parametros, string>> = {
-  toleranciaPct: "Tolerância abaixo do mínimo (%)",
+  aumentoMinimoPct: "Aumento (%)",
+  toleranciaPct: "Tolerância (%)",
   diferencaMinimaPct: "Diferença mínima para sugerir (%)",
   diasParado: "Parado depois de (dias sem venda)",
   coberturaAltaDias: "Estoque sobrando acima de (dias)",
@@ -823,111 +841,174 @@ const ROTULO_PARAM: Partial<Record<keyof Parametros, string>> = {
   listaFora: "SKUs fora (separados por vírgula)",
 };
 
-function Regras({ params, itens, onSalvar, onFechar }: {
+const SECOES: { titulo: string; regras: CodigoRegra[] }[] = [
+  { titulo: "O mínimo", regras: ["aumento", "tolerancia", "margem"] },
+  { titulo: "Onde o preço é nosso", regras: ["meta", "baixar", "reescrever"] },
+  { titulo: "Parado e estoque", regras: ["parado", "parado_custo", "estoque_curto", "relampago"] },
+  { titulo: "O que fica de fora", regras: ["pre_acordo", "lista_fora", "abaixo_minimo"] },
+  { titulo: "Só avisos", regras: ["meli_paga", "concorrente"] },
+];
+
+const pctBr = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+const NOME_BASE: Record<Parametros["baseMinimo"], string> = { preco: "Tabela de preço", margem: "Custo e margem", duas: "Tabela e margem" };
+
+function resumoRobo(p: Parametros): ResumoRegra[] {
+  const liga = (c: CodigoRegra) => !p.regrasDesligadas.includes(c);
+  const tol = p.baseMinimo !== "margem" && liga("tolerancia") ? p.toleranciaPct : 0;
+  const menos = tol > 0 ? `mínimo −${pctBr(tol)}` : "mínimo";
+  const nosso = (c: RegraDePreco, nome: string): ResumoRegra =>
+    !liga(c) ? { rotulo: nome, valor: "Desligado", tom: "fora" } : { rotulo: nome, valor: p.ateTolerancia.includes(c) ? `Até o ${menos}` : "Até o mínimo" };
+  const sobe = liga("aumento") && p.aumentoMinimoPct > 0;
+  return [
+    { rotulo: "Nosso mínimo", valor: `${NOME_BASE[p.baseMinimo]}${sobe ? ` +${pctBr(p.aumentoMinimoPct)}` : ""}`, tom: sobe ? "aumento" : undefined },
+    { rotulo: "Preço do Meli", valor: `Aceita até o ${menos}` },
+    nosso("meta", "Convite, preço nosso"),
+    nosso("baixar", "No ar"),
+    nosso("reescrever", "Agendada"),
+  ];
+}
+
+/** As regras das sugeridas, num painel só delas. A lista muda ao salvar. */
+function PainelDoRobo({ params, itens, onAplicar }: {
   params: Parametros;
   itens: ItemBruto[];
-  onSalvar: (p: Parametros, msg: string) => void;
-  onFechar: () => void;
+  /** Aplica na lista e devolve o erro, se não gravou. */
+  onAplicar: (p: Parametros) => Promise<string | null>;
 }) {
   const [p, setP] = React.useState<Parametros>(params);
   const [salvando, setSalvando] = React.useState(false);
+  const [situacao, setSituacao] = React.useState<{ texto: string; erro?: boolean } | null>(null);
+  /* A base também se troca fora daqui: o rascunho acompanha o que está valendo. */
+  React.useEffect(() => { setP(params); }, [params]);
+  const mexer = (n: Parametros) => { setP(n); setSituacao(null); };
+  async function salvar() {
+    setSalvando(true);
+    const erro = await onAplicar(p);
+    setSituacao(erro ? { texto: `Aplicado só nesta tela: ${erro}`, erro: true } : { texto: "Salvo para a empresa." });
+    setSalvando(false);
+  }
+  return (
+    <PainelRegras
+      id="sugeridas"
+      titulo="Regras das sugeridas"
+      escopo={<>Só as Promoções sugeridas, em todas as contas da empresa. A <Link href="/promocoes/processar">planilha</Link> tem regras próprias, e uma não muda a outra.</>}
+      resumo={resumoRobo(p)}
+      mudou={JSON.stringify(p) !== JSON.stringify(params)}
+      salvando={salvando}
+      situacao={situacao}
+      onSalvar={salvar}
+      onDesfazer={() => mexer(params)}
+    >
+      <Regras p={p} setP={mexer} itens={itens} />
+    </PainelRegras>
+  );
+}
+
+function Regras({ p, setP, itens }: { p: Parametros; setP: (p: Parametros) => void; itens: ItemBruto[] }) {
   const cob = React.useMemo(() => cobertura(itens, p), [itens, p]);
+  /* Simulação: cada regra virada, uma por vez, sobre os anúncios da tela. */
+  const pSim = React.useDeferredValue(p);
+  const efeitos = React.useMemo(() => {
+    const hoje = new Date();
+    const antes = itens.map((i) => sugerir(i, pSim, {}, hoje));
+    return {
+      sugeridas: antes.filter((s) => s.recomendada || s.noMinimo.some((o) => o.acao === "reescrever")).length,
+      marcadas: antes.filter((s) => s.marcada).length,
+      regra: new Map(REGRAS_DO_ROBO.map((r) => [r.codigo, efeitoDaRegra(itens, virarRegra(pSim, r.codigo), antes, hoje)])),
+      alvo: new Map(REGRAS_DE_PRECO.map((c) => [c, efeitoDaRegra(itens, virarAlvo(pSim, c), antes, hoje)])),
+    };
+  }, [itens, pSim]);
   const vazio = (k: keyof Parametros) => k === "margemMinimaPct" || k === "margemParadoPct";
-  const SECOES = [
-    { base: "tabela", titulo: "Com base na tabela de preço", usada: p.baseMinimo !== "margem" },
-    { base: "custo", titulo: "Com base no custo e na margem", usada: p.baseMinimo !== "preco" },
-    { base: "ambas", titulo: "Valem sempre", usada: true },
-  ] as const;
   const campo = (k: keyof Parametros) => {
     const v = p[k];
+    if (k === "aumentoMinimoPct") return <AumentoPct valor={p.aumentoMinimoPct} onMudar={(n) => setP({ ...p, aumentoMinimoPct: n })} />;
     if (k === "listaFora") {
       return <Input value={(v as string[]).join(", ")} onChange={(e) => setP({ ...p, listaFora: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} />;
     }
-    return (
-      <Input
-        inputMode="decimal"
-        value={v == null ? "" : String(v)}
-        placeholder={vazio(k) ? "sem margem" : ""}
-        onChange={(e) => {
-          const t = e.target.value.replace(",", ".");
-          setP({ ...p, [k]: t === "" && vazio(k) ? null : Number(t) });
-        }}
-      />
-    );
+    return <CampoNumero valor={v as number | null} vazio={vazio(k) ? "sem margem" : undefined} onMudar={(n) => setP({ ...p, [k]: n })} />;
   };
-
-  async function salvar() {
-    setSalvando(true);
-    try {
-      const r = await gerizoFetch("/api/automacoes/robo", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(p),
-      });
-      const j = await r.json();
-      /* Sem a migração, vale nesta tela até recarregar — e o aviso diz isso. */
-      onSalvar(r.ok ? j.parametros : p, r.ok ? "Regras guardadas para a empresa." : `Aplicado só nesta tela: ${j.erro}`);
-    } finally {
-      setSalvando(false);
-    }
-  }
+  const tol = p.baseMinimo !== "margem" && !p.regrasDesligadas.includes("tolerancia") ? p.toleranciaPct : 0;
 
   return (
-    <Sheet
-      title="Regras do robô"
-      subtitle="Valem para todas as contas desta empresa. Regra sem o dado de que precisa desliga sozinha."
-      onClose={onFechar}
-      width="560px"
-      footer={<Button variant="primary" className="ml-auto" onClick={salvar} disabled={salvando}>{salvando ? "Guardando…" : "Guardar"}</Button>}
-    >
-      <div className="sug-regras">
-        <p className="sug-cob">
-          Dos {count(cob.minimo.total)} anúncios com promoção: {count(cob.minimo.tem)} com preço mínimo ·{" "}
-          {count(cob.custo.tem)} com custo · {count(cob.vendas.tem)} com vendas · {count(cob.catalogo.tem)} no catálogo
-        </p>
-        <Field label="Mínimo por">
-          <Segmented
-            options={[{ value: "preco", label: "Tabela de preço" }, { value: "margem", label: "Custo e margem" }, { value: "duas", label: "As duas" }]}
-            value={p.baseMinimo}
-            onChange={(b) => setP({ ...p, baseMinimo: b })}
-          />
-        </Field>
+    <div className="sug-regras">
+      <p className="sug-sim-total"><b>{count(efeitos.sugeridas)}</b> com sugestão · <b>{count(efeitos.marcadas)}</b> já marcadas</p>
+      <Field label="Mínimo por">
+        <Segmented
+          options={[{ value: "preco", label: "Tabela de preço" }, { value: "margem", label: "Custo e margem" }, { value: "duas", label: "As duas" }]}
+          value={p.baseMinimo}
+          onChange={(b) => setP({ ...p, baseMinimo: b })}
+        />
+      </Field>
+      <div className="sug-secoes">
         {SECOES.map((sec) => (
-        <React.Fragment key={sec.base}>
-        <h3 className="sug-sec">{sec.titulo}{!sec.usada && <span>{sec.base === "custo" ? "só a margem padrão, como trava" : "não usada"}</span>}</h3>
-        {REGRAS_DO_ROBO.filter((r) => r.base === sec.base).map((r) => {
-          const est = estadoDaRegra(r, p, cob);
-          const desligada = p.regrasDesligadas.includes(r.codigo);
-          return (
-            <div key={r.codigo} className={`sug-regra${est.ligada ? "" : " off"}`}>
-              <div className="sug-regra-cab">
-                <div>
-                  <p className="nm">{r.nome}</p>
-                  <p className="faz">{r.faz}</p>
-                  {!est.ligada && est.motivo !== "desligada" && <p className="por">{est.motivo}</p>}
+          <section key={sec.titulo}>
+            <h3 className="sug-sec">{sec.titulo}</h3>
+            {sec.regras.map((codigo) => {
+              const r = REGRAS_DO_ROBO.find((x) => x.codigo === codigo)!;
+              const est = estadoDaRegra(r, p, cob);
+              const desligada = !est.ligada && (est.motivo === "desligada" || codigo === "aumento");
+              const alvo = REGRAS_DE_PRECO.find((c) => c === codigo);
+              return (
+                <div key={codigo} className={`sug-regra${est.ligada ? "" : " off"}`}>
+                  <div className="sug-regra-cab">
+                    <div>
+                      <p className="nm">{r.nome}</p>
+                      <p className="faz">{desligada ? r.semEla : r.faz}</p>
+                      {!est.ligada && !desligada && <p className="por">{est.motivo}</p>}
+                    </div>
+                    {!(codigo === "margem" && p.baseMinimo !== "preco") && <Toggle checked={!desligada} onChange={() => setP(virarRegra(p, codigo))} />}
+                  </div>
+                  {alvo && est.ligada && (
+                    <div className="sug-alvo">
+                      <Segmented
+                        options={[{ value: "minimo", label: "Até o mínimo" }, { value: "tol", label: tol > 0 ? `Até o mínimo −${pctBr(tol)}` : "Até o mínimo − tolerância" }]}
+                        value={p.ateTolerancia.includes(alvo) ? "tol" : "minimo"}
+                        onChange={(v) => { if ((v === "tol") !== p.ateTolerancia.includes(alvo)) setP(virarAlvo(p, alvo)); }}
+                      />
+                      {p.ateTolerancia.includes(alvo) && tol === 0 && <p className="por">{p.baseMinimo === "margem" ? "na base de margem não há tolerância" : "a tolerância está zerada"}</p>}
+                      {itens.length > 0 && <EfeitoNaLista e={efeitos.alvo.get(alvo)!} titulo={p.ateTolerancia.includes(alvo) ? "Se parar no mínimo" : "Se usar a tolerância"} />}
+                    </div>
+                  )}
+                  {r.parametros.length > 0 && !desligada && (
+                    <div className="sug-regra-params">
+                      {r.parametros.map((k) => <Field key={k} label={ROTULO_PARAM[k] ?? k}>{campo(k)}</Field>)}
+                    </div>
+                  )}
+                  {itens.length > 0 && (est.ligada || desligada) && <EfeitoNaLista e={efeitos.regra.get(codigo)!} titulo={`Se ${desligada ? "ligar" : "desligar"}`} />}
                 </div>
-                {!(r.codigo === "margem" && p.baseMinimo !== "preco") && <Toggle
-                  checked={!desligada}
-                  onChange={(v) =>
-                    setP({
-                      ...p,
-                      regrasDesligadas: v ? p.regrasDesligadas.filter((c) => c !== r.codigo) : [...p.regrasDesligadas, r.codigo],
-                    })
-                  }
-                />}
-              </div>
-              {r.parametros.length > 0 && (
-                <div className="sug-regra-params">
-                  {r.parametros.map((k) => <Field key={k} label={ROTULO_PARAM[k] ?? k}>{campo(k)}</Field>)}
-                </div>
-              )}
-            </div>
-          );
-        })}
-        </React.Fragment>
+              );
+            })}
+          </section>
         ))}
       </div>
-    </Sheet>
+      <p className="sug-cob">
+        Dos {count(cob.minimo.total)} anúncios com promoção: {count(cob.minimo.tem)} com preço mínimo ·{" "}
+        {count(cob.custo.tem)} com custo · {count(cob.vendas.tem)} com vendas · {count(cob.catalogo.tem)} no catálogo
+      </p>
+    </div>
+  );
+}
+
+/** Guarda o texto: "4," e o campo apagado não viram zero no meio da digitação. */
+function CampoNumero({ valor, vazio, onMudar }: { valor: number | null; vazio?: string; onMudar: (n: number | null) => void }) {
+  const escrito = (v: number | null) => (v == null ? "" : String(v).replace(".", ","));
+  const lido = (t: string): number | null => { const n = Number(t.trim().replace(",", ".")); return t.trim() === "" ? (vazio ? null : 0) : Number.isFinite(n) ? n : 0; };
+  const [t, setT] = React.useState(escrito(valor));
+  React.useEffect(() => { setT((a) => (lido(a) === valor ? a : escrito(valor))); }, [valor]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Input inputMode="decimal" value={t} placeholder={vazio ?? ""} onChange={(e) => { setT(e.target.value); onMudar(lido(e.target.value)); }} />;
+}
+
+function EfeitoNaLista({ e, titulo: oque }: { e: EfeitoRegra; titulo: string }) {
+  const partes = [
+    e.entram && `${count(e.entram)} entram`, e.saem && `${count(e.saem)} saem`,
+    e.precos && `${count(e.precos)} mudam de campanha, preço ou unidades`, e.marcas && `${count(e.marcas)} mudam de marcação`,
+  ].filter(Boolean);
+  const titulo = `${oque}: ${partes.join(" · ") || "nada muda nesta lista"}`;
+  if (!e.exemplos.length) return <p className="sug-ef">{titulo}</p>;
+  return (
+    <details className="sug-ef"><summary>{titulo}</summary>
+      <ul>{e.exemplos.map((x, k) => <li key={k}>{x.titulo}<b>{x.antes} → {x.depois}</b></li>)}</ul>
+    </details>
   );
 }
 

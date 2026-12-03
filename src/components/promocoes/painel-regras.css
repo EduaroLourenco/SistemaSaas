@@ -1,0 +1,36 @@
+.prg { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: var(--sh-1); min-width: 0; }
+.prg.mudou { border-color: var(--warn); }
+.prg-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: 100%; min-height: 56px; padding: 12px 18px 4px; text-align: left; }
+.prg-tit { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.prg-sit { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--up-wash); color: var(--up); }
+.prg-sit.mudou { background: var(--warn-wash); color: var(--warn); }
+.prg-abrir { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 14px; font-weight: 600; color: var(--brand); }
+.prg-cab[aria-expanded="true"] svg { transform: rotate(180deg); }
+.prg-escopo { padding: 0 18px; font-size: 13px; color: var(--ink-2); }
+.prg-escopo a { color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.prg-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; margin: 12px 18px 16px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); }
+.prg-resumo > div { padding: 10px 14px; background: var(--panel-2); min-width: 0; }
+.prg-resumo dt { font-size: 12px; color: var(--ink-2); }
+.prg-resumo dd { font-size: 16px; line-height: 22px; font-weight: 650; overflow-wrap: anywhere; }
+.prg-resumo dd.nota { font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink-2); }
+.prg-resumo .fora dd:first-of-type { color: var(--down); }
+.prg-resumo .aumento dd:first-of-type { color: var(--brand); }
+.prg-resumo .aviso dd:first-of-type { color: var(--warn); }
+.prg-corpo { border-top: 1px solid var(--line); }
+.prg-pe { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--line); border-radius: 0 0 14px 14px; background: var(--panel); }
+.prg-pe > span { flex: 1 1 160px; font-size: 13px; color: var(--up); }
+.prg-pe > span.erro { color: var(--down); }
+.prg .gerizo-segmented button { min-height: 38px; }
+
+@media (max-width: 767px) {
+  .prg-cab, .prg-escopo { padding-inline: 14px; }
+  .prg-resumo { margin-inline: 14px; grid-template-columns: 1fr 1fr; }
+  .prg .gerizo-segmented { flex-wrap: wrap; width: 100%; }
+  .prg .gerizo-segmented button { flex: 1 1 auto; min-height: 44px; padding-inline: 8px; }
+  .prg input { min-height: 44px; font-size: 16px; }
+  /* A barra de navegação flutua sobre o pé da tela. */
+  .prg-pe { bottom: calc(76px + env(safe-area-inset-bottom)); padding: 10px 14px; }
+  .prg-pe > span { flex-basis: 100%; }
+  .prg-pe > span:empty { display: none; }
+  .prg-pe button { flex: 1; min-height: 44px; }
+}

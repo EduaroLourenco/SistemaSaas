@@ -1,6 +1,6 @@
 /* eslint-disable */
 import ExcelJS from "exceljs";
-import { precoPiso, precoComExtra, toleranciaEfetiva, processItem, norm, FormulaBaseData } from "./motor-promocoes";
+import { precoPiso, precoComExtra, toleranciaDoCaso, processItem, norm, FormulaBaseData } from "./motor-promocoes";
 import { surgicallyEditExcel } from "./editor-xlsx";
 import { ReportItem } from "./relatorio-gerencial";
 
@@ -248,12 +248,14 @@ export async function processarPlanilha(
   buffer: Buffer,
   nomeArquivo: string,
   formulaData: FormulaBaseData,
-  descontoExtra = 0
+  descontoExtra = 0,
+  /** Simulação: livro já aberto e sem gerar o arquivo de volta. */
+  simular?: ExcelJS.Workbook
 ): Promise<ResultadoPlanilha> {
   const campanhaBase = nomeArquivo.replace(/\.xlsx$/i, "");
 
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer as any);
+  const workbook = simular ?? new ExcelJS.Workbook();
+  if (!simular) await workbook.xlsx.load(buffer as any);
 
   let targetWorksheet: ExcelJS.Worksheet | null = null;
   let headerRowIndex = 0;
@@ -463,6 +465,28 @@ export async function processarPlanilha(
     return -1;
   })();
 
+  /*
+   * Onde o preço aceita mudar, dito pela própria planilha.
+   *
+   * A coluna de preço traz um aviso no cabeçalho: "Você pode alterar esta
+   * coluna" ou "Não altere esta coluna". Nas 28 planilhas reais conferidas
+   * em dez/2026, as de redução de tarifa dizem "Não altere" (pré-acordo e
+   * co-participada) ou só liberam célula azul-claro, que nenhuma linha com
+   * redução tinha. A exceção é a linha com FLEX_EDIT_TYPE = PRICE.
+   */
+  const colTecnica = (nome: string) => {
+    const row1 = (targetWorksheet!.getRow(1).values as any[]) ?? [];
+    for (let c = 1; c < row1.length; c++) if (extractText(row1[c]).trim().toUpperCase() === nome) return c;
+    return -1;
+  };
+  const flexColIndex = colTecnica("FLEX_EDIT_TYPE");
+  let precoBloqueado = false;
+  if (finalPriceColIndex !== -1) {
+    for (let r = 1; r <= headerRowIndex + 3; r++) {
+      if (/n[ãa]o altere|no modifiques/i.test(extractText(targetWorksheet.getRow(r).getCell(finalPriceColIndex).value))) precoBloqueado = true;
+    }
+  }
+
   const campanhaPropria =
     (tecnicos.has("PROMOTION_NAME") || tecnicos.has("DATE_VALIDITY")) &&
     !tecnicos.has("PROMO_TYPE") &&
@@ -584,7 +608,8 @@ export async function processarPlanilha(
     );
 
     /*
-     * Proposta de preço TRAVADO: decide, não reescreve.
+     * Proposta de preço TRAVADO: decide, não reescreve. Vale também para a
+     * redução de tarifa em que a planilha não deixa mexer no preço.
      *
      * O motor calculou o nosso mínimo e quis escrevê-lo na planilha. Numa
      * relâmpago automática isso faz o canal recusar a linha inteira. Aqui
@@ -596,7 +621,9 @@ export async function processarPlanilha(
       subTipoColIndex !== -1
         ? extractText(row.getCell(subTipoColIndex).value).trim().toUpperCase()
         : "";
-    const precoTravado = subTipo === "AUTOMATIC";
+    const comReducao = saleFee !== null && saleFee > 0;
+    const flexPreco = flexColIndex !== -1 && extractText(row.getCell(flexColIndex).value).trim().toUpperCase() === "PRICE";
+    const precoTravado = subTipo === "AUTOMATIC" || (!campanhaPropria && (precoBloqueado || (comReducao && !flexPreco)));
     if (precoTravado && result.newPrice !== null) {
       const minimo = result.newPrice;
       const cobre = finalPrice != null && finalPrice >= minimo - 0.01;
@@ -606,7 +633,7 @@ export async function processarPlanilha(
             ...result,
             action: acaoNegativa,
             newPrice: null,
-            pendencia: `oferta relâmpago automática: o canal propõe ${brl(finalPrice)} e o mínimo é ${brl(minimo)} — nesta campanha o preço não pode ser alterado`,
+            pendencia: `${subTipo === "AUTOMATIC" ? "oferta relâmpago automática: " : ""}o canal propõe ${brl(finalPrice)} e o mínimo é ${brl(minimo)} — nesta campanha o preço não pode ser alterado`,
           };
     }
 
@@ -705,7 +732,6 @@ export async function processarPlanilha(
         });
       }
 
-      // Só o caso sem redução de tarifa recalcula o preço final.
       if (result.newPrice !== null) {
         xmlUpdates.push({
           rowIndex: i,
@@ -777,7 +803,10 @@ export async function processarPlanilha(
     const folga =
       precoFinalAplicado > 0 && tabela > 0 ? +(precoFinalAplicado - tabela).toFixed(2) : null;
 
-    const folgaPiso = campanhaPropria ? 0 : toleranciaEfetiva(formulaData);
+    const folgaPiso = toleranciaDoCaso(
+      formulaData,
+      campanhaPropria ? "nossa" : saleFee !== null && saleFee > 0 ? "reducao" : "semReducao"
+    );
     const tags: Tag[] = [];
     // Duas razões distintas para não escrever, duas tags: a leitura da
     // lista de revisão precisa dizer QUAL foi.
@@ -828,7 +857,7 @@ export async function processarPlanilha(
       precoPropostoML: finalPrice,
       precoOferta: precoFinalAplicado,
       precoTabela: tabela,
-      /* Campanha nossa não usa tolerância: o limite dela é a própria tabela. */
+      /* A tolerância de cada tipo de campanha: na nossa, só com a chave ligada. */
       precoPiso: tabela > 0 ? precoPiso(tabela, folgaPiso) : 0,
       /*
        * Só faz sentido onde existe preço NOSSO para descontar — ou seja,
@@ -871,7 +900,7 @@ export async function processarPlanilha(
 
   // Edição cirúrgica: mexe só nas células decididas, preservando fórmulas,
   // formatação e as demais abas do arquivo original do canal.
-  const bufferSaida = await surgicallyEditExcel(buffer, targetWorksheet.name, xmlUpdates);
+  const bufferSaida = simular ? buffer : await surgicallyEditExcel(buffer, targetWorksheet.name, xmlUpdates);
 
   return {
     arquivo: nomeArquivo,

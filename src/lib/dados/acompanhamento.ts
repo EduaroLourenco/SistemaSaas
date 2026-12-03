@@ -153,7 +153,10 @@ export async function carregarAcompanhamento(de: string, ate: string, anterior?:
         .order("id")
     ).catch(() => []),
     // Uma chamada só: a janela mais recente do relatório (o canal manda por janela, não por dia).
-    lembrar(`trafego:${op.id}`, () => carregarTrafegoPago(undefined, meli.id)).catch(() => null),
+    // Mídia é só do admin da plataforma; sem ela, o slide e os gatilhos de mídia não existem.
+    Promise.resolve(sb.rpc("eh_admin_plataforma")).then(({ data }) =>
+      data === true ? lembrar(`trafego:${op.id}`, () => carregarTrafegoPago(undefined, meli.id)) : null
+    ).catch(() => null),
     // Só os dias do período, das contas do Meli — não o histórico inteiro.
     paginar(() =>
       sb

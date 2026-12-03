@@ -26,7 +26,7 @@ const base = (modo, comoUsar, tol, reescrever, tabela) => ({
   precosSKU: new Map([["SK1", { 0.115: tabela, 0.165: tabela }]]),
   precosMLB: new Map(),
   custos: new Map([["SK1", CUSTO]]),
-  regra: { modo, margemMinima: 8, comoUsar, toleranciaPct: tol, reescrever },
+  regra: { modo, margemMinima: 8, comoUsar, toleranciaPct: tol, chaves: { semReducaoPreco: reescrever ? "tolerancia" : "canal" } },
 });
 const rodar = (o) =>
   processItem(

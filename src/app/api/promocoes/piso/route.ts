@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import { operacaoPadrao } from "@/lib/dados/operacao";
+import { carregarRegrasPlanilha, gravarRegrasPlanilha, lerRegrasPlanilha } from "@/lib/dados/regras-planilha";
 import { clientePrivilegiado } from "@/lib/supabase/privilegiado";
 
 export const runtime = "nodejs";
@@ -45,6 +46,7 @@ export async function GET() {
   return NextResponse.json({
     usarComoPiso: Boolean(data.promo_usar_como_piso),
     toleranciaPct: Number(data.promo_tolerancia_pct ?? 5),
+    planilha: await carregarRegrasPlanilha(a.sb, a.op.id),
   });
 }
 
@@ -55,7 +57,7 @@ export async function POST(req: NextRequest) {
   const { data: podeEditar, error: erroAcesso } = await a.sb.rpc("pode_editar_operacao", { op: a.op.id });
   if (erroAcesso || !podeEditar) return NextResponse.json({ erro: "Seu acesso é de leitura. Um editor da empresa pode salvar a regra." }, { status: 403 });
 
-  let corpo: { usarComoPiso?: unknown; toleranciaPct?: unknown } = {};
+  let corpo: { usarComoPiso?: unknown; toleranciaPct?: unknown; planilha?: unknown } = {};
   try {
     corpo = await req.json();
   } catch {
@@ -68,6 +70,11 @@ export async function POST(req: NextRequest) {
   const pct = corpo.toleranciaPct;
   if (!Number.isFinite(pct) || pct < 0 || pct > 50) {
     return NextResponse.json({ erro: "A tolerância vai de 0 a 50%." }, { status: 400 });
+  }
+
+  if (corpo.planilha !== undefined) {
+    const erro = await gravarRegrasPlanilha(a.sb, a.op.id, lerRegrasPlanilha(corpo.planilha));
+    if (erro) return NextResponse.json({ erro }, { status: 503 });
   }
 
   // Operações têm RLS apenas de leitura. Após conferir sessão, associação e

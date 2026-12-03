@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Maximize2, Minimize2, ArrowUpRight } from "l
 import { money, moneyShort, count, shortDate } from "@/lib/format";
 import type { DadosAcompanhamento } from "@/lib/dados/acompanhamento";
 import type { Gatilho } from "@/lib/acompanhamento/gatilhos";
+import { SeAbre } from "@/components/layout/so-admin";
 
 /**
  * Apresentação de acompanhamento do Mercado Livre, animada.
@@ -89,9 +90,9 @@ const destinoRotulo: Record<string, string> = {
 };
 function Ir({ g }: { g: Pick<Gatilho, "destino"> }) {
   return (
-    <a href={g.destino} className="inline-flex min-h-11 self-start items-center gap-1.5 rounded-r1 border border-brand-edge bg-brand-wash px-3 text-[14px] font-semibold text-brand-2 hover:border-brand">
+    <SeAbre rota={g.destino}><a href={g.destino} className="inline-flex min-h-11 self-start items-center gap-1.5 rounded-r1 border border-brand-edge bg-brand-wash px-3 text-[14px] font-semibold text-brand-2 hover:border-brand">
       {destinoRotulo[g.destino] ?? "Abrir"} <ArrowUpRight className="h-4 w-4" />
-    </a>
+    </a></SeAbre>
   );
 }
 

@@ -7,14 +7,14 @@ import { avaliarItem, type Regra } from "@/lib/planilhas/avaliar-regras";
 import { paraRegra } from "@/lib/planilhas/item-para-regra";
 import { corpoDoAceite, corpoDaAlteracao, type PedidoDeAceite } from "@/lib/planilhas/corpo-promocao";
 import { pisoDoItem, precoProposto, faixaDoPreco } from "@/lib/planilhas/piso-promocao";
-import { processItem, getPrecoTabela, precoPiso, precoComExtra, norm, type FormulaBaseData, type RegraPreco } from "@/lib/planilhas/motor-promocoes";
+import { aumentoDoMinimo, lerChaves, processItem, getPrecoTabela, precoPiso, precoComExtra, norm, type FormulaBaseData, type RegraPreco } from "@/lib/planilhas/motor-promocoes";
 import type { LinhaProcessada } from "@/lib/planilhas/processar";
 import type { LinhaFila } from "@/lib/dados/fila-aprovacao";
 import type { ItemHistorico, CampanhaResumo } from "@/lib/dados/promocoes";
 import type ExcelJS from "exceljs";
 import { precosDemo, tabelaPromocaoDemo, contextoSugestoesDemo, contaSugestoesDemo, diasSimulacaoDemo } from "./fixtures-sugestoes";
 
-type Configuracao = { piso?: { usarComoPiso: boolean; toleranciaPct: number }; folgas?: Record<string, number> };
+type Configuracao = { piso?: { usarComoPiso: boolean; toleranciaPct: number }; folgas?: Record<string, number>; planilha?: Record<string, unknown> };
 type Pacote = { linhas: LinhaProcessada[]; arquivos: { nome: string; campanha: string; linhas: number }[]; livros: { nome: string; livro: ExcelJS.Workbook }[]; descontoExtra: number };
 const pacotes = new Map<string, Pacote>();
 const uuid = () => `demo-${crypto.randomUUID()}`;
@@ -95,6 +95,8 @@ async function processarArquivo(arquivo: File, base: FormulaBaseData, extra: num
     const status = ler("status", "situacao");
     const fechada = ofertaJaFechada(status);
     const resultado = processItem(mlb, sku, reducao || null, proposto || null, original || null, base, "Participar", "Não participar", extra);
+    /* A planilha de exemplo não deixa mudar preço com redução. */
+    if (reducao) resultado.newPrice = null;
     const entrada = base.baseMlb.get(mlb);
     const cheia = entrada?.padrao ?? (p.tipo === "premium" ? .165 : .115);
     const tabela = resultado.tabelaCalculada ?? getPrecoTabela(base, sku, mlb, Math.max(0, cheia - reducao)) ?? 0;
@@ -159,9 +161,17 @@ async function processar(req: Request) {
     fonte = await lerFormulaBase(await corpo.formulaBase.arrayBuffer() as never);
   }
   const modo = corpo.regra === "margem" || corpo.regra === "maior" ? corpo.regra : "tabela";
-  const regra: RegraPreco = { modo, margemMinima: Math.min(60, Math.max(0, numero(corpo.margemMinima))), comoUsar: corpo.comoUsar === "piso" ? "piso" : "alvo", toleranciaPct: Math.min(50, Math.max(0, numero(corpo.toleranciaPct, 5))), reescrever: corpo.reescrever === "1" };
+  const regra: RegraPreco = { modo, margemMinima: Math.min(60, Math.max(0, numero(corpo.margemMinima))), comoUsar: corpo.comoUsar === "piso" ? "piso" : "alvo", toleranciaPct: Math.min(50, Math.max(0, numero(corpo.toleranciaPct, 5))), chaves: lerChaves((() => { try { return JSON.parse(String(corpo.chaves ?? "null")); } catch { return null; } })()) };
   const base = baseComCustos(regra, fonte);
   const extra = Math.min(.5, Math.max(0, numero(corpo.descontoExtra)));
+  if (corpo.simular === "1") {
+    const { comparar, mudancas } = await import("@/lib/planilhas/simular-regras");
+    const rodar = async (r: RegraPreco) => { const l: LinhaProcessada[] = []; for (const a of arquivos) l.push(...(await processarArquivo(a, baseComCustos(r, fonte), extra)).linhas); return l; };
+    const atual = await rodar(regra);
+    const efeitos: Record<string, unknown> = {};
+    for (const [codigo, chaves] of mudancas(lerChaves(regra.chaves))) efeitos[codigo] = comparar(atual, await rodar({ ...regra, chaves }));
+    return demoJson({ lidos: atual.length, participam: atual.filter(l => l.aprovado).length, reescritos: atual.filter(l => l.recalculado).length, efeitos });
+  }
   const pacote: Pacote = { linhas: [], arquivos: [], livros: [], descontoExtra: extra };
   for (const arquivo of arquivos) {
     const r = await processarArquivo(arquivo, base, extra);
@@ -175,7 +185,7 @@ async function processar(req: Request) {
   const campanhas: CampanhaResumo[] = nomes.map(nome => { const linhas = pacote.linhas.filter(l => l.campanha === nome); return { id: uuid(), nome, temReducao: linhas.some(l => l.tipoCampanha === "Com Redução"), ativa: true, inicio: DEMO_HOJE, fim: "2026-11-30", itens: linhas.length, participam: linhas.filter(l => l.aprovado).length, fora: linhas.filter(l => !l.aprovado).length, ultimoProcessamento: DEMO_HOJE }; });
   updateDemoState(s => { s.promocoes.processamentos = [{ id, quando, lidos: pacote.linhas.length, aprovados: participam, reprovados: pacote.linhas.length - participam, descontoExtra: extra, arquivos: arquivos.map(f => f.name), status: "concluido" }, ...s.promocoes.processamentos].slice(0, 20); s.promocoes.historico = [...historico, ...s.promocoes.historico].slice(0, 180); s.promocoes.campanhas = [...campanhas, ...s.promocoes.campanhas].slice(0, 30); });
   const porTag = (tag: LinhaProcessada["tags"][number]) => pacote.linhas.filter(l => l.tags.includes(tag));
-  return demoJson({ id, gravacao: { processamentoId: id, campanhas: campanhas.length, itens: pacote.linhas.length, ofertas: pacote.linhas.length, semAnuncio: 0 }, erroGravacao: null, resumoBase: { itens: base.baseMlb.size, precosPorSku: base.precosSKU.size, precosPorMlb: base.precosMLB.size }, origemBase: corpo.formulaBase instanceof File ? "Fórmula base lida do arquivo nesta demonstração" : "Referências fictícias do cenário Atlas Casa", regra: { ...regra, custosUsados: base.custos?.size ?? 0, custosIncompletos: 0 }, arquivos: pacote.arquivos, resumo: { lidos: pacote.linhas.length, participam, fora: pacote.linhas.length - participam, pendencias: pacote.linhas.filter(l => l.motivo).length, recalculados: pacote.linhas.filter(l => l.recalculado).length, revisar: pacote.linhas.filter(l => l.tags.length).length }, revisao: { tabela_acima_ml: porTag("tabela_acima_ml"), tabela_acima_original: porTag("tabela_acima_original"), quase: porTag("quase"), folga: porTag("folga"), nao_alteradas: porTag("participando") }, linhas: pacote.linhas });
+  return demoJson({ id, gravacao: { processamentoId: id, campanhas: campanhas.length, itens: pacote.linhas.length, ofertas: pacote.linhas.length, semAnuncio: 0 }, erroGravacao: null, resumoBase: { itens: base.baseMlb.size, precosPorSku: base.precosSKU.size, precosPorMlb: base.precosMLB.size }, origemBase: corpo.formulaBase instanceof File ? "Fórmula base lida do arquivo nesta demonstração" : "Referências fictícias do cenário Atlas Casa", regra: { ...regra, aumentoPct: aumentoDoMinimo(base) * 100, custosUsados: base.custos?.size ?? 0, custosIncompletos: 0 }, arquivos: pacote.arquivos, resumo: { lidos: pacote.linhas.length, participam, fora: pacote.linhas.length - participam, pendencias: pacote.linhas.filter(l => l.motivo).length, recalculados: pacote.linhas.filter(l => l.recalculado).length, revisar: pacote.linhas.filter(l => l.tags.length).length }, revisao: { tabela_acima_ml: porTag("tabela_acima_ml"), tabela_acima_original: porTag("tabela_acima_original"), quase: porTag("quase"), folga: porTag("folga"), nao_alteradas: porTag("participando") }, linhas: pacote.linhas });
 }
 
 function guardarPacote(id: string, pacote: Pacote) { pacotes.set(id, pacote); while (pacotes.size > 5) pacotes.delete(pacotes.keys().next().value!); }
@@ -212,11 +222,11 @@ export async function apiPromocoesDemo(req: Request): Promise<Response | null> {
     if (path === "/api/promocoes/processar" && req.method === "POST") return await processar(req);
     if (path.startsWith("/api/promocoes/baixar/") && req.method === "GET") return baixar(path.split("/").at(-1) ?? "");
     if (path === "/api/promocoes/piso") {
-      if (req.method === "GET") return demoJson(config().piso ?? { usarComoPiso: false, toleranciaPct: 5 });
+      if (req.method === "GET") return demoJson({ ...(config().piso ?? { usarComoPiso: false, toleranciaPct: 5 }), planilha: config().planilha ?? null });
       const corpo = await corpoDemo(req); const toleranciaPct = numero(corpo.toleranciaPct, -1);
       if (typeof corpo.usarComoPiso !== "boolean" || toleranciaPct < 0 || toleranciaPct > 50) return erro("Informe uma tolerância de 0 a 50%.");
       const piso = { usarComoPiso: corpo.usarComoPiso, toleranciaPct };
-      updateDemoState(s => { (s.promocoes as typeof s.promocoes & Configuracao).piso = piso; }); return demoJson(piso);
+      updateDemoState(s => { const p = s.promocoes as typeof s.promocoes & Configuracao; p.piso = piso; if (corpo.planilha && typeof corpo.planilha === "object") p.planilha = corpo.planilha as Record<string, unknown>; }); return demoJson(piso);
     }
     if (path === "/api/automacoes/contagem" && req.method === "GET") return demoJson(contagemPromocaoDemo);
     if (path === "/api/automacoes/sugestoes" && req.method === "GET") {
