@@ -77,7 +77,7 @@ export default function Calendario({
   criar: (dia: string) => void;
   oportunidade: (o: Oportunidade) => void;
   promocao: (id: string) => void;
-  filtrarCanal: string;
+  filtrarCanal: string[];
   sku: string;
   mover: (item: Item, data: string) => Promise<void>;
   ocupado: boolean;
@@ -133,9 +133,9 @@ export default function Calendario({
         return (
           p.grupo !== "automatica" &&
           p.grupo !== "cupom" &&
-          (!filtrarCanal ||
-            p.contas.includes(filtrarCanal) ||
-            canais.some((c) => c.canal_id === filtrarCanal)) &&
+          (!filtrarCanal.length ||
+            p.contas.some((c) => filtrarCanal.includes(c)) ||
+            canais.some((c) => filtrarCanal.includes(c.canal_id))) &&
           (!sku || p.skus.some((s) => s.toLowerCase().includes(sku.toLowerCase())))
         );
       })
@@ -159,11 +159,11 @@ export default function Calendario({
           p.ativa &&
           p.inicio &&
           p.fim &&
-          (!filtrarCanal ||
-            p.canal_id === filtrarCanal ||
+          (!filtrarCanal.length ||
+            (p.canal_id != null && filtrarCanal.includes(p.canal_id)) ||
             p.ofertas.some(
               (o) =>
-                o.conta === filtrarCanal &&
+                filtrarCanal.includes(o.conta) &&
                 (!sku || o.sku.toLowerCase().includes(sku.toLowerCase())),
             )) &&
           (!sku ||
@@ -228,13 +228,13 @@ export default function Calendario({
     const linhas = [
       ...dados.canais.filter(
         (c) =>
-          !filtrarCanal ||
-          c.id === filtrarCanal ||
+          !filtrarCanal.length ||
+          filtrarCanal.includes(c.id) ||
           dados.contas.some(
-            (a) => a.id === filtrarCanal && a.canal_id === c.id,
+            (a) => filtrarCanal.includes(a.id) && a.canal_id === c.id,
           ),
       ),
-      ...(!filtrarCanal
+      ...(!filtrarCanal.length
         ? [{ id: "sem", nome: "Institucional / sem canal" }]
         : []),
     ];

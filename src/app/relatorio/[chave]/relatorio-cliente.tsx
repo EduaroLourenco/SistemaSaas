@@ -23,6 +23,11 @@ const pct = (v: number | null | undefined, casas = 1) =>
   v == null ? "—" : `${(v * 100).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
 const sinal = (v: number | null | undefined, casas = 0) =>
   v == null ? "—" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(casas)}%`;
+/** O link que liga ou desliga um canal na seleção, mantendo os outros. */
+const linkCanais = (dias: number, ids: string[], alternar?: string) => {
+  const novos = !alternar ? ids : ids.includes(alternar) ? ids.filter((x) => x !== alternar) : [...ids, alternar];
+  return `?dias=${dias}${novos.length ? `&canal=${novos.join(",")}` : ""}`;
+};
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const hora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -251,7 +256,7 @@ const EXPLICACAO: Record<string, string> = {
   ticket: "Receita dividida por pedido. Sobe quando o mix migra para produto caro ou quando o cliente leva mais itens.",
   cancelamento: "Pedidos cancelados sobre o total criado. Na Loja própria, pedido que nunca foi pago fica fora da conta: só entra cancelamento de venda que existiu.",
   visitas: "Visitas informadas pelo Mercado Livre nas duas contas. Os outros canais não medem visita, então este número é só do Mercado Livre.",
-  conversao: "Unidades vendidas dividido por visitas, no Mercado Livre. Comparar com a média do mercado engana; comparar com a sua melhor semana do ano, não.",
+  conversao: "Pedidos sem cancelados divididos por visitas, nos dias com visita medida. Comparar com a média do mercado engana; comparar com a sua melhor semana do ano, não.",
 };
 
 function Kpi({
@@ -443,7 +448,7 @@ export function RelatorioCliente({ dados, chave }: { dados: Relatorio; chave: st
                   {[7, 14, 30].map((d) => (
                     <a
                       key={d}
-                      href={`?dias=${d}`}
+                      href={linkCanais(d, dados.canalAtivo?.ids ?? [])}
                       className={
                         "h-7 px-2.5 text-[12px] leading-7 " +
                         (dados.periodo.dias === d ? "bg-brand text-brand-ink font-medium" : "text-ink-2 hover:text-brand")
@@ -489,10 +494,11 @@ export function RelatorioCliente({ dados, chave }: { dados: Relatorio; chave: st
           {dados.canaisDisponiveis.map((c) => (
             <a
               key={c.id}
-              href={`?dias=${p.dias}&canal=${c.id}`}
+              aria-pressed={dados.canalAtivo?.ids.includes(c.id) ?? false}
+              href={linkCanais(p.dias, dados.canalAtivo?.ids ?? [], c.id)}
               className={
                 "h-7 px-3 rounded-r1 border text-[12.5px] leading-[26px] whitespace-nowrap " +
-                (dados.canalAtivo?.id === c.id
+                (dados.canalAtivo?.ids.includes(c.id)
                   ? "border-brand bg-brand-wash text-brand font-medium"
                   : "border-line text-ink-2 hover:border-brand-edge")
               }

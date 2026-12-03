@@ -34,7 +34,7 @@ export async function aceitarComHistorico({
     decisao: p.alterar ? "reescrever" : "aceitar",
     preco_proposto: p.preco ?? p.tetoDoCanal ?? null,
     preco_canal: p.tetoDoCanal ?? null,
-    motivo: p.alterar ? `Baixar preço na campanha (era ${p.precoAtual ?? "?"})` : "Aceite manual na revisão",
+    motivo: p.alterar ? `${p.agendada ? "Mudar preço na campanha agendada" : "Baixar preço na campanha"} (era ${p.precoAtual ?? "?"})` : "Aceite manual na revisão",
     estado: "aprovada",
     aprovada_por: usuarioId,
     aprovada_em: agora,

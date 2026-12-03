@@ -7,7 +7,7 @@ import * as React from "react";
 import { PageHeader, PageBody } from "@/components/layout/app-shell";
 import { Button, Panel, PanelHeader, Badge, Delta } from "@/components/ui/primitives";
 import { StatTile } from "@/components/ui/stat-tile";
-import { Segmented, Progress, Sheet, FilterSheet, KeyValue } from "@/components/ui/controls";
+import { Progress, Sheet, KeyValue } from "@/components/ui/controls";
 import { AXIS, GRID, ChartTooltip, Legend } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import { money, moneyShort, count, pct } from "@/lib/format";
@@ -50,8 +50,8 @@ function Conversao({ m }: { m: MesAnual }) {
 }
 import type { DadosAnual } from "@/lib/dados/vendas";
 
-/** O escopo é o id de um canal, ou "todos". Sai do banco, não de um union fixo. */
-type EscopoAnual = string;
+import { SeletorCanais } from "@/components/ui/seletor-canais";
+import { contasDaSelecao, nomeDaSelecao, somarAnterior, somarSeriesAnuais } from "@/lib/selecao-canais";
 import {
   Bar,
   CartesianGrid,
@@ -62,16 +62,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ChevronRight, SlidersHorizontal } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 /* ══ apoio local ═════════════════════════════════════════════ */
-
-function montarEscopos(canais: DadosAnual["canais"]) {
-  return [
-    { value: "todos" as EscopoAnual, label: "Todos os canais" },
-    ...canais.map((c) => ({ value: c.id as EscopoAnual, label: c.nome })),
-  ];
-}
 
 /** Faixa de atingimento — a mesma regra em toda a tela. */
 function faixaMeta(v: number): "up" | "warn" | "down" {
@@ -90,18 +83,6 @@ const TEXTO_META: Record<"up" | "warn" | "down", string> = {
 function variacao(atual: number, anterior: number | undefined) {
   if (anterior === undefined || anterior === 0) return null;
   return ((atual - anterior) / anterior) * 100;
-}
-
-function useEstreito() {
-  const [estreito, setEstreito] = React.useState(false);
-  React.useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)");
-    const aplicar = () => setEstreito(mq.matches);
-    aplicar();
-    mq.addEventListener("change", aplicar);
-    return () => mq.removeEventListener("change", aplicar);
-  }, []);
-  return estreito;
 }
 
 /* ── coluna da tabela densa (local — precisa de rodapé de total) ── */
@@ -123,24 +104,20 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
     series: ANUAL_SERIES,
     canais: CANAIS_ANUAL,
   } = dados;
-  const ESCOPOS = React.useMemo(() => montarEscopos(CANAIS_ANUAL), [CANAIS_ANUAL]);
-  const nomeEscopo = React.useCallback(
-    (e: EscopoAnual) => ESCOPOS.find((o) => o.value === e)?.label ?? "Todos os canais",
-    [ESCOPOS]
-  );
-  const ANUAL_POR_CANAL = ANUAL_SERIES;
-
-  const [escopo, setEscopo] = React.useState<EscopoAnual>("todos");
+  /** Canais marcados; vazio é todos. */
+  const [selecao, setSelecao] = React.useState<string[]>([]);
+  const nomeSelecao = nomeDaSelecao(selecao, CANAIS_ANUAL);
   const [detalhe, setDetalhe] = React.useState<MesAnual | null>(null);
-  const [filtrosAbertos, setFiltrosAbertos] = React.useState(false);
-  const estreito = useEstreito();
 
-  const serie = ANUAL_SERIES[escopo];
+  const serie = React.useMemo(
+    () => somarSeriesAnuais(selecao, CANAIS_ANUAL, ANUAL_SERIES),
+    [selecao, CANAIS_ANUAL, ANUAL_SERIES]
+  );
   const total = React.useMemo(() => somar(serie), [serie]);
   const totalD = derivar(total);
 
   const resumo = React.useMemo(() => {
-    const ant = ANO_ANTERIOR[escopo];
+    const ant = somarAnterior(selecao, CANAIS_ANUAL, ANO_ANTERIOR);
     const ticketAnt = ant.pedidos ? ant.receita / ant.pedidos : 0;
     return {
       receita: total.receita,
@@ -151,7 +128,7 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
       deltaPedidos: variacao(total.pedidos, ant.pedidos) ?? 0,
       deltaTicket: variacao(totalD.ticket, ticketAnt) ?? 0,
     };
-  }, [escopo, total, totalD]);
+  }, [selecao, CANAIS_ANUAL, ANO_ANTERIOR, total, totalD]);
 
   const dadosGrafico = React.useMemo(() => {
     let accR = 0;
@@ -250,19 +227,19 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
       total: (t) => <span className="num">{pct(derivar(t).pctCancelado)}</span>,
     },
     {
-      key: "liquida",
-      header: "Receita líquida",
+      key: "bruta",
+      header: "Com cancelados",
       width: 132,
       cell: (m) => (
-        <span className="num text-ink">{money(derivar(m).receitaLiquida)}</span>
+        <span className="num text-ink">{money(derivar(m).receitaBruta)}</span>
       ),
-      total: (t) => <span className="num">{money(derivar(t).receitaLiquida)}</span>,
+      total: (t) => <span className="num">{money(derivar(t).receitaBruta)}</span>,
     },
     {
       key: "meta",
       header: "Meta",
       width: 128,
-      cell: (m) => <span className="num text-ink-3">{money(m.meta)}</span>,
+      cell: (m) => <span className="num text-ink-3">{m.meta ? money(m.meta) : "—"}</span>,
       total: (t) => <span className="num">{money(t.meta)}</span>,
     },
     {
@@ -270,6 +247,8 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
       header: "% da meta",
       width: 128,
       cell: (m) => {
+        // Sem meta não é 0% batido: não há o que medir.
+        if (!m.meta) return <span className="text-ink-3">—</span>;
         const v = derivar(m).pctMeta;
         const f = faixaMeta(v);
         return (
@@ -312,39 +291,25 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
         mobileFilters={false}
         title="Acompanhamento anual"
         breadcrumb="Vendas"
-        description={`${ANO} · ${nomeEscopo(escopo)} · valores em R$ salvo indicação`}
-        actions={
-          <Button
-            size="sm"
-            className="md:hidden h-10"
-            onClick={() => setFiltrosAbertos(true)}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            Canal
-          </Button>
-        }
+        description={`${ANO} · ${nomeSelecao} · valores em R$ salvo indicação`}
         filters={
-          <>
-            <div className="hidden md:block">
-              <Segmented<EscopoAnual>
-                options={ESCOPOS}
-                value={escopo}
-                onChange={setEscopo}
-              />
-            </div>
-          </>
+          <SeletorCanais
+            grupos={[{ opcoes: CANAIS_ANUAL.map((c) => ({ valor: c.id, rotulo: c.nome })) }]}
+            selecionados={selecao}
+            aoAplicar={setSelecao}
+          />
         }
       />
 
       <PageBody className={`gerizo-annual ${decisaoCss.workspace}`}>
         <div className="decision-comparison">
-          <HeroMetric label={`Receita de ${ANO}`} value={money(resumo.receita)} delta={resumo.deltaReceita} hint={`${nomeEscopo(escopo)} · comparação com o ano anterior`}>
+          <HeroMetric label={`Receita de ${ANO}`} value={money(resumo.receita)} delta={resumo.deltaReceita} hint={`${nomeSelecao} · comparação com o ano anterior`}>
             <div className="mt-5 border-t border-line pt-4"><p className="text-[14px] text-ink-2">Meta do ano</p><p className="mt-1 text-[24px] font-semibold tabular-nums text-ink">{money(total.meta)}</p><Progress value={resumo.pctMeta} tone={faixaMeta(resumo.pctMeta)} className="mt-3" /></div>
           </HeroMetric>
           <MetricStrip>
             <StatTile label="Pedidos" value={count(resumo.pedidos)} delta={resumo.deltaPedidos} hint="vs. ano anterior" />
             <StatTile label="Ticket médio" value={money(resumo.ticket)} delta={resumo.deltaTicket} hint="vs. ano anterior" />
-            <StatTile label="Atingimento da meta" value={pct(resumo.pctMeta)} hint={`${moneyShort(baseMeta(total))} de ${moneyShort(total.meta)} · canais com meta, líquido`} />
+            <StatTile label="Atingimento da meta" value={pct(resumo.pctMeta)} hint={`${moneyShort(baseMeta(total))} de ${moneyShort(total.meta)} · meses e canais com meta`} />
           </MetricStrip>
         </div>
 
@@ -488,10 +453,10 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
                         {[
                           { l: "Pedidos", v: count(m.pedidos) },
                           { l: "Ticket", v: money(d.ticket) },
-                          { l: "Conversão", v: pct(d.conversao, 2) },
+                          { l: "Conversão", v: m.visitas ? pct(d.conversao, 2) : "—" },
                           { l: "TACOS", v: pct(d.tacos, 2) },
                           { l: "Cancel.", v: pct(d.pctCancelado) },
-                          { l: "Líquida", v: moneyShort(d.receitaLiquida) },
+                          { l: "Cancelado", v: moneyShort(m.valorCancelado) },
                         ].map((k) => (
                           <span key={k.l} className="flex flex-col min-w-0">
                             <span className="text-[14px] tracking-normal text-ink-3 font-semibold truncate">
@@ -533,7 +498,7 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
                   { l: "Ticket", v: money(totalD.ticket) },
                   { l: "Conversão", v: pct(totalD.conversao, 2) },
                   { l: "TACOS", v: pct(totalD.tacos, 2) },
-                  { l: "Líquida", v: moneyShort(totalD.receitaLiquida) },
+                  { l: "Cancelado", v: moneyShort(total.valorCancelado) },
                   { l: "% da meta", v: pct(totalD.pctMeta) },
                 ].map((k) => (
                   <span key={k.l} className="flex flex-col min-w-0">
@@ -555,41 +520,14 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
       {detalhe && (
         <DetalheMes
           m={detalhe}
-          escopo={escopo}
+          contas={contasDaSelecao(selecao, CANAIS_ANUAL)}
           anterior={serie[detalhe.mes - 1]}
           ano={ANO}
           canais={CANAIS_ANUAL}
           series={ANUAL_SERIES}
-          nomeEscopo={nomeEscopo}
+          nomeSelecao={nomeSelecao}
           onClose={() => setDetalhe(null)}
         />
-      )}
-
-      {/* filtro de canal — mobile */}
-      {filtrosAbertos && (
-        <FilterSheet
-          title="Canal"
-          onClose={() => setFiltrosAbertos(false)}
-          onClear={() => setEscopo("todos")}
-          applyLabel="Aplicar"
-        >
-          <div className="flex flex-col gap-2">
-            {ESCOPOS.map((o) => (
-              <button
-                key={o.value}
-                onClick={() => setEscopo(o.value)}
-                className={cn(
-                  "h-11 px-3 rounded-r1 border text-[13px] font-medium text-left transition-colors",
-                  escopo === o.value
-                    ? "border-brand bg-brand-wash text-brand"
-                    : "border-line text-ink-2"
-                )}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </FilterSheet>
       )}
     </>
   );
@@ -599,21 +537,22 @@ export default function VendasAnual({ dados }: { dados: DadosAnual }) {
 
 function DetalheMes({
   m,
-  escopo,
+  contas,
   anterior,
   ano: ANO,
   canais: CANAIS_ANUAL,
   series: ANUAL_POR_CANAL,
-  nomeEscopo,
+  nomeSelecao,
   onClose,
 }: {
   m: MesAnual;
-  escopo: EscopoAnual;
+  /** Contas do recorte; nulo = todas. */
+  contas: Set<string> | null;
   anterior?: MesAnual;
   ano: number;
   canais: DadosAnual["canais"];
   series: DadosAnual["series"];
-  nomeEscopo: (e: EscopoAnual) => string;
+  nomeSelecao: string;
   onClose: () => void;
 }) {
   const d = derivar(m);
@@ -623,7 +562,7 @@ function DetalheMes({
   return (
     <Sheet
       title={`${m.rotuloLongo} de ${ANO}`}
-      subtitle={nomeEscopo(escopo)}
+      subtitle={nomeSelecao}
       onClose={onClose}
       footer={
         <Button className="flex-1 max-sm:h-10" onClick={onClose}>
@@ -634,7 +573,7 @@ function DetalheMes({
       <div className="grid grid-cols-2 divide-x divide-y divide-line border-b border-line">
         {[
           { l: "Receita", v: money(m.receita) },
-          { l: "Receita líquida", v: money(d.receitaLiquida) },
+          { l: "Com cancelados", v: money(d.receitaBruta) },
           { l: "Pedidos", v: count(m.pedidos) },
           { l: "Ticket médio", v: money(d.ticket) },
         ].map((k) => (
@@ -689,7 +628,7 @@ function DetalheMes({
         <KeyValue label="Pedidos cancelados" value={count(m.pedidosCancelados)} />
         <KeyValue label="Valor cancelado" value={money(m.valorCancelado)} />
         <KeyValue
-          label="Cancelamento sobre a receita"
+          label="Cancelamento sobre o vendido"
           value={pct(d.pctCancelado)}
           tone={d.pctCancelado > 6 ? "down" : undefined}
         />
@@ -706,11 +645,11 @@ function DetalheMes({
         )}
       </div>
 
-      {escopo === "todos" && (
+      {(!contas || contas.size > 1) && (
         <div className="px-4 py-3">
           <p className="label mb-2.5">Receita por canal</p>
           <div className="flex flex-col gap-2.5">
-            {CANAIS_ANUAL.map((c) => {
+            {CANAIS_ANUAL.filter((c) => !contas || contas.has(c.id)).map((c) => {
               const mc = ANUAL_POR_CANAL[c.id][m.mes];
               const share = m.receita ? (mc.receita / m.receita) * 100 : 0;
               return (

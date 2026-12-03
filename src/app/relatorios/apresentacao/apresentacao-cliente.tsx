@@ -19,7 +19,7 @@ import {
 } from "recharts";
 import { Play, ChevronLeft, ChevronRight, X, Presentation } from "lucide-react";
 
-import { SeletorCanal } from "@/components/ui/seletor-canal";
+import { SeletorCanais } from "@/components/ui/seletor-canais";
 import { TrocaRoteiro } from "./troca-roteiro";
 import { montarRoteiro, type Slide } from "@/lib/roteiro";
 import type { DadosApresentacao } from "@/lib/dados/apresentacao";
@@ -27,13 +27,15 @@ import type { DadosApresentacao } from "@/lib/dados/apresentacao";
 
 /** Recortes prontos. "Personalizada" abre o calendário. */
 const FORMATOS: { value: FormatoDeck; label: string; descricao: string }[] = [
-  { value: "diaria", label: "Diária", descricao: "O último dia com movimento, contra o mesmo dia da semana anterior." },
-  { value: "semanal", label: "Semanal", descricao: "Os últimos 7 dias, contra os 7 anteriores." },
+  { value: "diaria", label: "Diária", descricao: "O último dia fechado (sem hoje), contra o mesmo dia da semana anterior." },
+  { value: "semanal", label: "Semanal", descricao: "Os últimos 7 dias fechados (sem hoje), contra os 7 anteriores." },
   { value: "personalizada", label: "Personalizada", descricao: "Escolha o intervalo — a comparação é com o período de mesmo tamanho logo antes." },
 ];
 
 
 function valorFormatado(s: Slide) {
+  // Percentual zerado aqui é falta de visita ou de mídia, não um resultado.
+  if (s.formato === "pct" && !s.valor) return "—";
   if (s.formato === "money") return money(s.valor);
   if (s.formato === "pct") return pct(s.valor);
   return count(s.valor);
@@ -48,7 +50,7 @@ function recuar(iso: string, dias: number) {
 
 export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
   const [formato, setFormato] = React.useState<FormatoDeck>("semanal");
-  const [canal, setCanal] = React.useState("");
+  const [canais, setCanais] = React.useState<string[]>([]);
   const [emTelaCheia, setEmTelaCheia] = React.useState(false);
 
   /*
@@ -78,9 +80,9 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
             dados.canais,
             intervalo.de,
             intervalo.ate,
-            canal || undefined
+            canais
           ),
-    [dados, intervalo, canal]
+    [dados, intervalo, canais]
   );
 
   const [selecionados, setSelecionados] = React.useState<string[]>([]);
@@ -131,11 +133,18 @@ export default function Apresentacao({ dados }: { dados: DadosApresentacao }) {
           </Button></div>
         }
         filters={
-          <Segmented<FormatoDeck>
-            options={FORMATOS.map((f) => ({ value: f.value, label: f.label }))}
-            value={formato}
-            onChange={trocarFormato}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented<FormatoDeck>
+              options={FORMATOS.map((f) => ({ value: f.value, label: f.label }))}
+              value={formato}
+              onChange={trocarFormato}
+            />
+            <SeletorCanais
+              grupos={[{ opcoes: dados.canais.map((c) => ({ valor: c.id, rotulo: c.nome })) }]}
+              selecionados={canais}
+              aoAplicar={setCanais}
+            />
+          </div>
         }
       />
 
@@ -284,7 +293,7 @@ function ModoApresentacao({
   }, [avancar, voltar, onSair]);
 
   const formatarEixo = (v: number) =>
-    s.formato === "money" ? moneyShort(v) : count(v);
+    s.formato === "money" || s.id === "canais" ? moneyShort(v) : s.formato === "pct" ? pct(v) : count(v);
 
   return (
     <dialog ref={dialogo} className="presentation-screen fixed inset-0 z-50 bg-ground flex flex-col" aria-label="Apresentação em tela cheia" onCancel={(event) => { event.preventDefault(); onSair(); }}>

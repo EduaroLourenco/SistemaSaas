@@ -337,7 +337,7 @@ export const INDICES_DOW_ULTIMA: number[][] = DIAS_SEMANA.map((_, dw) =>
 
 /* ── agregação ──────────────────────────────────────────────── */
 
-export type Agregado = Registro & { dias: number };
+export type Agregado = Registro & { dias: number; pedidosComVisita?: number };
 
 export function agregar(indices: number[], escopo: EscopoComp): Agregado {
   const s = SERIE_DIARIA[escopo];
@@ -371,7 +371,7 @@ export function agregar(indices: number[], escopo: EscopoComp): Agregado {
 export function derivar(a: Agregado) {
   return {
     ticket: a.pedidos ? a.receita / a.pedidos : 0,
-    conversao: a.visitas ? (a.pedidos / a.visitas) * 100 : 0,
+    conversao: a.visitas ? ((a.pedidosComVisita ?? a.pedidos) / a.visitas) * 100 : 0,
     tacos: a.receita ? (a.ads / a.receita) * 100 : 0,
     receitaLiquida: c2(a.receita - a.valorCancelado),
     pctCancelado: a.receita ? (a.valorCancelado / a.receita) * 100 : 0,

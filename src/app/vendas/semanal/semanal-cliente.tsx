@@ -12,7 +12,8 @@ import { ChartTooltip, AXIS, GRID, Legend } from "@/components/ui/chart";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { BarraLista } from "@/components/ui/barra-lista";
 import { Matriz, type IndicadorMatriz, type ColunaMatriz } from "@/components/ui/matriz";
-import { SeletorCanal } from "@/components/ui/seletor-canal";
+import { SeletorCanais } from "@/components/ui/seletor-canais";
+import { contasDaSelecao } from "@/lib/selecao-canais";
 import {
   BarraFiltros,
   Filtro,
@@ -145,8 +146,6 @@ function BarraParticipacao({
 /* ══ Linha da tabela ═════════════════════════════════════════ */
 
 type Linha = SemanaVendas & {
-  /** Visitas faltando na semana — ver periodo.ts. */
-  visitasIncompletas?: boolean;
   /** variação da receita sobre a semana anterior, em % */
   wow: number | null;
   /** participação da receita no total do ano, em % */
@@ -157,7 +156,7 @@ type Linha = SemanaVendas & {
 
 export default function VendasSemanal({ dados }: { dados: DadosSemanal }) {
   const [visaoSemanas,setVisaoSemanas] = React.useState<"matriz"|"lista">("matriz");
-  const [canal, setCanal] = React.useState("");
+  const [canais, setCanais] = React.useState<string[]>([]);
   /** Índice da semana aberta na comparação — vem do clique na matriz. */
   const [comparando, setComparando] = React.useState<number | null>(null);
 
@@ -179,10 +178,10 @@ export default function VendasSemanal({ dados }: { dados: DadosSemanal }) {
             dados.linhas,
             dados.ano,
             dados.ultimaData,
-            dados.canais.find((c) => c.id === canal)?.agrupa ?? (canal || undefined)
+            [...(contasDaSelecao(canais, dados.canais) ?? [])]
           )
         : dados.semanas,
-    [dados, canal]
+    [dados, canais]
   );
   const SEMANAS_FECHADAS = React.useMemo(
     () => SEMANAS.filter((s) => s.comDados && !s.parcial),
@@ -255,9 +254,9 @@ export default function VendasSemanal({ dados }: { dados: DadosSemanal }) {
       },
       {
         chave: "liquida",
-        rotulo: "Receita líquida",
-        dica: "descontando cancelamentos",
-        valor: (s) => nulo(s, s.receitaLiquida),
+        rotulo: "Com cancelados",
+        dica: "tudo o que foi vendido, antes de cancelar",
+        valor: (s) => nulo(s, s.receita + s.cancelado),
         formato: (v) => money(v),
       },
       {
@@ -276,25 +275,21 @@ export default function VendasSemanal({ dados }: { dados: DadosSemanal }) {
       {
         chave: "visitas",
         rotulo: "Visitas",
-        dica: "vazio quando a semana tem dia sem visita registrada",
+        dica: "só canais que informam visita",
         valor: (s) =>
-          s.comDados && s.visitas && !(s as Linha).visitasIncompletas
+          s.comDados && s.visitas
             ? s.visitas
             : null,
         formato: (v) => count(v),
       },
       {
-        /*
-         * Conversão só aparece quando visitas E pedidos vêm da mesma
-         * semana inteira. Dia com pedido e sem visita infla a conta —
-         * 0,7% real vira 1,7% —, e um número inflado de conversão é o tipo
-         * que faz aumentar investimento em mídia por engano.
-         */
+        /* Pedido sem visita registrada não entra no numerador (ver periodo.ts):
+           somado, 0,7% real virava 1,7%. */
         chave: "conversao",
         rotulo: "Conversão",
-        dica: "pedidos por visita",
+        dica: "pedidos por visita, só nos dias e canais com visita",
         valor: (s) =>
-          s.comDados && s.visitas && !(s as Linha).visitasIncompletas
+          s.comDados && s.visitas
             ? s.conversao
             : null,
         formato: (v) => pct(v, 2),
@@ -367,7 +362,7 @@ export default function VendasSemanal({ dados }: { dados: DadosSemanal }) {
     let media: number;
     if (metrica.id === "ticket") media = somaPedidos ? somaReceita / somaPedidos : 0;
     else if (metrica.id === "conversao")
-      media = somaVisitas ? (somaPedidos / somaVisitas) * 100 : 0;
+      media = somaVisitas ? fechadas.reduce((t, s) => t + s.conversao * s.visitas, 0) / somaVisitas : 0;
     else
       media =
         fechadas.reduce((t, s) => t + valor(s), 0) / Math.max(1, fechadas.length);
@@ -522,11 +517,11 @@ export default function VendasSemanal({ dados }: { dados: DadosSemanal }) {
         }
         filters={
           <BarraFiltros>
-            <Filtro rotulo="Canal">
-              <SeletorCanal
-                canais={dados.canais}
-                valor={canal}
-                onChange={setCanal}
+            <Filtro rotulo="Canais" composto>
+              <SeletorCanais
+                grupos={[{ opcoes: dados.canais.map((c) => ({ valor: c.id, rotulo: c.nome })) }]}
+                selecionados={canais}
+                aoAplicar={setCanais}
               />
             </Filtro>
             <Filtro rotulo="Medir por">

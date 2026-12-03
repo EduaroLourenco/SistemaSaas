@@ -318,6 +318,11 @@ function tolerancia(data: FormulaBaseData, padrao: number): number {
   return Math.min(0.5, Math.max(0, p / 100));
 }
 
+/** A tolerância que decide de verdade, para a tela mostrar o mesmo número do motor. */
+export function toleranciaEfetiva(data: FormulaBaseData): number {
+  return tolerancia(data, data.regra?.comoUsar === "piso" ? 0 : CONFIG_PADRAO.descontoMinimo);
+}
+
 const r2 = (v: number) => Math.round(v * 100) / 100;
 /* Com separador de milhar: estes textos vão para a tela de revisão, e
    "R$ 1484,87" ao lado de "R$ 1.563,02" se lê como outro número. */
@@ -521,7 +526,7 @@ export function processItem(
           action: negativeAction,
           pendencia: `preço mínimo de ${reais(minimo)} acima do preço publicado de ${reais(originalPrice)} — sem espaço para desconto`,
           newPrice: null,
-          tabelaCalculada: minimo,
+          tabelaCalculada: p,
         };
       }
 
@@ -537,7 +542,7 @@ export function processItem(
        */
       if (extraDiscount > 0) {
         const comExtra = r2(minimo * (1 - extraDiscount));
-        return { action: positiveAction, pendencia: "", newPrice: comExtra, tabelaCalculada: minimo };
+        return { action: positiveAction, pendencia: "", newPrice: comExtra, tabelaCalculada: p };
       }
 
       if (finalPrice != null && finalPrice > 0) {
@@ -549,20 +554,20 @@ export function processItem(
             action: positiveAction,
             pendencia: "",
             newPrice: reescreve ? minimo : null,
-            tabelaCalculada: minimo,
+            tabelaCalculada: p,
           };
         }
         return {
           action: negativeAction,
           pendencia: `proposta de ${reais(finalPrice)} abaixo do piso de ${reais(minimo)}`,
           newPrice: null,
-          tabelaCalculada: minimo,
+          tabelaCalculada: p,
         };
       }
 
       /* Sem proposta na planilha não há o que comparar: escreve o mínimo,
          que é o comportamento de quando esta régua foi criada. */
-      return { action: positiveAction, pendencia: "", newPrice: minimo, tabelaCalculada: minimo };
+      return { action: positiveAction, pendencia: "", newPrice: minimo, tabelaCalculada: p };
     }
 
     /*

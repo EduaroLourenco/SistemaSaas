@@ -1,4 +1,5 @@
 "use client";
+import { SeletorCanais } from "@/components/ui/seletor-canais";
 import { gerizoReload } from "@/lib/demo/runtime";
 import { gerizoFetch, DemoAnchor } from "@/lib/demo/runtime";
 
@@ -79,7 +80,7 @@ export default function Planejamento({
     dados.itens.find(
       (i) => i.id === selecionada && i.natureza === "campanha",
     ) ?? null;
-  const [canal, setCanal] = useState(""),
+  const [canal, setCanal] = useState<string[]>([]),
     [status, setStatus] = useState(""),
     [tipo, setTipo] = useState(""),
     [busca, setBusca] = useState(""),
@@ -123,14 +124,12 @@ export default function Planejamento({
           : i.id === selecionada || i.campanha_id === selecionada)) &&
       (!status || i.status === status) &&
       (!tipo || i.tipo === tipo) &&
-      (!canal ||
-        i.canais.includes(canal) ||
-        i.contas.includes(canal) ||
+      (!canal.length ||
+        canal.some((v) => i.canais.includes(v) || i.contas.includes(v)) ||
         dados.contas.some(
-          (c) => c.id === canal && i.canais.includes(c.canal_id),
-        ) ||
-        dados.contas.some(
-          (c) => c.canal_id === canal && i.contas.includes(c.id),
+          (c) =>
+            (canal.includes(c.id) && i.canais.includes(c.canal_id)) ||
+            (canal.includes(c.canal_id) && i.contas.includes(c.id)),
         )) &&
       (!sku ||
         i.skus.some((s) => s.toLowerCase().includes(sku.toLowerCase()))) &&
@@ -367,11 +366,11 @@ export default function Planejamento({
   function limpar() {
     setBusca("");
     setSku("");
-    setCanal("");
+    setCanal([]);
     setStatus("");
     setTipo("");
   }
-  const quantidadeFiltros = [canal, status, tipo, busca, sku].filter(
+  const quantidadeFiltros = [canal.length, status, tipo, busca, sku].filter(
     Boolean,
   ).length;
   return (
@@ -426,27 +425,14 @@ export default function Planejamento({
                 onChange={(e) => setBusca(e.target.value)}
               />
             </div>
-            <select
-              aria-label="Filtrar canal ou conta"
-              value={canal}
-              onChange={(e) => setCanal(e.target.value)}
-            >
-              <option value="">Todos os canais</option>
-              <optgroup label="Canais">
-                {dados.canais.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Contas">
-                {dados.contas.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+            <SeletorCanais
+              grupos={[
+                { rotulo: "Canais", opcoes: dados.canais.map((c) => ({ valor: c.id, rotulo: c.nome })) },
+                { rotulo: "Contas", opcoes: dados.contas.map((c) => ({ valor: c.id, rotulo: c.nome })) },
+              ]}
+              selecionados={canal}
+              aoAplicar={setCanal}
+            />
             <select
               aria-label="Filtrar situação"
               value={status}

@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
   }
   const P = PARAMETROS_PADRAO;
   const p: Parametros = {
+    baseMinimo: c.baseMinimo === "margem" || c.baseMinimo === "duas" ? c.baseMinimo : "preco",
     toleranciaPct: numero(c.toleranciaPct, 0, 50, P.toleranciaPct),
     diferencaMinimaPct: numero(c.diferencaMinimaPct, 0, 50, P.diferencaMinimaPct),
     diasParado: numero(c.diasParado, 1, 365, P.diasParado),
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
     coberturaAltaDias: numero(c.coberturaAltaDias, 1, 3650, P.coberturaAltaDias),
     coberturaBaixaDias: numero(c.coberturaBaixaDias, 0, 365, P.coberturaBaixaDias),
     margemMinimaPct: c.margemMinimaPct == null || (c.margemMinimaPct as unknown) === "" ? null : numero(c.margemMinimaPct, -50, 90, 0),
+    margemParadoPct: c.margemParadoPct == null || (c.margemParadoPct as unknown) === "" ? null : numero(c.margemParadoPct, -50, 90, 0),
     unidadesRelampagoPct: numero(c.unidadesRelampagoPct, 1, 100, P.unidadesRelampagoPct),
     listaFora: Array.isArray(c.listaFora) ? c.listaFora.map((s) => String(s).trim()).filter(Boolean).slice(0, 2000) : [],
     regrasDesligadas: Array.isArray(c.regrasDesligadas) ? c.regrasDesligadas.filter((r) => CODIGOS.has(r)) : [],

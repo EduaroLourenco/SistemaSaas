@@ -82,7 +82,7 @@ export default function TipoAnuncio({ dados }: { dados: DadosTipo }) {
           onChange={(v) => ir({ dias: Number(v) })}
         />
       </Filtro>
-      <Filtro rotulo="Canal">
+      <Filtro rotulo="Canais" composto>
         <SelectRecorte
           grupos={dados.opcoes}
           valor={dados.canalId}

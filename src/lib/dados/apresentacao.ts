@@ -41,11 +41,15 @@ export async function carregarApresentacao(): Promise<DadosApresentacao> {
     return { linhas: [], canais: [], primeiraData: "", ultimaData: "", vazio: true };
   }
   const datas = base.linhas.map((l) => l.data).sort();
+  // Hoje ainda está acontecendo: sete dias com um pela metade não se comparam
+  // com sete inteiros (e o Acompanhamento Meli, na mesma aba, termina ontem).
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const ultima = datas.filter((d) => d < hoje).at(-1) ?? datas[datas.length - 1];
   return {
     linhas: base.linhas,
     canais: base.canais,
     primeiraData: datas[0],
-    ultimaData: datas[datas.length - 1],
+    ultimaData: ultima,
     vazio: false,
   };
 }

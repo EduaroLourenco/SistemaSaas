@@ -130,7 +130,7 @@ export async function carregarPainel(): Promise<DadosPainel> {
     );
 
   const ticket = (t: typeof a) =>
-    ticketMedio(t.receita, t.cancelado, t.pedidos, t.pedCanc) ?? 0;
+    ticketMedio(t.receita, 0, t.pedidos, 0) ?? 0;
   /*
    * Conversão: só pedidos de canal-dia COM visita medida. Antes dividia os
    * pedidos de todos os canais (loja própria, marketplaces sem API) pelas
@@ -183,13 +183,14 @@ export async function carregarPainel(): Promise<DadosPainel> {
     .map((d) => porDia.get(d))
     .filter((d): d is DiaFaturamento => Boolean(d));
 
-  const zeroCanal = { rec: 0, ped: 0, vis: 0, recAnt: 0, canc: 0, pedCanc: 0 };
+  const zeroCanal = { rec: 0, ped: 0, pedVis: 0, vis: 0, recAnt: 0, canc: 0, pedCanc: 0 };
   const agr = new Map<string, typeof zeroCanal>();
   for (const l of linhas) {
     const g = agr.get(l.canalId) ?? { ...zeroCanal };
     if (janela.has(l.data)) {
       g.rec += l.receita;
       g.ped += l.pedidos;
+      if (l.visitas > 0) g.pedVis += l.pedidos;
       g.vis += l.visitas;
       g.canc += l.cancelado;
       g.pedCanc += l.pedidosCancelados;
@@ -208,8 +209,8 @@ export async function carregarPainel(): Promise<DadosPainel> {
         nome: c.nome,
         faturamento: g.rec,
         pedidos: g.ped,
-        ticket: ticketMedio(g.rec, g.canc, g.ped, g.pedCanc) ?? 0,
-        conversao: g.vis ? (g.ped * 100) / g.vis : 0,
+        ticket: ticketMedio(g.rec, 0, g.ped, 0) ?? 0,
+        conversao: g.vis ? (g.pedVis * 100) / g.vis : 0,
         // A planilha não traz custo por canal, então margem ainda não existe.
         margem: 0,
         delta: delta(g.rec, g.recAnt),

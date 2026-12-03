@@ -71,13 +71,22 @@ export type ItemBruto = {
   custo: CustoDoItem | null;
   /** Comissão do anúncio, em pontos (11,5). */
   comissaoPct: number | null;
+  /** Margem mínima do produto, em %. Nula = vale a padrão das regras. */
+  margemMinimaPct?: number | null;
   /** Nulo quando a empresa não tem pedidos sincronizados — não é zero. */
   vendas: { u7: number; u30: number; u90: number; ultimaVenda: string | null } | null;
   catalogo: { vencedorPreco: number | null; situacao: string | null } | null;
   promos: PromoDoItem[];
 };
 
+/**
+ * Qual conta manda no mínimo. "duas": a tabela onde há preço, a margem onde
+ * não há, e o MAIOR onde há as duas — uma cobre o que falta na outra.
+ */
+export type BaseMinimo = "preco" | "margem" | "duas";
+
 export type Parametros = {
+  baseMinimo: BaseMinimo;
   /** Quanto abaixo do mínimo uma oferta DO CANAL ainda é aceita. 0 = mínimo é piso. */
   toleranciaPct: number;
   /** Diferença menor que isso não vira sugestão — vira "no alvo". */
@@ -91,6 +100,8 @@ export type Parametros = {
   coberturaBaixaDias: number;
   /** Margem de contribuição mínima, em %. Nulo = regra sem número. */
   margemMinimaPct: number | null;
+  /** Margem aceita em produto parado ou com estoque sobrando. Nulo = a mesma. */
+  margemParadoPct: number | null;
   /** Quanto do estoque oferecer num relâmpago, em %. */
   unidadesRelampagoPct: number;
   /** SKUs que nunca entram sozinhos. */
@@ -99,6 +110,7 @@ export type Parametros = {
 };
 
 export const PARAMETROS_PADRAO: Parametros = {
+  baseMinimo: "preco",
   toleranciaPct: 0,
   diferencaMinimaPct: 2,
   diasParado: 15,
@@ -106,6 +118,7 @@ export const PARAMETROS_PADRAO: Parametros = {
   coberturaAltaDias: 90,
   coberturaBaixaDias: 15,
   margemMinimaPct: null,
+  margemParadoPct: null,
   unidadesRelampagoPct: 30,
   listaFora: [],
   regrasDesligadas: [],
@@ -117,8 +130,8 @@ export type Ajuste = { minimo?: number; toleranciaPct?: number; preco?: number }
 /* ══ As regras do sistema ═════════════════════════════════════ */
 
 export type CodigoRegra =
-  | "meta" | "meli_paga" | "baixar" | "margem" | "parado" | "estoque_curto"
-  | "relampago" | "pre_acordo" | "lista_fora" | "abaixo_minimo" | "concorrente";
+  | "meta" | "meli_paga" | "baixar" | "reescrever" | "margem" | "parado" | "estoque_curto"
+  | "tolerancia" | "parado_custo" | "relampago" | "pre_acordo" | "lista_fora" | "abaixo_minimo" | "concorrente";
 
 export type Dado = "minimo" | "custo" | "vendas" | "catalogo";
 
@@ -129,29 +142,34 @@ export type RegraDoRobo = {
   faz: string;
   /** O dado de que precisa. Sem ele, desliga sozinha. */
   precisa: Dado | null;
+  /** De que conta ela depende. "ambas" vale qualquer que seja a base. */
+  base: "tabela" | "custo" | "ambas";
   parametros: (keyof Parametros)[];
 };
 
 export const REGRAS_DO_ROBO: RegraDoRobo[] = [
-  { codigo: "meta", nome: "Meta da tabela", faz: "Entra quando a promoção leva o preço até o mínimo, sem passar dele", precisa: "minimo", parametros: ["toleranciaPct"] },
-  { codigo: "meli_paga", nome: "O Meli paga a diferença", faz: "Co-participada em que o comprador paga menos e você recebe pelo menos o mínimo", precisa: "minimo", parametros: [] },
-  { codigo: "baixar", nome: "Baixar preço em campanha ativa", faz: "Baixa até o mínimo na campanha própria em que o item já está", precisa: "minimo", parametros: ["diferencaMinimaPct"] },
-  { codigo: "margem", nome: "Margem mínima", faz: "Nunca recebe menos do que fecha a margem", precisa: "custo", parametros: ["margemMinimaPct"] },
-  { codigo: "parado", nome: "Parado ou estoque sobrando", faz: "Sem venda há N dias, ou estoque para mais de N dias: libera tolerância extra", precisa: "vendas", parametros: ["diasParado", "coberturaAltaDias", "toleranciaParadoPct"] },
-  { codigo: "estoque_curto", nome: "Estoque acabando", faz: "Estoque que acaba antes de N dias no ritmo atual: sugere desmarcado e sem relâmpago", precisa: "vendas", parametros: ["coberturaBaixaDias"] },
-  { codigo: "relampago", nome: "Unidades no relâmpago", faz: "Oferece uma parte do estoque, dentro da faixa do Meli", precisa: null, parametros: ["unidadesRelampagoPct"] },
-  { codigo: "pre_acordo", nome: "Proteger pré-acordo", faz: "Pré-acordo negociado com o comercial do canal não entra pelo robô", precisa: null, parametros: [] },
-  { codigo: "lista_fora", nome: "Lista de fora", faz: "SKUs que nunca entram sozinhos", precisa: null, parametros: ["listaFora"] },
-  { codigo: "abaixo_minimo", nome: "Alerta de preço abaixo do mínimo", faz: "Avisa quando o comprador já paga menos que o mínimo", precisa: "minimo", parametros: [] },
-  { codigo: "concorrente", nome: "Concorrente no catálogo", faz: "Mostra quando o vencedor do catálogo está mais barato", precisa: "catalogo", parametros: [] },
+  { codigo: "tolerancia", base: "tabela", nome: "Tolerância da tabela", faz: "Quanto abaixo do preço da tabela uma oferta do canal ainda entra", precisa: null, parametros: ["toleranciaPct"] },
+  { codigo: "meta", base: "ambas", nome: "Entrar no mínimo", faz: "Entra quando a promoção leva o preço até o mínimo, sem passar dele", precisa: "minimo", parametros: [] },
+  { codigo: "meli_paga", base: "ambas", nome: "O Meli paga a diferença", faz: "Co-participada em que o comprador paga menos e você recebe pelo menos o mínimo", precisa: "minimo", parametros: [] },
+  { codigo: "baixar", base: "ambas", nome: "Baixar preço em campanha ativa", faz: "Baixa até o mínimo na campanha própria em que o item já está", precisa: "minimo", parametros: ["diferencaMinimaPct"] },
+  { codigo: "reescrever", base: "ambas", nome: "Reescrever campanha agendada", faz: "Leva ao mínimo, subindo ou baixando, o preço da campanha que ainda não começou", precisa: "minimo", parametros: ["diferencaMinimaPct"] },
+  { codigo: "margem", base: "custo", nome: "Margem mínima padrão", faz: "Vale para o produto sem margem própria na tabela. Nunca recebe menos do que fecha a margem", precisa: "custo", parametros: ["margemMinimaPct"] },
+  { codigo: "parado", base: "tabela", nome: "Parado: tolerância extra", faz: "Parado ou com estoque sobrando aceita mais abaixo da tabela", precisa: "vendas", parametros: ["diasParado", "coberturaAltaDias", "toleranciaParadoPct"] },
+  { codigo: "parado_custo", base: "custo", nome: "Parado: margem menor", faz: "Parado ou com estoque sobrando aceita esta margem no lugar da mínima", precisa: "vendas", parametros: ["diasParado", "coberturaAltaDias", "margemParadoPct"] },
+  { codigo: "estoque_curto", base: "ambas", nome: "Estoque acabando", faz: "Estoque que acaba antes de N dias no ritmo atual: sugere desmarcado e sem relâmpago", precisa: "vendas", parametros: ["coberturaBaixaDias"] },
+  { codigo: "relampago", base: "ambas", nome: "Unidades no relâmpago", faz: "Oferece uma parte do estoque, dentro da faixa do Meli", precisa: null, parametros: ["unidadesRelampagoPct"] },
+  { codigo: "pre_acordo", base: "ambas", nome: "Proteger pré-acordo", faz: "Pré-acordo negociado com o comercial do canal não entra pelo robô", precisa: null, parametros: [] },
+  { codigo: "lista_fora", base: "ambas", nome: "Lista de fora", faz: "SKUs que nunca entram sozinhos", precisa: null, parametros: ["listaFora"] },
+  { codigo: "abaixo_minimo", base: "ambas", nome: "Alerta de preço abaixo do mínimo", faz: "Avisa quando o comprador já paga menos que o mínimo", precisa: "minimo", parametros: [] },
+  { codigo: "concorrente", base: "ambas", nome: "Concorrente no catálogo", faz: "Mostra quando o vencedor do catálogo está mais barato", precisa: "catalogo", parametros: [] },
 ];
 
 /** Quantos itens têm cada dado — é o que liga ou desliga cada regra na empresa. */
-export function cobertura(itens: ItemBruto[]): Record<Dado, { tem: number; total: number }> {
+export function cobertura(itens: ItemBruto[], p?: Parametros): Record<Dado, { tem: number; total: number }> {
   const total = itens.length;
   const conta = (f: (i: ItemBruto) => boolean) => ({ tem: itens.filter(f).length, total });
   return {
-    minimo: conta((i) => i.minimo != null),
+    minimo: conta((i) => i.minimo != null || (p != null && p.baseMinimo !== "preco" && minimoDaMargem(i, p) != null)),
     custo: conta((i) => i.custo != null),
     vendas: conta((i) => i.vendas != null),
     catalogo: conta((i) => i.catalogo?.vencedorPreco != null),
@@ -169,6 +187,9 @@ export function estadoDaRegra(
     const nome = { minimo: "preço mínimo", custo: "custo", vendas: "vendas", catalogo: "catálogo" }[r.precisa];
     return { ligada: false, motivo: `0 de ${cob[r.precisa].total} com ${nome}` };
   }
+  if (r.base === "tabela" && p.baseMinimo === "margem") return { ligada: false, motivo: "a base é custo e margem" };
+  if (r.codigo === "parado_custo" && p.baseMinimo === "preco") return { ligada: false, motivo: "a base é a tabela de preço" };
+  if (r.codigo === "parado_custo" && p.margemParadoPct == null) return { ligada: false, motivo: "sem margem definida" };
   if (r.codigo === "margem" && p.margemMinimaPct == null) return { ligada: false, motivo: "sem margem definida" };
   return { ligada: true, motivo: null };
 }
@@ -177,7 +198,7 @@ export function estadoDaRegra(
 
 export type Opcao = {
   id: string;
-  acao: "aceitar" | "entrar" | "baixar";
+  acao: "aceitar" | "entrar" | "baixar" | "reescrever";
   regra: CodigoRegra;
   promocao: string;
   tipo: string;
@@ -209,24 +230,45 @@ export type Giro = {
   semControle: boolean;
 };
 
+/** O que dá para fazer em UMA promoção do anúncio, e por quê. Opção nula = nada a enviar. */
+export type Decisao = { promo: PromoDoItem; opcao: Opcao | null; porque: string };
+
 export type Sugestao = {
   chave: string;
   item: ItemBruto;
   vitrine: number | null;
   valendo: PromoDoItem | null;
   minimo: number | null;
+  fonteMinimo: FonteMinimo | "ajustado" | null;
   minimoEfetivo: number | null;
+  /** Mínimo com a tolerância comum, antes da extra de giro. */
+  pisoSemGiro: number | null;
   toleranciaUsada: number;
   giro: Giro;
   tags: Tag[];
   alertas: string[];
   opcoes: Opcao[];
   recomendada: Opcao | null;
+  /** Onde o preço é nosso e vai ao mínimo: convites e campanhas agendadas. */
+  noMinimo: Opcao[];
+  /** Abaixo da tabela sem como subir o preço. Só entra se a pessoa marcar. */
+  foraDaTabela: Opcao[];
+  /** O preço é do canal e não fica menor que o de hoje. Só para ver. */
+  naoAtrativas: { nome: string; comprador: number; recebe: number; prazo: string | null }[];
+  /** Todas as promoções do anúncio, uma a uma. Inclui o que a lista não sugere. */
+  decisoes: Decisao[];
   /** Começa marcada na lista? */
   marcada: boolean;
   grupo: Grupo;
   motivo: string;
 };
+
+/** Todas as palavras da busca aparecem em algum dos campos, sem acento nem caixa. */
+export function casaBusca(busca: string, campos: (string | null)[]): boolean {
+  const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const texto = plano(campos.filter(Boolean).join(" "));
+  return plano(busca.replace(/MLB-(?=\d)/gi, "MLB")).split(/\s+/).filter(Boolean).every((t) => texto.includes(t));
+}
 
 /* ══ O cálculo ════════════════════════════════════════════════ */
 
@@ -239,11 +281,13 @@ const ALTERAVEL = new Set(["DEAL", "SELLER_CAMPAIGN"]);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const brl = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const comissaoDe = (i: ItemBruto) =>
+type ParaMargem = Pick<ItemBruto, "custo" | "comissaoPct" | "tipoAnuncio">;
+
+const comissaoDe = (i: ParaMargem) =>
   i.comissaoPct ?? (i.tipoAnuncio === "premium" ? 16.5 : 11.5);
 
 /** Margem de contribuição sobre o que recebemos. Nulo sem custo. */
-export function margemNoPreco(i: ItemBruto, recebe: number): number | null {
+export function margemNoPreco(i: ParaMargem, recebe: number): number | null {
   if (!i.custo || !(recebe > 0)) return null;
   const c = i.custo;
   const sobra = recebe * (1 - (comissaoDe(i) + c.impostoPct) / 100) - c.mercadoria - c.embalagem - c.frete;
@@ -251,12 +295,108 @@ export function margemNoPreco(i: ItemBruto, recebe: number): number | null {
 }
 
 /** O menor preço que fecha a margem pedida. Nulo sem custo. */
-export function precoDaMargem(i: ItemBruto, margemPct: number): number | null {
+export function precoDaMargem(i: ParaMargem, margemPct: number): number | null {
   if (!i.custo) return null;
   const c = i.custo;
   const resto = 1 - (comissaoDe(i) + c.impostoPct + margemPct) / 100;
   if (resto <= 0) return null;
   return r2((c.mercadoria + c.embalagem + c.frete) / resto);
+}
+
+/** O mínimo pela margem: a do produto, ou a padrão da empresa. */
+export function minimoDaMargem(i: ParaMargem & Pick<ItemBruto, "margemMinimaPct">, p: Parametros, menor: number | null = null): number | null {
+  const m = i.margemMinimaPct ?? p.margemMinimaPct;
+  return m == null ? null : precoDaMargem(i, menor == null ? m : Math.min(m, menor));
+}
+
+/** O preço que vale, pela base escolhida. */
+function pelaBase(b: BaseMinimo, tabela: number | null, margem: number | null): number | null {
+  if (b === "preco") return tabela;
+  if (b === "margem") return margem;
+  return tabela == null ? margem : margem == null ? tabela : Math.max(tabela, margem);
+}
+
+/* ══ A tabela que se vê e se edita ════════════════════════════ */
+
+type Tipo = "classico" | "premium";
+
+/** Preço e custo do mesmo SKU. Frete, comissão, margem e Ads são dos últimos 30 dias. */
+export type LinhaTabela = {
+  sku: string;
+  produtoId: string | null;
+  titulo: string;
+  foto: string | null;
+  /** Só os tipos com anúncio ativo. Comissão: a do anúncio e a medida. */
+  tipos: Partial<Record<Tipo, { anuncios: number; preco: number | null; comissao: number | null; comissao30: number | null }>>;
+  classico: number | null;
+  premium: number | null;
+  mercadoria: number | null;
+  embalagem: number | null;
+  impostoPct: number | null;
+  freteCadastro: number | null;
+  frete30: number | null;
+  margemMinimaPct: number | null;
+  unidades30: number;
+  margem30: number | null;
+  adsPct: number | null;
+};
+
+export type TabelaPromocao = { linhas: LinhaTabela[]; vigencia: string | null; origem: string | null; inicio: string; fim: string; semSku: number };
+
+/**
+ * Frete medido ganha do cadastrado. Faltando um componente, não há custo.
+ * Frete cadastrado em zero é campo por preencher: na Bom de Compras, SKU com
+ * zero no cadastro paga de R$ 5 a R$ 9 por venda.
+ */
+export function custoDaLinha(l: LinhaTabela): CustoDoItem | null {
+  const frete = l.frete30 ?? (l.freteCadastro || null);
+  if (l.mercadoria == null || !(l.mercadoria > 0) || l.embalagem == null || l.impostoPct == null || frete == null) return null;
+  return { mercadoria: l.mercadoria, embalagem: l.embalagem, impostoPct: l.impostoPct, frete };
+}
+
+/**
+ * A maior entre a comissão do anúncio e a medida. A medida sozinha cai em
+ * campanha com redução de tarifa, e o piso por ela daria prejuízo assim que
+ * a campanha acabasse. Anúncio sem comissão lida usa a padrão do tipo.
+ */
+export const comissaoUsada = (tipo: Tipo, doAnuncio: number | null | undefined, medida: number | null | undefined) =>
+  Math.max(doAnuncio ?? (tipo === "premium" ? 16.5 : 11.5), medida ?? 0);
+
+/** O mínimo de cada tipo, pelas duas contas e pela base escolhida. */
+export function minimosDaLinha(l: LinhaTabela, p: Parametros) {
+  const de = (tipo: Tipo) => {
+    const t = l.tipos[tipo];
+    const margem = minimoDaMargem(
+      { custo: custoDaLinha(l), tipoAnuncio: tipo, margemMinimaPct: l.margemMinimaPct, comissaoPct: comissaoUsada(tipo, t?.comissao, t?.comissao30) },
+      p
+    );
+    return { tabela: l[tipo], margem, vale: pelaBase(p.baseMinimo, l[tipo], margem) };
+  };
+  return { classico: de("classico"), premium: de("premium") };
+}
+
+export type Falta = "preco" | "custo" | "margem" | "tudo";
+
+/** O que falta preencher. Preço: em algum tipo que o SKU anuncia. "tudo": não há conta possível. */
+export function faltaNaLinha(l: LinhaTabela, p: Parametros): Falta[] {
+  const preco = (Object.keys(l.tipos) as Tipo[]).some((t) => l[t] == null);
+  const custo = custoDaLinha(l) == null;
+  const margem = l.margemMinimaPct == null && p.margemMinimaPct == null;
+  return [preco && "preco", custo && "custo", margem && "margem", preco && custo && "tudo"].filter((x): x is Falta => Boolean(x));
+}
+
+/** Põe no anúncio o que está na tabela agora, sem reler os convites no canal. */
+export function comTabela(i: ItemBruto, l: LinhaTabela | undefined, vigencia: string | null): ItemBruto {
+  if (!l) return i;
+  const tipo = i.tipoAnuncio ?? "classico";
+  const preco = l[tipo];
+  return {
+    ...i,
+    minimo: preco != null ? { valor: preco, fonte: "tabela", vigencia } : i.minimo?.fonte === "tabela" ? null : i.minimo,
+    custo: custoDaLinha(l),
+    margemMinimaPct: l.margemMinimaPct,
+    comissaoPct: comissaoUsada(tipo, i.comissaoPct, l.tipos[tipo]?.comissao30),
+  };
 }
 
 /** Quanto o estoque dura e há quanto tempo não vende. */
@@ -291,6 +431,11 @@ export function sugerir(i: ItemBruto, pIn: Parametros, ajuste: Ajuste = {}, hoje
   const tags: Tag[] = [];
   const alertas: string[] = [];
   const fora: string[] = [];
+  const opcoes: Opcao[] = [];
+  const reescritas: Opcao[] = [];
+  const recusadas: Opcao[] = [];
+  const naoAtrativas: Sugestao["naoAtrativas"] = [];
+  const decisoes: Decisao[] = [];
 
   /* ── 2. O que o comprador paga hoje ── */
   const cheio = i.precoCheio ?? i.promos.find((x) => x.precoCheio)?.precoCheio ?? null;
@@ -306,17 +451,33 @@ export function sugerir(i: ItemBruto, pIn: Parametros, ajuste: Ajuste = {}, hoje
   const usaGiro = i.vendas != null;
 
   /* ── 1. O mínimo ── */
-  let minimo = ajuste.minimo ?? i.minimo?.valor ?? null;
-  if (minimo == null && i.custo && p.margemMinimaPct != null && liga("margem")) {
-    minimo = precoDaMargem(i, p.margemMinimaPct);
-  }
-  let tol = ajuste.toleranciaPct ?? p.toleranciaPct;
-  if (usaGiro && liga("parado") && (giro.parado || giro.sobrando)) tol += p.toleranciaParadoPct;
-  let minimoEfetivo = minimo == null ? null : r2(minimo * (1 - tol / 100));
-  if (minimoEfetivo != null && liga("margem") && p.margemMinimaPct != null) {
-    const daMargem = precoDaMargem(i, p.margemMinimaPct);
-    if (daMargem != null && daMargem > minimoEfetivo) minimoEfetivo = daMargem;
-  }
+  const base = p.baseMinimo;
+  const encalhado = usaGiro && (giro.parado || giro.sobrando);
+  const daTabela = base === "margem" ? null : i.minimo?.valor ?? null;
+  /* Na base "preço" a margem só entra como trava, com a padrão da empresa. */
+  const daMargem =
+    base === "preco"
+      ? (liga("margem") && p.margemMinimaPct != null ? precoDaMargem(i, p.margemMinimaPct) : null)
+      : minimoDaMargem(i, p);
+  const margemEncalhado =
+    base !== "preco" && encalhado && liga("parado_custo") && p.margemParadoPct != null ? minimoDaMargem(i, p, p.margemParadoPct) : daMargem;
+  const minimo = ajuste.minimo ?? (base === "preco" ? daTabela ?? daMargem : pelaBase(base, daTabela, daMargem));
+  const fonteMinimo: Sugestao["fonteMinimo"] =
+    ajuste.minimo != null ? "ajustado" : minimo == null ? null : minimo === daTabela ? i.minimo!.fonte : "custo";
+
+  /* A tolerância desce da TABELA; a margem é piso. O lápis do item manda nos dois. */
+  const tolBase = ajuste.toleranciaPct ?? (base !== "margem" && liga("tolerancia") ? p.toleranciaPct : 0);
+  let tol = tolBase;
+  if (base !== "margem" && encalhado && liga("parado")) tol += p.toleranciaParadoPct;
+  const pisoCom = (t: number, margem: number | null): number | null => {
+    if (minimo == null) return null;
+    if (ajuste.minimo != null && base !== "preco") return r2(minimo * (1 - t / 100));
+    const tab = ajuste.minimo ?? daTabela;
+    if (tab == null) return r2((margem ?? minimo) * (1 - (ajuste.toleranciaPct ?? 0) / 100));
+    const solto = r2(tab * (1 - t / 100));
+    return margem != null && margem > solto ? margem : solto;
+  };
+  const minimoEfetivo = pisoCom(tol, margemEncalhado);
 
   /* ── Tags de situação ── */
   if (valendo) tags.push({ texto: `Vale: ${valendo.nome ?? valendo.tipo} ${brl(valendo.preco!)}`, tom: "up" });
@@ -338,11 +499,21 @@ export function sugerir(i: ItemBruto, pIn: Parametros, ajuste: Ajuste = {}, hoje
       });
     }
   }
-  if (!i.custo) tags.push({ texto: "Sem custo", tom: "neutral" });
+  if (!i.minimo) tags.push({ texto: "Sem preço na tabela", tom: "warn" });
+  else if (i.minimo.fonte === "formula_base") tags.push({ texto: "Preço da Fórmula base", tom: "neutral" });
+  if (!i.custo) tags.push({ texto: "Sem custo", tom: "warn" });
+  if (base === "duas" && daTabela != null && daMargem != null && daMargem > daTabela + 0.005) {
+    tags.push({ texto: `Tabela ${brl(daTabela)} abaixo da margem ${brl(daMargem)}`, tom: "warn" });
+  }
 
-  const resultado = (grupo: Grupo, motivo: string, opcoes: Opcao[] = [], recomendada: Opcao | null = null, marcada = false): Sugestao => ({
-    chave, item: i, vitrine, valendo, minimo, minimoEfetivo, toleranciaUsada: tol, giro,
-    tags, alertas, opcoes, recomendada, marcada, grupo, motivo,
+  const resultado = (grupo: Grupo, motivo: string, ops: Opcao[] = [], recomendada: Opcao | null = null, marcada = false): Sugestao => ({
+    chave, item: i, vitrine, valendo, minimo, minimoEfetivo, toleranciaUsada: tol,
+    pisoSemGiro: pisoCom(tolBase, daMargem), giro, fonteMinimo,
+    tags, alertas, opcoes: ops, recomendada, marcada, grupo, motivo, naoAtrativas,
+    /* Saída antes da análise (pausado, sem estoque, sem mínimo): o motivo vale para todas. */
+    decisoes: decisoes.length ? decisoes : i.promos.map((promo) => ({ promo, opcao: null, porque: alertas[0] ?? motivo })),
+    noMinimo: [...ops.filter((o) => o.acao === "entrar" && minimo != null && o.recebe >= minimo - 0.005), ...reescritas],
+    foraDaTabela: [...ops.filter((o) => minimo != null && o.recebe < minimo - 0.005), ...recusadas],
   });
 
   /* ── Quem não entra de jeito nenhum ── */
@@ -354,20 +525,22 @@ export function sugerir(i: ItemBruto, pIn: Parametros, ajuste: Ajuste = {}, hoje
     return resultado("fora", "na lista de fora");
   }
   if (minimo == null || minimoEfetivo == null) {
-    alertas.push("sem preço mínimo: importe a tabela ou cadastre o custo");
+    alertas.push(
+      base === "preco" ? "sem preço na tabela"
+        : !i.custo ? (base === "duas" ? "sem preço na tabela e sem custo completo" : "sem custo completo")
+        : (i.margemMinimaPct ?? p.margemMinimaPct) == null ? "sem margem mínima"
+        : "custos e margem passam de 100% do preço"
+    );
     return resultado("alerta", "sem preço mínimo");
   }
 
   /* ── R13: já abaixo do mínimo ── */
-  const pisoSemGiro = minimo * (1 - (ajuste.toleranciaPct ?? p.toleranciaPct) / 100);
+  const pisoSemGiro = pisoCom(tolBase, daMargem)!;
   /* Centavos abaixo não é alerta: a mesma diferença mínima que separa "no alvo". */
-  if (liga("abaixo_minimo") && vitrine != null && vitrine < pisoSemGiro * (1 - p.diferencaMinimaPct / 100) - 0.01) {
-    alertas.push(`o comprador paga ${brl(vitrine)} e o mínimo é ${brl(minimo)}`);
-    return resultado("alerta", "já abaixo do mínimo");
-  }
+  const jaAbaixo = liga("abaixo_minimo") && vitrine != null && vitrine < pisoSemGiro * (1 - p.diferencaMinimaPct / 100) - 0.01;
+  if (jaAbaixo) alertas.push(`o comprador paga ${brl(vitrine!)} e o mínimo é ${brl(minimo)}`);
 
   /* ── 3. As opções ── */
-  const opcoes: Opcao[] = [];
   const dif = p.diferencaMinimaPct / 100;
   const melhora = (comprador: number) => vitrine == null || comprador < vitrine * (1 - dif) - 0.005;
   const unidadesDe = (x: PromoDoItem): number | null | "nao" => {
@@ -389,67 +562,112 @@ export function sugerir(i: ItemBruto, pIn: Parametros, ajuste: Ajuste = {}, hoje
   for (const x of i.promos) {
     const tipo = x.tipo.toUpperCase();
     const nome = x.nome ?? tipo;
+    const decide = (porque: string, opcao: Opcao | null = null) => { decisoes.push({ promo: x, opcao, porque }); return opcao; };
 
     /* Co-participada: o canal define o preço, e o Meli põe uma parte. */
     if (x.status === "candidate" && CO_PARTICIPADA.has(tipo)) {
-      if (tipo === "PRE_NEGOTIATED" && liga("pre_acordo")) { fora.push(`${nome}: pré-acordo`); continue; }
+      if (tipo === "PRE_NEGOTIATED" && liga("pre_acordo")) { fora.push(`${nome}: pré-acordo`); decide("pré-acordo protegido: aceite pela campanha"); continue; }
       const comprador = x.preco;
-      if (comprador == null || !(comprador > 0)) continue;
+      if (comprador == null || !(comprador > 0)) { decide("o canal ainda não mandou o preço"); continue; }
       const base = x.precoCheio ?? cheio;
       const recebe = x.sellerPct != null && base ? r2(base * (1 - x.sellerPct / 100)) : comprador;
-      if (recebe < minimoEfetivo - 0.005) { fora.push(`${nome}: você receberia ${brl(recebe)}`); continue; }
-      if (!melhora(comprador)) continue;
+      const abaixo = recebe < minimoEfetivo - 0.005;
+      const naoBaixa = !abaixo && !melhora(comprador);
+      if (abaixo) fora.push(`${nome}: você receberia ${brl(recebe)}`);
+      else if (naoBaixa) naoAtrativas.push({ nome, comprador, recebe, prazo: x.prazo });
       const u = unidadesDe(x);
-      if (u === "nao") { fora.push(`${nome}: estoque não cobre o relâmpago`); continue; }
-      opcoes.push(nova({
+      if (u === "nao") { if (!naoBaixa) fora.push(`${nome}: estoque não cobre o relâmpago`); decide("estoque não cobre o relâmpago"); continue; }
+      const op = nova({
         acao: "aceitar", regra: recebe > comprador + 0.005 ? "meli_paga" : "meta",
         promocao: x.codigo, tipo, nome, comprador, recebe, precoAtual: null, meliPct: x.meliPct,
         prazo: x.prazo, inicio: x.inicio, fim: x.fim, unidades: u,
         pedido: { mlb: i.mlb, promocao: x.codigo, tipo, oferta: x.oferta, estoque: u, tetoDoCanal: comprador },
-      }));
+      });
+      decide(abaixo ? `você receberia ${brl(recebe)}, mínimo ${brl(minimo)}` : naoBaixa ? "não baixa o preço de hoje" : "", op);
+      if (!naoBaixa) (abaixo ? recusadas : opcoes).push(op);
       continue;
     }
 
     /* Convite em que o preço é nosso: entra no mínimo, dentro da faixa do canal. */
     if (x.status === "candidate" && (NOSSO_PRECO.has(tipo) || NOSSO_COM_ESTOQUE.has(tipo))) {
-      if (!liga("meta")) continue;
+      if (!liga("meta")) { decide("regra Entrar no mínimo desligada"); continue; }
       const teto = NOSSO_COM_ESTOQUE.has(tipo) ? x.sugerido ?? x.maximo : x.maximo;
       let preco = ajuste.preco ?? minimo;
+      let abaixo = false;
       if (teto != null && preco > teto + 0.005) {
         if (teto >= minimoEfetivo - 0.005) preco = teto;
-        else { fora.push(`${nome}: o canal aceita até ${brl(teto)}`); continue; }
+        else { fora.push(`${nome}: o canal aceita até ${brl(teto)}`); preco = teto; abaixo = true; }
       }
       if (x.minimo != null && preco < x.minimo) preco = x.minimo;
       preco = r2(preco);
-      if (!melhora(preco)) continue;
+      const naoBaixa = !abaixo && !melhora(preco);
+      /* Sem desconto de 5% sobre o cheio o Meli recusa. */
+      if (naoBaixa && cheio != null && preco > cheio * 0.95 + 0.005) { decide(`mínimo ${brl(minimo)} não deixa 5% de desconto`); continue; }
       const u = NOSSO_COM_ESTOQUE.has(tipo) ? unidadesDe(x) : null;
-      if (u === "nao") { fora.push(`${nome}: estoque não cobre o relâmpago`); continue; }
-      opcoes.push(nova({
+      if (u === "nao") { if (!naoBaixa) fora.push(`${nome}: estoque não cobre o relâmpago`); decide("estoque não cobre o relâmpago"); continue; }
+      const op = nova({
         acao: "entrar", regra: "meta", promocao: x.codigo, tipo, nome, comprador: preco, recebe: preco,
         precoAtual: null, meliPct: null, prazo: x.prazo, inicio: x.inicio, fim: x.fim, unidades: u,
         pedido: { mlb: i.mlb, promocao: x.codigo, tipo, preco, oferta: x.oferta, estoque: u, tetoDoCanal: teto },
-      }));
+      });
+      decide(abaixo ? `o canal aceita até ${brl(teto!)}, mínimo ${brl(minimo)}` : naoBaixa ? "não baixa o preço de hoje" : "", op);
+      if (!naoBaixa) (abaixo ? recusadas : opcoes).push(op);
+      continue;
+    }
+
+    /* Agendada: antes de começar o preço ainda sobe e desce. */
+    if (x.status === "pending" && ALTERAVEL.has(tipo) && (x.preco ?? 0) > 0) {
+      if (!liga("reescrever")) { decide("regra Reescrever desligada"); continue; }
+      /* O Meli exige 5% de desconto: acima disso ele recusa a subida. */
+      const limite = x.maximo ?? (cheio == null ? null : cheio * 0.95);
+      const alvo = Math.floor(Math.min(ajuste.preco ?? minimo, limite ?? Infinity) * 100 + 1e-6) / 100;
+      if (alvo < minimoEfetivo - 0.005) { decide(`só vai até ${brl(alvo)}, mínimo ${brl(minimo)}`); continue; }
+      if (Math.abs(alvo / x.preco! - 1) < dif) { decide("agendada no preço certo"); continue; }
+      reescritas.push(decide(alvo > x.preco! ? "agendada abaixo do mínimo" : "agendada acima do mínimo", nova({
+        acao: "reescrever", regra: "reescrever", promocao: x.codigo, tipo, nome, comprador: alvo, recebe: alvo,
+        precoAtual: x.preco, meliPct: null, prazo: null, inicio: x.inicio, fim: x.fim, unidades: null,
+        pedido: { mlb: i.mlb, promocao: x.codigo, tipo, preco: alvo, alterar: true, agendada: true, precoAtual: x.preco },
+      }))!);
       continue;
     }
 
     /* Já dentro de campanha própria, acima do mínimo: baixa (só desce). */
     if (x.status === "started" && ALTERAVEL.has(tipo) && (x.preco ?? 0) > 0) {
-      if (!liga("baixar")) continue;
+      if (!liga("baixar")) { decide("regra Baixar preço desligada"); continue; }
       const alvo = r2(ajuste.preco ?? minimo);
-      if (alvo >= x.preco! * (1 - dif) - 0.005) continue;
-      if (alvo < minimoEfetivo - 0.005) continue;
-      if (!melhora(alvo)) continue;
-      opcoes.push(nova({
+      if (alvo >= x.preco! * (1 - dif) - 0.005) { decide(x.preco! < minimo - 0.005 ? "já abaixo do mínimo: campanha começada só desce" : "já no preço certo"); continue; }
+      if (alvo < minimoEfetivo - 0.005) { decide(`o preço pedido fura o mínimo ${brl(minimo)}`); continue; }
+      if (!melhora(alvo)) { decide("outra promoção já está mais barata"); continue; }
+      opcoes.push(decide("", nova({
         acao: "baixar", regra: "baixar", promocao: x.codigo, tipo, nome, comprador: alvo, recebe: alvo,
         precoAtual: x.preco, meliPct: null, prazo: null, inicio: x.inicio, fim: x.fim, unidades: null,
         pedido: { mlb: i.mlb, promocao: x.codigo, tipo, preco: alvo, alterar: true, precoAtual: x.preco },
-      }));
+      }))!);
+      continue;
     }
+
+    decide(
+      x.status === "started" ? (x === valendo ? "valendo agora" : "dentro, encoberta por preço menor")
+        : x.status === "pending" ? "já aceita: o preço é do canal"
+        : "o sistema não envia este tipo"
+    );
   }
 
-  /* Menor preço ao comprador; empate, quem recebe mais. */
-  opcoes.sort((a, b) => a.comprador - b.comprador || b.recebe - a.recebe);
+  if (jaAbaixo) {
+    for (const d of decisoes) d.porque ||= "o preço de hoje já está abaixo do mínimo";
+    return resultado("alerta", "já abaixo do mínimo");
+  }
+
+  /* Na tabela primeiro; depois o menor preço ao comprador; empate, quem recebe mais. */
+  const furou = (o: Opcao) => (o.recebe < minimo! - 0.005 ? 1 : 0);
+  opcoes.sort((a, b) => furou(a) - furou(b) || a.comprador - b.comprador || b.recebe - a.recebe);
   const recomendada = opcoes[0] ?? null;
+  for (const d of decisoes) {
+    if (d.porque || !d.opcao) continue;
+    d.porque = d.opcao === recomendada
+      ? (furou(d.opcao) ? "abaixo da tabela, dentro da tolerância" : "menor preço sem furar o mínimo")
+      : `${recomendada.nome} leva a ${brl(recomendada.comprador)}`;
+  }
 
   if (recomendada?.regra === "meli_paga") {
     tags.push({ texto: `Meli paga ${brl(recomendada.recebe - recomendada.comprador)} do desconto`, tom: "up" });
@@ -475,7 +693,7 @@ export function sugerir(i: ItemBruto, pIn: Parametros, ajuste: Ajuste = {}, hoje
   const acabando = usaGiro && liga("estoque_curto") && giro.acabando;
   const abaixoDaTabela = recomendada.recebe < minimo - 0.005;
   if (acabando) tags.push({ texto: "Talvez desnecessário", tom: "warn" });
-  if (abaixoDaTabela) tags.push({ texto: `Abaixo da tabela (${brl(minimo)}) · tolerância de giro`, tom: "down" });
+  if (abaixoDaTabela) tags.push({ texto: `Abaixo da tabela (${brl(minimo)}) · tolerância${recomendada.recebe < pisoSemGiro - 0.005 ? " de giro" : ""}`, tom: "down" });
   const marcada = !acabando && !abaixoDaTabela;
 
   const motivo =

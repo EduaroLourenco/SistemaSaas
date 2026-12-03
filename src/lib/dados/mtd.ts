@@ -233,13 +233,15 @@ export async function carregarMtd(
 
   /* ── Realizado ── */
 
-  let receitaBruta = 0, receitaCancelada = 0, pedidos = 0, pedidosCancelados = 0, visitas = 0;
+  let receitaBruta = 0, receitaCancelada = 0, pedidos = 0, pedidosCancelados = 0, visitas = 0, pedidosComVisita = 0;
   for (const d of doMes) {
     receitaBruta += n(d.receita);
     receitaCancelada += n(d.valor_cancelado);
     pedidos += d.pedidos ?? 0;
     pedidosCancelados += d.pedidos_cancelados ?? 0;
     visitas += d.visitas ?? 0;
+    // Só canal que informa visita: os outros inflavam a conversão.
+    if (d.visitas) pedidosComVisita += Math.max(0, (d.pedidos ?? 0) - (d.pedidos_cancelados ?? 0));
   }
   const receitaPaga = receitaBruta - receitaCancelada;
 
@@ -302,7 +304,7 @@ export async function carregarMtd(
 
   /* ── As três alavancas ── */
 
-  const conversao = visitas > 0 ? r2((pedidos * 100) / visitas) : null;
+  const conversao = visitas > 0 ? r2((pedidosComVisita * 100) / visitas) : null;
   // receitaPaga já é líquida, então o divisor também precisa ser líquido:
   // dividir o que sobrou por quem cancelou junto derruba o ticket.
   const ticketBruto = ticketMedio(

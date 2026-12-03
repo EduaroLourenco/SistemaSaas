@@ -1,4 +1,5 @@
 import { precoParaMargem, margemDoPreco, type Componentes, type Decomposicao } from "@/lib/dados/formula-preco";
+import { freteMeli, linhaDoPeso } from "./frete-meli";
 
 /**
  * Quanto cada canal cobra, pré-configurado.
@@ -164,31 +165,25 @@ export function regraEfetiva(regra: RegraCanal, tipoId?: string | null, comissao
 export type Logistica = "coleta" | "flex";
 
 /**
- * Custo do Meli abaixo de R$ 79, quando a API ainda não cotou.
+ * Custo do Meli quando a API ainda não cotou e não há pedido que o mostre.
  *
- * Coleta, Agência e Full: custo de envio por peso e preço, cobrado do
- * vendedor mesmo com frete grátis para o comprador. Os valores são os
- * medidos nos pedidos da Imprimil (pacote até 0,3 kg, reputação verde) e
- * batem com os guias: R$ 5,65 abaixo de R$ 19, R$ 6,85 até R$ 48,99,
- * R$ 8,15 até R$ 78,99. Mais pesado que isso, a tabela muda e só a API sabe.
+ * Coleta, Agência e Full: custo de envio por peso e preço (`frete-meli.ts`),
+ * em reputação verde. Sem peso, nulo: a tela pede a cotação.
  *
- * Flex e envio próprio: taxa fixa por unidade (R$ 6,25 / 6,65 / 7,75) e o
- * frete é seu, à parte.
- *
- * A partir de R$ 79 o frete grátis é do vendedor e depende de peso,
- * medida e reputação: devolve nulo, para a tela pedir a cotação.
+ * Flex e envio próprio: abaixo de R$ 79, taxa fixa por unidade (R$ 6,25 /
+ * 6,65 / 7,75) e o frete é seu, à parte. Daí para cima não há estimativa.
  */
 export function custoMeliEstimado(
   preco: number,
   pesoCobradoKg: number | null,
   logistica: Logistica
 ): { frete: number; taxaFixa: number } | null {
-  if (preco >= 79) return null;
   if (logistica === "flex") {
+    if (preco >= 79) return null;
     return { frete: 0, taxaFixa: preco < 19 ? 6.25 : preco < 49 ? 6.65 : 7.75 };
   }
-  if (pesoCobradoKg == null || pesoCobradoKg > 0.3) return null;
-  return { frete: preco < 19 ? 5.65 : preco < 49 ? 6.85 : 8.15, taxaFixa: 0 };
+  if (pesoCobradoKg == null || !(pesoCobradoKg > 0)) return null;
+  return { frete: freteMeli(preco, linhaDoPeso(pesoCobradoKg)), taxaFixa: 0 };
 }
 
 export function faixaDoPreco(regra: RegraCanal, preco: number): Faixa {

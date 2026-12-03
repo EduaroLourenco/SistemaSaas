@@ -1,6 +1,6 @@
 /* eslint-disable */
 import ExcelJS from "exceljs";
-import { precoPiso, precoComExtra, processItem, norm, FormulaBaseData } from "./motor-promocoes";
+import { precoPiso, precoComExtra, toleranciaEfetiva, processItem, norm, FormulaBaseData } from "./motor-promocoes";
 import { surgicallyEditExcel } from "./editor-xlsx";
 import { ReportItem } from "./relatorio-gerencial";
 
@@ -77,6 +77,8 @@ function localizar(
  */
 export type Tag =
   | "tabela_acima_ml"
+  /** Campanha nossa: o preço da planilha foi trocado pelo mais próximo da tabela. */
+  | "ajustado_tabela"
   | "tabela_acima_original"
   | "quase"
   | "folga"
@@ -205,10 +207,8 @@ export type LinhaProcessada = {
   /** O preço que a Fórmula base diz que preserva a margem. */
   precoTabela: number;
   /**
-   * Piso: o menor preço ofertável sem furar a margem (tabela − 5%).
-   *
-   * O canal recusa desconto abaixo de 5%, então a tabela cheia nunca é
-   * ofertável na prática — o piso é o ponto de partida real.
+   * Piso: o menor preço que esta rodada aceita — tabela menos a
+   * tolerância escolhida no processamento.
    */
   precoPiso: number;
   /**
@@ -772,19 +772,25 @@ export async function processarPlanilha(
           : result.pendencia || "OK",
     });
 
-    // Folga = quanto o preço proposto pelo canal está acima do preço de
+    // Folga = quanto o preço que sai na planilha (ou a proposta, se não mexemos) está acima do preço de
     // tabela. Positiva sobra margem, negativa a margem não fecha.
     const folga =
-      finalPrice !== null && tabela > 0 ? +(finalPrice - tabela).toFixed(2) : null;
+      precoFinalAplicado > 0 && tabela > 0 ? +(precoFinalAplicado - tabela).toFixed(2) : null;
 
+    const folgaPiso = campanhaPropria ? 0 : toleranciaEfetiva(formulaData);
     const tags: Tag[] = [];
     // Duas razões distintas para não escrever, duas tags: a leitura da
     // lista de revisão precisa dizer QUAL foi.
     if (jaFechada) tags.push("participando");
     if (!podeEscolher) tags.push("sem_acao_disponivel");
 
-    if (finalPrice !== null && tabela > 0 && tabela > finalPrice) {
+    // Na campanha nossa o preço é nosso: vale o que sai, não o que veio na planilha.
+    const precoNosso = campanhaPropria && !jaParticipando && aprovado;
+    const avaliado = precoNosso ? precoFinalAplicado : finalPrice;
+    if (avaliado !== null && tabela > 0 && tabela > avaliado + (precoNosso ? 0.01 : 0)) {
       tags.push("tabela_acima_ml");
+    } else if (precoNosso && tabela > 0 && finalPrice !== null && Math.abs(finalPrice - precoFinalAplicado) > 0.01) {
+      tags.push("ajustado_tabela");
     }
     if (originalPrice && tabela > 0 && tabela > originalPrice) {
       tags.push("tabela_acima_original");
@@ -795,7 +801,8 @@ export async function processarPlanilha(
       tags.push("quase");
     }
     // Aprovado com sobra: dava para descontar mais e a margem ainda fecharia.
-    if (aprovado && folga !== null && folga > 0) {
+    // Na nossa a sobra é só o arredondamento da porcentagem inteira.
+    if (aprovado && !precoNosso && folga !== null && folga > 0) {
       tags.push("folga");
     }
 
@@ -821,7 +828,8 @@ export async function processarPlanilha(
       precoPropostoML: finalPrice,
       precoOferta: precoFinalAplicado,
       precoTabela: tabela,
-      precoPiso: tabela > 0 ? precoPiso(tabela) : 0,
+      /* Campanha nossa não usa tolerância: o limite dela é a própria tabela. */
+      precoPiso: tabela > 0 ? precoPiso(tabela, folgaPiso) : 0,
       /*
        * Só faz sentido onde existe preço NOSSO para descontar — ou seja,
        * onde o motor escolhe o preço. Com redução de tarifa o preço é do
@@ -836,7 +844,12 @@ export async function processarPlanilha(
         tabela > 0 &&
         descontoExtra > 0 &&
         (tipoCampanha === "Sem Redução" || tipoCampanha === "Campanha nossa")
-          ? precoComExtra(tabela, descontoExtra)
+          ? precoComExtra(
+              tabela,
+              descontoExtra,
+              // Mesma base do motor: em piso, sem redução, o extra sai do mínimo.
+              formulaData.regra?.comoUsar === "piso" && !campanhaPropria ? folgaPiso : undefined
+            )
           : null,
       reducaoTarifa: sfStr || "Não",
       desconto:

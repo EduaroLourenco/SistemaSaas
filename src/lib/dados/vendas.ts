@@ -2,7 +2,7 @@ import "server-only";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import { paginar } from "./paginar";
 import { carregarExclusoes, aplicar, type Exclusao } from "./exclusoes";
-import { ticketMedio } from "@/lib/ticket";
+import { ticketMedio, pedidosValidos } from "@/lib/ticket";
 import type { SemanaVendas } from "@/mock/semanal";
 
 /**
@@ -26,8 +26,13 @@ export type LinhaVendaDia = {
    * de verdade, então precisam desta chave para casar.
    */
   canalReal: string | null;
+  /** Sem os cancelados — a mesma receita do Dia, da meta e dos Anúncios. */
   receita: number;
+  /** Sem os cancelados. */
   pedidos: number;
+  /** Com os cancelados. Só para Lançamentos, que edita o que está gravado. */
+  receitaBruta?: number;
+  pedidosBrutos?: number;
   visitas: number;
   ads: number;
   cancelado: number;
@@ -291,8 +296,15 @@ export async function carregarBaseVendas(): Promise<BaseVendas> {
     canal: l.canal,
     canalId: chaveCanal(l.canal),
     canalReal: l.canalId,
-    receita: l.receita,
-    pedidos: l.pedidos,
+    /*
+     * O cancelado sai AQUI, uma vez, para todas as telas. Cada uma tirava (ou
+     * não) por conta própria, e julho da Bom de Compras era R$ 70,6 mil no
+     * Anual e R$ 55,8 mil no Dia, com o mesmo rótulo.
+     */
+    receita: l.receita - l.cancelado,
+    pedidos: pedidosValidos(l.pedidos, l.pedidosCancelados),
+    receitaBruta: l.receita,
+    pedidosBrutos: l.pedidos,
     visitas: l.visitas,
     ads: l.ads,
     cancelado: l.cancelado,
@@ -314,7 +326,7 @@ export async function carregarBaseVendas(): Promise<BaseVendas> {
 
   // Só contas com movimento entram nas telas. Listar conta cadastrada e
   // vazia enche a legenda de linhas retas e esconde o que importa.
-  const comMovimento = new Set(linhas.filter((l) => l.receita > 0 || l.pedidos > 0).map((l) => l.canalId));
+  const comMovimento = new Set(linhas.filter((l) => (l.receitaBruta ?? 0) > 0 || (l.pedidosBrutos ?? 0) > 0).map((l) => l.canalId));
 
   const vistos = new Set<string>();
   const canais: CanalInfo[] = [...info.values()]
@@ -450,10 +462,10 @@ export async function carregarSemanal(): Promise<DadosSemanal> {
       mes: MESES[inicio.getUTCMonth()],
       receita,
       cancelado,
-      receitaLiquida: receita - cancelado,
+      receitaLiquida: receita,
       pedidos,
       pedidosCancelados: a?.pedCanc ?? 0,
-      ticket: ticketMedio(receita, cancelado, pedidos, a?.pedCanc ?? 0) ?? 0,
+      ticket: ticketMedio(receita, 0, pedidos, 0) ?? 0,
       visitas,
       // Só pedido de conta com visita no numerador (ver painel.ts).
       conversao: visitas ? ((a?.pedComVisita ?? 0) * 100) / visitas : 0,
@@ -499,7 +511,11 @@ export type MesAnual = {
   ads: number;
   pedidosCancelados: number;
   valorCancelado: number;
+  /** Pedidos de conta com visita medida: o numerador da conversão. */
+  pedidosComVisita?: number;
   meta: number;
+  /** Receita líquida só dos canais que têm meta no mês. */
+  receitaMeta?: number;
 };
 
 export type DadosAnual = {
@@ -528,6 +544,7 @@ function mesVazio(m: number): MesAnual {
     ads: 0,
     pedidosCancelados: 0,
     valorCancelado: 0,
+    pedidosComVisita: 0,
     // Meta fica zerada: as colunas de meta da planilha vêm em branco. Um
     // valor inventado aqui viraria linha de alvo no gráfico, e ninguém
     // desconfia de uma linha de alvo.
@@ -604,11 +621,12 @@ export async function carregarAnual(): Promise<DadosAnual> {
         alvo[m].receita += l.receita;
         alvo[m].pedidos += l.pedidos;
         alvo[m].visitas += l.visitas;
+        if (l.visitas > 0) alvo[m].pedidosComVisita = (alvo[m].pedidosComVisita ?? 0) + l.pedidos;
         alvo[m].ads += l.ads;
         alvo[m].pedidosCancelados += l.pedidosCancelados;
         alvo[m].valorCancelado += l.cancelado;
         if (l.canalReal && metas.porCanalMes.has(`${l.canalReal}|${m + 1}`)) {
-          alvo[m].receitaMeta = (alvo[m].receitaMeta ?? 0) + l.receita - l.cancelado;
+          alvo[m].receitaMeta = (alvo[m].receitaMeta ?? 0) + l.receita;
         }
       }
     } else if (ano === base.ano - 1) {
@@ -641,9 +659,11 @@ export async function carregarAnual(): Promise<DadosAnual> {
         if (!v) continue;
         serie[m].visitas = v;
         serie[m].visitaDoMes = true;
+        serie[m].pedidosComVisita = serie[m].pedidos;
         for (const alvo of [series.todos, ...grupos]) {
           if (!alvo) continue;
           alvo[m].visitas += v;
+          alvo[m].pedidosComVisita = (alvo[m].pedidosComVisita ?? 0) + serie[m].pedidos;
           alvo[m].visitaDoMes = true;
         }
       }
@@ -666,6 +686,7 @@ export async function carregarAnual(): Promise<DadosAnual> {
 
 export type RegistroDia = {
   visitas: number;
+  pedidosComVisita?: number;
   receita: number;
   pedidos: number;
   ads: number;
@@ -690,7 +711,7 @@ export type DadosComparativos = {
 };
 
 const vazioDia = (): RegistroDia => ({
-  visitas: 0, receita: 0, pedidos: 0, ads: 0,
+  visitas: 0, pedidosComVisita: 0, receita: 0, pedidos: 0, ads: 0,
   pedidosCancelados: 0, valorCancelado: 0, meta: 0,
 });
 
@@ -727,6 +748,7 @@ export async function carregarComparativos(): Promise<DadosComparativos> {
     for (const alvo of [serieDiaria.todos, serieDiaria[l.canalId], ...grupos]) {
       if (!alvo) continue;
       alvo[i].visitas += l.visitas;
+      if (l.visitas > 0) alvo[i].pedidosComVisita = (alvo[i].pedidosComVisita ?? 0) + l.pedidos;
       alvo[i].receita += l.receita;
       alvo[i].pedidos += l.pedidos;
       alvo[i].ads += l.ads;
@@ -833,8 +855,8 @@ export async function carregarLancamentos(): Promise<DadosLancamentos> {
             const l = porCanalData.get(`${c.id}|${iso}`);
             if (!l) continue;
             v = {
-              visitas: v.visitas + l.visitas, receita: v.receita + l.receita,
-              pedidos: v.pedidos + l.pedidos, ads: v.ads + l.ads,
+              visitas: v.visitas + l.visitas, receita: v.receita + (l.receitaBruta ?? l.receita),
+              pedidos: v.pedidos + (l.pedidosBrutos ?? l.pedidos), ads: v.ads + l.ads,
               pc: v.pc + l.pedidosCancelados, vc: v.vc + l.cancelado,
             };
           }
@@ -842,7 +864,7 @@ export async function carregarLancamentos(): Promise<DadosLancamentos> {
           const l = porCanalData.get(`${id}|${iso}`);
           if (l) {
             v = {
-              visitas: l.visitas, receita: l.receita, pedidos: l.pedidos,
+              visitas: l.visitas, receita: l.receitaBruta ?? l.receita, pedidos: l.pedidosBrutos ?? l.pedidos,
               ads: l.ads, pc: l.pedidosCancelados, vc: l.cancelado,
             };
           }

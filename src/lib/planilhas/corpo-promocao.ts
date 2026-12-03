@@ -49,6 +49,8 @@ export type PedidoDeAceite = {
   alterar?: boolean;
   /** O preço atual dentro da campanha — com ela começada, o novo tem de ser menor. */
   precoAtual?: number | null;
+  /** A campanha ainda não começou: aí o preço pode subir também. */
+  agendada?: boolean;
 };
 
 /** Onde dá para trocar o preço de quem já está dentro. */
@@ -66,7 +68,7 @@ export function corpoDaAlteracao(p: PedidoDeAceite): { corpo: Record<string, unk
   const tipo = p.tipo.toUpperCase();
   if (!ALTERAVEL.has(tipo)) return { erro: `não dá para mudar o preço dentro de uma campanha ${p.tipo}` };
   if (p.preco == null || !(p.preco > 0)) return { erro: "faltou o preço novo" };
-  if (p.precoAtual != null && p.preco >= p.precoAtual - 0.005) {
+  if (!p.agendada && p.precoAtual != null && p.preco >= p.precoAtual - 0.005) {
     return {
       erro: `o preço atual é ${p.precoAtual.toFixed(2)} e o novo é ${p.preco.toFixed(2)} — ` +
         "com a campanha começada o preço só pode descer",

@@ -8,6 +8,7 @@ import { HeroMetric, MetricStrip } from "@/components/ui/workspace";
 import * as React from "react";
 import { useNavegacaoSuave, BarraCarregando } from "@/components/ui/navegacao-suave";
 import { useGerizoRouter as useRouter } from "@/lib/demo/runtime";
+import { SelectRecorte } from "@/components/ui/select-recorte";
 import { BarraFiltros, Filtro } from "@/components/layout/barra-filtros";
 import { SemFonte } from "@/components/ui/sem-fonte";
 import { atualizarFiltrosTrafego, urlTrafego } from "@/lib/trafego-pago-filtros";
@@ -23,7 +24,9 @@ import { money, moneyShort, pct, count } from "@/lib/format";
 import { semControleDeEstoque } from "@/lib/estoque-sem-controle";
 import { TrendingDown } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import type { DadosTrafegoPago, LinhaAnuncioAds, LinhaCampanha } from "@/lib/dados/trafego-pago";
+import { agruparAds, chaveCampanha, conversaoDeVisita, lerAds, resumirAds } from "@/lib/trafego-grupos";
+import { CampanhaAberta, TabelaGrupos, colunasDeMidia } from "./grupos";
+import type { DadosTrafegoPago, LinhaAnuncioAds } from "@/lib/dados/trafego-pago";
 import { ROTULO_ACAO, type AcaoAds, type LinhaOportunidade } from "@/lib/dados/trafego-oportunidades";
 import type { SituacaoDisputa } from "@/lib/dados/disputa-catalogo";
 import { TagAnuncio } from "@/components/ui/tag-anuncio";
@@ -89,7 +92,7 @@ function EtiquetaCatalogo({ situacao }: { situacao: string | null | undefined })
  * deixam a diferença visível, que é onde mora a dúvida.
  */
 
-type Aba = "anuncios" | "oportunidades" | "campanhas" | "desperdicio";
+type Aba = "anuncios" | "skus" | "campanhas" | "contas" | "oportunidades" | "desperdicio";
 
 /*
  * O tom segue o DINHEIRO, não o alarme: vermelho onde está saindo
@@ -186,10 +189,12 @@ export default function TrafegoPagoCliente({ dados }: { dados: DadosTrafegoPago 
   const [busca, setBusca] = React.useState("");
   const [situacao, setSituacao] = React.useState("");
   const [acao, setAcao] = React.useState<string>("");
+  /** Campanha aberta (conta|nome); nula mostra a lista. */
+  const [campanha, setCampanha] = React.useState<string | null>(null);
   const fonteManual = React.useRef<boolean | null>(null);
   const ultimaSelecaoAutomatica = React.useRef("");
   const [relatorioManual, setRelatorioManual] = React.useState(false);
-  const { totais, periodos, campanhas, linhas, conferencia, oportunidades, referencias } = dados;
+  const { totais, periodos, linhas, conferencia, oportunidades, referencias } = dados;
   /* A navegação entra numa transição: a tela antiga fica visível e
      interativa enquanto a nova carrega, em vez de congelar inteira. */
   const { navegar: navegarSuave, carregando: atualizando } = useNavegacaoSuave();
@@ -318,6 +323,28 @@ export default function TrafegoPagoCliente({ dados }: { dados: DadosTrafegoPago 
     </div>
   );
 
+  const midia = React.useMemo(() => {
+    const media = resumirAds(dados.fatos);
+    const antes = agruparAds(dados.fatosAntes, (f) => f.mlb);
+    const visitas = new Map(oportunidades.map((o) => [o.mlb, o]));
+    const porMlb = new Map([...agruparAds(dados.fatos, (f) => f.mlb)].map(([mlb, fs]) => {
+      const r = resumirAds(fs), a = antes.get(mlb), o = visitas.get(mlb);
+      return [mlb, { ...r, antes: a ? resumirAds(a) : null, geral: o ? conversaoDeVisita([o]) : null, leitura: lerAds(r, media) }];
+    }));
+    const contas = new Set(dados.fatos.map((f) => f.conta));
+    const antesContas = new Set(dados.fatosAntes.map((f) => f.conta));
+    return {
+      media, porMlb,
+      campanhas: new Set(dados.fatos.map(chaveCampanha)),
+      skus: new Set(dados.fatos.map((f) => f.sku || f.mlb)).size,
+      contas: contas.size,
+      // Só compara quando a janela anterior tem as mesmas contas.
+      antes: contas.size && [...contas].every((c) => antesContas.has(c)) ? resumirAds(dados.fatosAntes) : null,
+      geral: conversaoDeVisita(oportunidades),
+    };
+  }, [dados.fatos, dados.fatosAntes, oportunidades]);
+  const abrirCampanha = (chave: string) => { setCampanha(chave); setAba("campanhas"); };
+
   const th = "px-2.5 py-2 text-[12px] font-semibold text-ink-3 whitespace-nowrap";
   const td = "px-2.5 py-2 border-b border-line";
 
@@ -335,32 +362,13 @@ export default function TrafegoPagoCliente({ dados }: { dados: DadosTrafegoPago 
             {celulaAnuncio(l)}
             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
               {st && <Badge tone={st.tom}>{st.rotulo}</Badge>}
-              <span className="text-[11px] text-ink-3 truncate max-w-[220px]">{l.campanhas.join(" · ")}</span>
+              {l.campanhas.map((c) => <button key={c} type="button" onClick={() => abrirCampanha(chaveCampanha({ conta: l.conta, campanha: c }))} className="max-w-[220px] truncate text-[12px] text-brand hover:underline max-md:min-h-11">{c}</button>)}
             </div>
           </div>
         );
       },
     },
-    { key: "investimento", header: "Investido", align: "right", mobile: "metric", sortValue: (l) => l.investimento, cell: (l) => <span className="num text-ink">{money(l.investimento)}</span> },
-    { key: "cliques", header: "Cliques", align: "right", sortValue: (l) => l.cliques, cell: (l) => <span className="num">{count(l.cliques)}</span> },
-    { key: "impressoes", header: "Impressões", align: "right", sortValue: (l) => l.impressoes, cell: (l) => <span className="num">{count(l.impressoes)}</span> },
-    { key: "cpc", header: "CPC", align: "right", sortValue: (l) => l.cpc ?? -1, cell: (l) => <span className="num">{l.cpc != null ? money(l.cpc) : "—"}</span> },
-    { key: "receitaAtribuida", header: "Receita ads", align: "right", sortValue: (l) => l.receitaAtribuida, cell: (l) => <span className="num">{l.receitaAtribuida > 0 ? moneyShort(l.receitaAtribuida) : "—"}</span> },
-    {
-      key: "acos",
-      header: "ACOS",
-      align: "right",
-      sortValue: (l) => l.acos ?? -1,
-      cell: (l) =>
-        l.acos == null ? (
-          <span className="text-ink-3">—</span>
-        ) : (
-          <span className={cn("num font-medium", l.margemPct != null && l.acos > l.margemPct ? "text-down" : "text-ink-2")}>
-            {pct(l.acos, 1)}
-          </span>
-        ),
-    },
-    { key: "roas", header: "ROAS", align: "right", sortValue: (l) => l.roas ?? -1, cell: (l) => <span className="num">{l.roas != null ? l.roas.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "—"}</span> },
+    ...colunasDeMidia<LinhaAnuncioAds>((l) => midia.porMlb.get(l.mlb) ?? { ...resumirAds([]), investimento: l.investimento }),
     { key: "receitaReal", header: "Faturou", align: "right", sortValue: (l) => l.receitaReal, cell: (l) => <span className="num">{l.receitaReal > 0 ? moneyShort(l.receitaReal) : "—"}</span> },
     {
       key: "margem",
@@ -388,30 +396,6 @@ export default function TrafegoPagoCliente({ dados }: { dados: DadosTrafegoPago 
           <span className="text-ink-3">—</span>
         ) : (
           <span className={cn("num font-semibold", l.sobraAposMidia >= 0 ? "text-up" : "text-down")}>{moneyShort(l.sobraAposMidia)}</span>
-        ),
-    },
-  ];
-
-  const colunasCampanha: Column<LinhaCampanha>[] = [
-    { key: "campanha", header: "Campanha", sticky: true, mobile: "title", sortValue: (c) => c.campanha, cell: (c) => (<div className="min-w-0"><p className="text-[12.5px] text-ink truncate max-w-[280px]" title={c.campanha}>{c.campanha}</p><p className="text-[11px] text-ink-3">{c.conta}</p></div>) },
-    { key: "anuncios", header: "Anúncios", align: "right", sortValue: (c) => c.anuncios, cell: (c) => <span className="num">{count(c.anuncios)}</span> },
-    { key: "investimento", header: "Investido", align: "right", mobile: "metric", sortValue: (c) => c.investimento, cell: (c) => <span className="num text-ink">{money(c.investimento)}</span> },
-    { key: "cliques", header: "Cliques", align: "right", sortValue: (c) => c.cliques, cell: (c) => <span className="num">{count(c.cliques)}</span> },
-    { key: "receitaAtribuida", header: "Receita ads", align: "right", sortValue: (c) => c.receitaAtribuida, cell: (c) => <span className="num">{c.receitaAtribuida > 0 ? moneyShort(c.receitaAtribuida) : "—"}</span> },
-    { key: "acos", header: "ACOS", align: "right", sortValue: (c) => c.acos ?? -1, cell: (c) => <span className="num">{c.acos != null ? pct(c.acos, 1) : "—"}</span> },
-    { key: "roas", header: "ROAS", align: "right", sortValue: (c) => c.roas ?? -1, cell: (c) => <span className="num">{c.roas != null ? c.roas.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "—"}</span> },
-    { key: "margem", header: "Margem", align: "right", sortValue: (c) => c.margem ?? -Infinity, cell: (c) => <span className="num">{c.margem != null ? moneyShort(c.margem) : "parcial"}</span> },
-    {
-      key: "sobraAposMidia",
-      header: "Sobra",
-      align: "right",
-      mobile: "metric",
-      sortValue: (c) => c.sobraAposMidia ?? -Infinity,
-      cell: (c) =>
-        c.sobraAposMidia == null ? (
-          <span className="text-ink-3">—</span>
-        ) : (
-          <span className={cn("num font-semibold", c.sobraAposMidia >= 0 ? "text-up" : "text-down")}>{moneyShort(c.sobraAposMidia)}</span>
         ),
     },
   ];
@@ -544,11 +528,7 @@ export default function TrafegoPagoCliente({ dados }: { dados: DadosTrafegoPago 
         filters={
           <BarraFiltros>
             <Filtro rotulo="Canais" composto>
-              <select aria-label="Canal ou conta" value={filtros.canais} onChange={(e) => mudarPeriodo({ canais: e.target.value })} className="h-10 w-[260px] max-w-full rounded-r1 border border-line bg-panel px-3 text-[13px] text-ink">
-                {dados.opcoes.map((g, i) => g.rotulo
-                  ? <optgroup key={g.rotulo} label={g.rotulo}>{g.opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</optgroup>
-                  : g.opcoes.map((o) => <option key={`${i}-${o.valor}`} value={o.valor}>{o.rotulo}</option>))}
-              </select>
+              <SelectRecorte grupos={dados.opcoes} valor={filtros.canais} onChange={(canais) => mudarPeriodo({ canais })} />
             </Filtro>
             <Filtro rotulo="De">
               <input
@@ -618,6 +598,17 @@ export default function TrafegoPagoCliente({ dados }: { dados: DadosTrafegoPago 
             ajuda="receita atribuída ÷ mídia"
           />
           <Numero
+            rotulo="Conversão ads"
+            valor={midia.media.conversao == null ? "—" : pct(midia.media.conversao, 2)}
+            ajuda="vendas atribuídas ÷ cliques"
+            nota={midia.antes?.conversao != null ? `era ${pct(midia.antes.conversao, 2)}` : undefined}
+          />
+          <Numero
+            rotulo="Conversão geral"
+            valor={midia.geral == null ? "—" : pct(midia.geral, 2)}
+            ajuda="unidades ÷ visitas, orgânico incluído"
+          />
+          <Numero
             rotulo="Faturamento da conta"
             valor={money(totais.receitaTotalConta)}
             ajuda="base do TACoS"
@@ -643,13 +634,15 @@ export default function TrafegoPagoCliente({ dados }: { dados: DadosTrafegoPago 
           <Tabs
             tabs={[
               { value: "anuncios" as const, label: "Por anúncio", count: linhas.length },
+              { value: "skus" as const, label: "Por SKU", count: midia.skus },
+              { value: "campanhas" as const, label: "Por campanha", count: midia.campanhas.size },
+              ...(midia.contas > 1 ? [{ value: "contas" as const, label: "Por conta", count: midia.contas }] : []),
               {
                 value: "oportunidades" as const,
                 label: "O que fazer",
                 // O mesmo número da lista "Tudo": toda ação menos "manter".
                 count: oportunidades.filter((l) => l.acao !== "manter").length,
               },
-              { value: "campanhas" as const, label: "Por campanha", count: campanhas.length },
               {
                 value: "desperdicio" as const,
                 label: "Gasto sem retorno",
@@ -772,14 +765,11 @@ export default function TrafegoPagoCliente({ dados }: { dados: DadosTrafegoPago 
               />
             </>
           )}
-          {aba === "campanhas" && (
-            <DataTable
-              columns={colunasCampanha}
-              rows={campanhas}
-              rowKey={(c) => `${c.conta}|${c.campanha}`}
-              defaultSort={{ key: "investimento", dir: "desc" }}
-              empty={<p className="px-4 py-6 text-[13px] text-ink-3">Nenhuma campanha nesta janela.</p>}
-            />
+          {aba === "skus" && <TabelaGrupos dados={dados} por="sku" abrir={(g) => { setBusca(g.chave); setSituacao(""); setAba("anuncios"); }} />}
+          {aba === "contas" && <TabelaGrupos dados={dados} por="conta" />}
+          {aba === "campanhas" && (campanha && midia.campanhas.has(campanha)
+            ? <CampanhaAberta dados={dados} chave={campanha} voltar={() => setCampanha(null)} celula={celulaAnuncio} />
+            : <TabelaGrupos dados={dados} por="campanha" abrir={(g) => setCampanha(g.chave)} />
           )}
           {aba === "desperdicio" && (
             <div className="p-4 space-y-5">
@@ -906,11 +896,13 @@ function Numero({
   valor,
   ajuda,
   tom,
+  nota,
 }: {
   rotulo: string;
   valor: string;
   ajuda: string;
   tom?: "down" | "up";
+  nota?: string;
 }) {
   return (
     <Panel className="p-3">
@@ -924,6 +916,7 @@ function Numero({
       >
         {valor}
       </p>
+      {nota && <p className="num text-[12px] text-ink-3">{nota}</p>}
     </Panel>
   );
 }

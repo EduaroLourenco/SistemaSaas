@@ -36,6 +36,7 @@ export function conferirPedido(p: PedidoDeAceite, aoVivo: PromoAoVivo[]): Confer
   if (p.alterar) {
     const dentro = daPromocao.find((v) => v.status === "started" || v.status === "pending");
     if (!dentro) return { vai: false, motivo: "o item já não está nesta campanha" };
+    if (p.agendada && dentro.status !== "pending") return { vai: false, motivo: "a campanha já começou: o preço não sobe mais" };
     if (p.precoAtual != null && !igual(dentro.price, p.precoAtual)) {
       return { vai: false, motivo: `o preço na campanha mudou de ${p.precoAtual.toFixed(2)} para ${(dentro.price ?? 0).toFixed(2)}` };
     }
@@ -78,6 +79,7 @@ export function jaEntrou(p: PedidoDeAceite, aoVivo: PromoAoVivo[]): boolean {
     (v) => v.id === p.promocao && (v.type ?? "").toUpperCase() === tipo && (v.status === "started" || v.status === "pending")
   );
   if (!dentro) return false;
+  if (p.agendada) return igual(dentro.price, p.preco);
   return p.preco == null || (dentro.price != null && dentro.price <= p.preco + 0.01);
 }
 

@@ -43,8 +43,8 @@ import type { DadosComparativos, RegistroDia } from "@/lib/dados/vendas";
 import { Matriz, type IndicadorMatriz, type ColunaMatriz } from "@/components/ui/matriz";
 import { CompararPeriodo, type LinhaComparacao } from "@/components/ui/comparar-periodo";
 
-/** Escopo é o id de um canal, ou "todos" — vem do banco. */
-type EscopoComp = string;
+import { SeletorCanais } from "@/components/ui/seletor-canais";
+import { contasDaSelecao, nomeDaSelecao } from "@/lib/selecao-canais";
 
 /**
  * Soma uma lista de dias do ano.
@@ -63,7 +63,7 @@ const jaPassou = (i: number) => (CALENDARIO[i]?.iso ?? "") <= HOJE;
 
 function agregarSerie(serie: RegistroDia[], indices: number[]): Agregado {
   const c2 = (v: number) => Math.round(v * 100) / 100;
-  let visitas = 0, receita = 0, pedidos = 0, ads = 0;
+  let visitas = 0, receita = 0, pedidos = 0, pedidosComVisita = 0, ads = 0;
   let pedidosCancelados = 0, valorCancelado = 0, meta = 0;
   for (const i of indices) {
     const r = serie[i];
@@ -71,13 +71,14 @@ function agregarSerie(serie: RegistroDia[], indices: number[]): Agregado {
     visitas += r.visitas;
     receita += r.receita;
     pedidos += r.pedidos;
+    pedidosComVisita += r.pedidosComVisita ?? (r.visitas ? r.pedidos : 0);
     ads += r.ads;
     pedidosCancelados += r.pedidosCancelados;
     valorCancelado += r.valorCancelado;
     meta += r.meta;
   }
   return {
-    dias: indices.filter(jaPassou).length, visitas, receita: c2(receita), pedidos,
+    dias: indices.filter(jaPassou).length, visitas, receita: c2(receita), pedidos, pedidosComVisita,
     ads: c2(ads), pedidosCancelados, valorCancelado: c2(valorCancelado), meta,
   };
 }
@@ -219,29 +220,32 @@ function intensidade(v: number, min: number, max: number) {
 export default function VendasComparativos({ dados }: { dados: DadosComparativos }) {
   const { ano: ANO, canais, serieDiaria } = dados;
 
-  const ESCOPOS_COMP = React.useMemo(
-    () => [
-      { value: "todos" as EscopoComp, label: "Todos os canais" },
-      ...canais.map((c) => ({ value: c.id as EscopoComp, label: c.nome })),
-    ],
-    [canais]
-  );
-  const nomeEscopo = React.useCallback(
-    (e: EscopoComp) => ESCOPOS_COMP.find((o) => o.value === e)?.label ?? "Todos os canais",
-    [ESCOPOS_COMP]
-  );
+  /** Canais marcados; vazio é todos. */
+  const [selecao, setSelecao] = React.useState<string[]>([]);
+  const nomeSelecao = nomeDaSelecao(selecao, canais);
   const agregar = React.useCallback(
-    (indices: number[], escopo: EscopoComp) =>
-      agregarSerie(serieDiaria[escopo] ?? [], indices),
-    [serieDiaria]
+    (indices: number[]) => {
+      const contas = contasDaSelecao(selecao, canais);
+      const partes = (contas ? [...contas] : ["todos"]).map((id) => agregarSerie(serieDiaria[id] ?? [], indices));
+      return partes.reduce((a, b) => ({
+        dias: a.dias,
+        visitas: a.visitas + b.visitas,
+        receita: a.receita + b.receita,
+        pedidos: a.pedidos + b.pedidos,
+        pedidosComVisita: (a.pedidosComVisita ?? 0) + (b.pedidosComVisita ?? 0),
+        ads: a.ads + b.ads,
+        pedidosCancelados: a.pedidosCancelados + b.pedidosCancelados,
+        valorCancelado: a.valorCancelado + b.valorCancelado,
+        meta: a.meta + b.meta,
+      }));
+    },
+    [serieDiaria, selecao, canais]
   );
 
   /** Mês aberto na comparação — vem do clique na matriz de dias da semana. */
   const [mesComparado, setMesComparado] = React.useState<number | null>(null);
   const [metricaId, setMetricaId] = React.useState<MetricaId>("receita");
-  const [escopo, setEscopo] = React.useState<EscopoComp>("todos");
   const [modo, setModo] = React.useState<"mes" | "dia">("mes");
-  const [filtrosAbertos, setFiltrosAbertos] = React.useState(false);
   const estreito = useEstreito();
 
   const M = METRICAS.find((m) => m.id === metricaId) ?? METRICAS[0];
@@ -279,7 +283,7 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
           valor: (m: number) => {
             const indices = INDICES_DOW_MES[dw][m];
             if (!indices.length) return null;
-            const total = M.total(agregar(indices, escopo));
+            const total = M.total(agregar(indices));
             // Mês sem movimento devolve vazio, não zero: zero afirmaria que
             // aquelas segundas não venderam, e o que houve foi mês futuro.
             return total > 0 ? total : null;
@@ -287,17 +291,17 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
           formato: (v: number) => M.fmtTotal(v),
         };
       }),
-    [escopo, M, agregar]
+    [M, agregar]
   );
 
   /* ── cartões por dia da semana ────────────────────────────── */
 
   const cartoes = React.useMemo(() => {
-    const ano = agregar(INDICES_ANO, escopo);
+    const ano = agregar(INDICES_ANO);
     const base = M.total(ano);
 
     const linhas = DIAS_SEMANA.map((nome, dw) => {
-      const a = agregar(INDICES_DOW[dw], escopo);
+      const a = agregar(INDICES_DOW[dw]);
       const total = M.total(a);
       return {
         dw,
@@ -318,7 +322,7 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
       rank: posicao.get(l.dw) ?? 0,
       escala: maior ? (l.media / maior) * 100 : 0,
     }));
-  }, [escopo, M]);
+  }, [agregar, M]);
 
   const melhor = cartoes.find((c) => c.rank === 1);
 
@@ -344,7 +348,7 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
       return MESES.map((rotulo, m) => {
         const linha: Record<string, string | number> = { rotulo };
         DIAS_SEMANA.forEach((_, dw) => {
-          linha[`s${dw}`] = M.media(agregar(INDICES_DOW_MES[dw][m], escopo));
+          linha[`s${dw}`] = M.media(agregar(INDICES_DOW_MES[dw][m]));
         });
         return linha;
       });
@@ -353,18 +357,18 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
       const linha: Record<string, string | number> = { rotulo };
       TRIMESTRES.forEach((t, i) => {
         const indices = t.meses.flatMap((m) => INDICES_DOW_MES[dw][m]);
-        linha[`s${i}`] = M.media(agregar(indices, escopo));
+        linha[`s${i}`] = M.media(agregar(indices));
       });
       return linha;
     });
-  }, [escopo, M, modoEfetivo]);
+  }, [agregar, M, modoEfetivo]);
 
   /* ── mapa de calor dia × mês ──────────────────────────────── */
 
   const calor = React.useMemo(() => {
     const linhas = DIAS_SEMANA.map((nome, dw) => {
       const celulas = MESES.map((_, m) =>
-        M.media(agregar(INDICES_DOW_MES[dw][m], escopo))
+        M.media(agregar(INDICES_DOW_MES[dw][m]))
       );
       const validos = celulas.filter((v) => v > 0);
       const min = validos.length ? Math.min(...validos) : 0;
@@ -380,16 +384,16 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
         min,
         max,
         rank: celulas.map((_, m) => ordem.indexOf(m) + 1),
-        ano: M.media(agregar(INDICES_DOW[dw], escopo)),
+        ano: M.media(agregar(INDICES_DOW[dw])),
       };
     });
 
     return {
       linhas,
-      rodape: MESES.map((_, m) => M.media(agregar(INDICES_MES[m], escopo))),
-      rodapeAno: M.media(agregar(INDICES_ANO, escopo)),
+      rodape: MESES.map((_, m) => M.media(agregar(INDICES_MES[m]))),
+      rodapeAno: M.media(agregar(INDICES_ANO)),
     };
-  }, [escopo, M]);
+  }, [agregar, M]);
 
   return (
     <>
@@ -397,17 +401,7 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
         mobileFilters={false}
         title="Padrões por dia da semana"
         breadcrumb="Vendas"
-        description={`${ANO} · ${nomeEscopo(escopo)} · ${M.label} · ${count(CALENDARIO.filter((d) => d.iso <= HOJE).length)} dias analisados`}
-        actions={
-          <Button
-            size="sm"
-            className="md:hidden h-11"
-            onClick={() => setFiltrosAbertos(true)}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            Canal
-          </Button>
-        }
+        description={`${ANO} · ${nomeSelecao} · ${M.label} · ${count(CALENDARIO.filter((d) => d.iso <= HOJE).length)} dias analisados`}
         filters={
           <BarraFiltros>
             <Filtro rotulo="Medir por" className="w-[190px] max-md:flex-1">
@@ -424,11 +418,11 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
               </Select>
             </Filtro>
 
-            <Filtro rotulo="Canal" className="hidden md:flex">
-              <Segmented<EscopoComp>
-                options={ESCOPOS_COMP}
-                value={escopo}
-                onChange={setEscopo}
+            <Filtro rotulo="Canais" composto>
+              <SeletorCanais
+                grupos={[{ opcoes: canais.map((c) => ({ valor: c.id, rotulo: c.nome })) }]}
+                selecionados={selecao}
+                aoAplicar={setSelecao}
               />
             </Filtro>
 
@@ -445,14 +439,14 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
       />
 
       <PageBody className={decisaoCss.workspace}>
-        {melhor && <HeroMetric label={`Melhor dia · ${melhor.nome}`} value={M.fmt(melhor.media)} hint={`${M.rotuloMedia} · ${nomeEscopo(escopo)}`} />}
+        {melhor && <HeroMetric label={`Melhor dia · ${melhor.nome}`} value={M.fmt(melhor.media)} hint={`${M.rotuloMedia} · ${nomeSelecao}`} />}
         {/* ── Dia da semana × mês, somado ────────────────────── */}
         <Panel className="overflow-hidden">
           <PanelHeader
             title="Total por dia da semana, mês a mês"
             hint="soma de todas as segundas de cada mês · a seta compara com o mês à esquerda"
             action={
-              <span className="text-[12px] text-ink-3">{nomeEscopo(escopo)}</span>
+              <span className="text-[12px] text-ink-3">{nomeSelecao}</span>
             }
           />
           <Matriz
@@ -722,31 +716,6 @@ export default function VendasComparativos({ dados }: { dados: DadosComparativos
           }
           onClose={() => setMesComparado(null)}
         />
-      )}
-
-      {filtrosAbertos && (
-        <FilterSheet
-          title="Canal"
-          onClose={() => setFiltrosAbertos(false)}
-          onClear={() => setEscopo("todos")}
-        >
-          <div className="flex flex-col gap-2">
-            {ESCOPOS_COMP.map((o) => (
-              <button
-                key={o.value}
-                onClick={() => setEscopo(o.value)}
-                className={cn(
-                  "h-11 px-3 rounded-r1 border text-[13px] font-medium text-left transition-colors",
-                  escopo === o.value
-                    ? "border-brand bg-brand-wash text-brand"
-                    : "border-line text-ink-2"
-                )}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </FilterSheet>
       )}
     </>
   );

@@ -525,7 +525,7 @@ export async function carregarAnaliseSku(
     meses: [...mesesVistos].sort(),
     // Só os canais que venderam no recorte: oferecer filtro para canal
     // sem venda no período devolve uma tela vazia sem dizer por quê.
-    canais: canaisTodos.filter((c) => canaisVistos.has(c.id) || c.id === filtro.canalId),
+    canais: canaisTodos.filter((c) => canaisVistos.has(c.id) || (filtro.canalId ?? "").split(",").includes(c.id)),
     periodo: { inicio, fim },
     periodos: janelas,
     limites,

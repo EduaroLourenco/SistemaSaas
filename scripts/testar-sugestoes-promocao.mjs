@@ -5,7 +5,10 @@
  * Uso: node scripts/gerar-lib.mjs && node scripts/testar-sugestoes-promocao.mjs
  */
 import { strict as assert } from "node:assert";
-import { desempenhoPorPreco, sugerir, sugerirTodos, giroDoItem, cobertura, estadoDaRegra, REGRAS_DO_ROBO, PARAMETROS_PADRAO as P } from "./lib/sugestoes-promocao.mjs";
+import { casaBusca, desempenhoPorPreco, sugerir, sugerirTodos, giroDoItem, comTabela, faltaNaLinha, minimosDaLinha, cobertura, estadoDaRegra, REGRAS_DO_ROBO, PARAMETROS_PADRAO as P } from "./lib/sugestoes-promocao.mjs";
+
+import { corpoDaAlteracao } from "./lib/corpo-promocao.mjs";
+import { conferirPedido, jaEntrou } from "./lib/conferir-pedido.mjs";
 
 const HOJE = new Date("2026-11-26T12:00:00-03:00");
 const promo = (o) => ({
@@ -36,7 +39,7 @@ const black = (o) => promo({ codigo: "C-MLB6565848", tipo: "SELLER_CAMPAIGN", no
   assert.equal(s.recomendada.comprador, 97.49);
   assert.equal(s.recomendada.recebe, 103.49, "148,90 × (1 − 30,5%)");
   assert.deepEqual(s.recomendada.pedido, { mlb: "MLB4679320929", promocao: "P-MLB18251004", tipo: "SMART", oferta: "CANDIDATE-MLB4679320929-77851483561", estoque: null, tetoDoCanal: 97.49 });
-  assert.ok(s.tags.some((t) => t.texto === "Meli paga 4%"));
+  assert.ok(s.tags.some((t) => t.texto.startsWith("Meli paga")));
   /* Baixar a Black de 101,25 para 99,90 é 1,3%: abaixo da diferença mínima, não vira opção. */
   assert.ok(!s.opcoes.some((o) => o.acao === "baixar"));
 }
@@ -218,6 +221,104 @@ const black = (o) => promo({ codigo: "C-MLB6565848", tipo: "SELLER_CAMPAIGN", no
   assert.equal(r.melhor.de, 101.5, "a faixa de 1 dia não ganha");
   assert.equal(r.melhor.porDia, 3);
   assert.equal(r.faixas.find((f) => f.de === 120).unidades, 20);
+}
+
+/* ── Fora da tabela, não atrativa e campanha agendada ── */
+{
+  const base = { precoCheio: 200, minimo: { valor: 100, fonte: "tabela", vigencia: null } };
+  const fixa = (o) => promo({ preco: 80, precoCheio: 200, sellerPct: 60, oferta: "C", ...o });
+  const f = sugerir(item({ ...base, promos: [fixa(), black({ status: "candidate", preco: 70, precoCheio: 200, maximo: 90 })] }), P, {}, HOJE);
+  assert.equal(f.recomendada, null, "fora da tabela nunca é recomendada");
+  assert.equal(f.marcada, false);
+  assert.deepEqual(f.foraDaTabela.map((o) => o.recebe), [80, 90], "fixa a 80; a de preço nosso só chega ao teto de 90");
+  /* Convite que o canal sugere abaixo do mínimo, mas deixa subir: vai ao mínimo. */
+  const sobe = sugerir(item({ ...base, promos: [black({ status: "candidate", preco: 70, precoCheio: 200, maximo: 190 })] }), P, {}, HOJE);
+  assert.deepEqual(sobe.noMinimo.map((o) => [o.acao, o.recebe]), [["entrar", 100]]);
+  assert.equal(sobe.foraDaTabela.length, 0);
+  /* Preço do canal que não fica menor que o de hoje. */
+  const n = sugerir(item({ ...base, promos: [black({ status: "started", preco: 110, precoCheio: 200 }), fixa({ preco: 120, sellerPct: 35 })] }), P, {}, HOJE);
+  assert.deepEqual(n.naoAtrativas.map((o) => o.comprador), [120]);
+  /* Agendada abaixo do mínimo sobe, e começa desmarcada; acima do teto de 5% de desconto, não. */
+  const ag = sugerir(item({ ...base, promos: [black({ status: "pending", preco: 95, precoCheio: 200 })] }), P, {}, HOJE);
+  assert.equal(ag.noMinimo[0].pedido.preco, 100);
+  assert.equal(ag.marcada, false);
+  assert.equal("corpo" in corpoDaAlteracao(ag.noMinimo[0].pedido), true);
+  assert.equal("erro" in corpoDaAlteracao({ ...ag.noMinimo[0].pedido, agendada: false }), true);
+  const vivo = (status, price) => [{ id: "C-MLB6565848", type: "SELLER_CAMPAIGN", status, price }];
+  assert.equal(conferirPedido(ag.noMinimo[0].pedido, vivo("pending", 95)).vai, true);
+  assert.equal(conferirPedido(ag.noMinimo[0].pedido, vivo("started", 95)).vai, false);
+  assert.equal(jaEntrou(ag.noMinimo[0].pedido, vivo("pending", 95)), false, "95 não é 100: a subida não aconteceu");
+  const curto = sugerir(item({ ...base, precoCheio: 104, promos: [black({ status: "pending", preco: 95, precoCheio: 104 })] }), P, {}, HOJE);
+  assert.equal(curto.noMinimo.length, 0, "teto 98,80 < mínimo 100");
+  /* Já abaixo do mínimo: continua alerta, mas a agendada pode ser corrigida. */
+  const al = sugerir(item({ ...base, promos: [black({ status: "started", preco: 60 }), black({ codigo: "D", status: "pending", preco: 70 })] }), P, {}, HOJE);
+  assert.deepEqual([al.grupo, al.opcoes.length, al.noMinimo.length], ["alerta", 0, 1]);
+  /* A que respeita a tabela vem antes da mais barata que só a tolerância deixou passar. */
+  const t = sugerir(item({ ...base, promos: [fixa({ codigo: "A", preco: 97, sellerPct: 51.5 }), fixa({ codigo: "B", preco: 105, sellerPct: 47.5 })] }), { ...P, toleranciaPct: 5 }, {}, HOJE);
+  assert.equal(t.recomendada.promocao, "B");
+  assert.deepEqual(t.foraDaTabela.map((o) => o.promocao), ["A"]);
+}
+
+/* ── A base do mínimo: tabela, margem ou as duas ── */
+{
+  /* (50 + 1 + 9) ÷ (1 − 11,5% − 6% − 10%) = 82,76 */
+  const custo = { mercadoria: 50, embalagem: 1, frete: 9, impostoPct: 6 };
+  const i = item({ precoCheio: 150, comissaoPct: 11.5, custo, margemMinimaPct: 10, minimo: { valor: 80, fonte: "tabela", vigencia: null }, promos: [black({ precoCheio: 150, maximo: 140 })] });
+  const com = (baseMinimo, o = {}, a = {}, x = {}) => sugerir({ ...i, ...x }, { ...P, toleranciaPct: 5, baseMinimo, ...o }, a, HOJE);
+  assert.deepEqual([com("preco").minimo, com("preco").minimoEfetivo, com("preco").fonteMinimo], [80, 76, "tabela"]);
+  assert.deepEqual([com("margem").minimo, com("margem").minimoEfetivo, com("margem").fonteMinimo], [82.76, 82.76, "custo"], "tolerância não fura a margem");
+  assert.equal(com("margem").recomendada.recebe, 82.76);
+  assert.deepEqual([com("duas").minimo, com("duas").minimoEfetivo], [82.76, 82.76], "vale o maior");
+  const alta = { minimo: { valor: 100, fonte: "tabela", vigencia: null } };
+  assert.deepEqual([com("duas", {}, {}, alta).minimo, com("duas", {}, {}, alta).minimoEfetivo], [100, 95]);
+  /* Uma cobre o que falta na outra. */
+  assert.equal(com("duas", {}, {}, { minimo: null }).minimo, 82.76);
+  assert.equal(com("duas", {}, {}, { custo: null }).minimo, 80);
+  assert.equal(com("margem", {}, {}, { custo: null }).grupo, "alerta");
+  assert.equal(com("preco", {}, {}, { minimo: null }).grupo, "alerta");
+  assert.equal(com("margem", { margemMinimaPct: 30 }, {}, { margemMinimaPct: null }).minimo, 114.29, "sem margem própria, a padrão");
+  assert.equal(com("margem", { margemParadoPct: 0 }, {}, { vendas: { u7: 0, u30: 0, u90: 0, ultimaVenda: null } }).minimoEfetivo, 72.73);
+  assert.deepEqual([com("margem", {}, { minimo: 70 }).minimoEfetivo, com("margem", {}, { minimo: 70 }).fonteMinimo], [70, "ajustado"], "o lápis manda");
+  assert.equal(com("preco", { regrasDesligadas: ["tolerancia"] }).minimoEfetivo, 80);
+
+  const l = {
+    sku: "SKU", produtoId: "p", titulo: "t", foto: null, tipos: { classico: { anuncios: 1, preco: 150, comissao: 11.5, comissao30: 6 } },
+    classico: 80, premium: null, mercadoria: 50, embalagem: 1, impostoPct: 6, freteCadastro: 20, frete30: 9,
+    margemMinimaPct: 10, unidades30: 3, margem30: null, adsPct: null,
+  };
+  assert.deepEqual(minimosDaLinha(l, { ...P, baseMinimo: "duas" }).classico, { tabela: 80, margem: 82.76, vale: 82.76 });
+  const it = comTabela({ ...i, custo: null, comissaoPct: 11.5 }, l, null);
+  assert.deepEqual([it.custo.frete, it.comissaoPct], [9, 11.5], "frete medido; comissão reduzida de campanha não baixa o piso");
+  assert.equal(comTabela({ ...i, comissaoPct: null }, l, null).comissaoPct, 11.5, "sem comissão lida, a padrão do tipo");
+  assert.ok(faltaNaLinha({ ...l, frete30: null, freteCadastro: 0 }, P).includes("custo"), "frete zero é por preencher");
+  assert.deepEqual(faltaNaLinha(l, P), []);
+  assert.deepEqual(faltaNaLinha({ ...l, classico: null, mercadoria: 0, margemMinimaPct: null }, P), ["preco", "custo", "margem", "tudo"]);
+}
+
+/* ── Busca por produto: toda promoção aparece, com opção ou com o motivo ── */
+{
+  const s = sugerir(item({
+    precoCheio: 150, minimo: { valor: 100, fonte: "tabela", vigencia: null },
+    promos: [
+      black({ codigo: "DENTRO", status: "started", preco: 110, precoCheio: 150 }),
+      promo({ codigo: "BOA", preco: 98, precoCheio: 150, sellerPct: 30, oferta: "O1" }),
+      promo({ codigo: "CARA", preco: 120, precoCheio: 150, sellerPct: 20, oferta: "O2" }),
+      promo({ codigo: "FURA", preco: 80, precoCheio: 150, sellerPct: 45, oferta: "O3" }),
+      promo({ codigo: "PRE", tipo: "PRE_NEGOTIATED", preco: 95, precoCheio: 150, oferta: "O4" }),
+      black({ codigo: "AGENDADA", status: "pending", preco: 90, precoCheio: 150 }),
+      promo({ codigo: "CUPOM", tipo: "SELLER_COUPON_CAMPAIGN" }),
+    ],
+  }), P, {}, HOJE);
+  const d = new Map(s.decisoes.map((x) => [x.promo.codigo, x]));
+  assert.equal(s.decisoes.length, 7, "nenhuma promoção some");
+  assert.ok(s.decisoes.every((x) => x.porque), "toda linha diz o porquê");
+  assert.deepEqual([...d].map(([k, x]) => [k, x.opcao?.acao ?? null]), [["DENTRO", "baixar"], ["BOA", "aceitar"], ["CARA", "aceitar"], ["FURA", "aceitar"], ["PRE", null], ["AGENDADA", "reescrever"], ["CUPOM", null]]);
+  assert.equal(d.get("BOA").opcao, s.recomendada);
+  assert.equal(d.get("CARA").porque, "não baixa o preço de hoje");
+  assert.ok(!s.opcoes.includes(d.get("CARA").opcao), "a lista de sugeridas não muda");
+  const p = sugerir(item({ statusAnuncio: "pausado", promos: [black({})] }), P, {}, HOJE);
+  assert.deepEqual(p.decisoes.map((x) => [x.opcao, x.porque]), [[null, "anúncio pausado"]]);
+  assert.ok(casaBusca("colchao MLB-123", ["Colchão Probel", null, "MLB1234"]) && !casaBusca("colchão sofá", ["Colchão", null]));
 }
 
 console.log("promoções sugeridas: ok");

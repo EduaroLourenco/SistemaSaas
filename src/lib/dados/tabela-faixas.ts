@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { paginar } from "./paginar";
+import { linhaDoPeso, linhaDosPedidos, reputacaoDoNivel, type Reputacao } from "@/lib/precificacao/frete-meli";
 
 /**
  * A Fórmula base do Meli como tabela: o preço de cada SKU em cada faixa de
@@ -24,6 +25,14 @@ export type LinhaFaixas = {
   fluxo: (number | null)[] | null;
   /** Tabela na alíquota cheia, versão anterior. */
   antes: number | null;
+  /** Peso cobrado no envio do Meli (linha da tabela); nulo sem pedido e sem peso. */
+  envioLinha: number | null;
+  /** De onde veio o peso: dos pedidos é o cobrado de fato; do cadastro é estimativa. */
+  envioOrigem: "pedidos" | "cadastro" | null;
+  envioReputacao: Reputacao;
+  /** Quem entrega os anúncios: o Mercado Envios, o vendedor (próprio ou Flex), ou os dois. */
+  envioMeli: boolean;
+  envioProprio: boolean;
 };
 
 export type TabelaFaixas = {
@@ -82,11 +91,36 @@ export async function montarTabelaFaixas(sb: SupabaseClient, operacao: string): 
   const anuncios = await paginar(() =>
     sb
       .from("anuncios")
-      .select("codigo_externo,sku_canal,produto_id,titulo,tipo,status")
+      .select("id,codigo_externo,sku_canal,produto_id,titulo,tipo,status,logistica,conta_canal_id")
       .eq("operacao_id", operacao)
       .like("codigo_externo", "MLB%")
   );
-  const produtos = await paginar(() => sb.from("produtos").select("id,sku,titulo").eq("operacao_id", operacao));
+  const produtos = await paginar(() => sb.from("produtos").select("id,sku,titulo,peso_kg,altura_cm,largura_cm,comprimento_cm").eq("operacao_id", operacao));
+  const { data: canaisRaw } = await sb.from("canais").select("id,codigo").eq("operacao_id", operacao);
+  const meliId = canaisRaw?.find((c) => c.codigo === "mercado_livre")?.id as string | undefined;
+  // A tabela de envio em vigor começou em 24/08/2026: pedido anterior pagou outro preço.
+  const desde = [new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10), "2026-08-24"].sort()[1];
+  const pedidos = meliId
+    ? ((await paginar(() =>
+        sb
+          .from("pedidos")
+          .select("total,frete_vendedor,pedido_itens(anuncio_id,sku,quantidade)")
+          .eq("operacao_id", operacao)
+          .eq("canal_id", meliId)
+          .eq("cancelado", false)
+          .gt("frete_vendedor", 0)
+          .gte("data", desde)
+          .order("id")
+      )) as unknown as { total: number; frete_vendedor: number; pedido_itens: { anuncio_id: string | null; sku: string | null; quantidade: number }[] }[])
+    : [];
+  const contas = [...new Set(anuncios.map((a) => String(a.conta_canal_id)))].filter((c) => c !== "null");
+  const niveis = await Promise.all(
+    contas.map(async (c) => {
+      const { data } = await sb.from("conta_reputacao_diaria").select("nivel").eq("conta_canal_id", c).order("data", { ascending: false }).limit(1);
+      return [c, reputacaoDoNivel(data?.[0]?.nivel as string | undefined)] as const;
+    })
+  );
+  const reputacao = new Map<string, Reputacao>(niveis);
   const { data: op } = await sb.from("operacoes").select("promo_tolerancia_pct").eq("id", operacao).maybeSingle();
 
   const faixas = [...new Set([...precos, ...fluxo].map((p) => k3(p.comissao)))].sort((a, b) => a - b);
@@ -120,12 +154,47 @@ export async function montarTabelaFaixas(sb: SupabaseClient, operacao: string): 
     if (s) porSku.set(s, [...(porSku.get(s) ?? []), a]);
   }
 
+  // Só pedido de um item: com dois, não dá para saber quanto do frete é de cada um.
+  const skuDoAnuncio = new Map(
+    anuncios.map((a) => [String(a.id), String(a.sku_canal ?? "").toUpperCase() || skuDoProduto.get(String(a.produto_id)) || ""])
+  );
+  const vendasDoSku = new Map<string, { preco: number; frete: number }[]>();
+  for (const p of pedidos) {
+    const [i] = p.pedido_itens;
+    if (p.pedido_itens.length !== 1 || !(i.quantidade > 0)) continue;
+    const s = (i.anuncio_id && skuDoAnuncio.get(i.anuncio_id)) || String(i.sku ?? "").toUpperCase();
+    if (!s) continue;
+    vendasDoSku.set(s, [...(vendasDoSku.get(s) ?? []), { preco: Number(p.total) / i.quantidade, frete: Number(p.frete_vendedor) / i.quantidade }]);
+  }
+  const pesoDoSku = new Map(
+    produtos.map((p) => [
+      String(p.sku ?? "").toUpperCase(),
+      Math.max(Number(p.peso_kg) || 0, ((Number(p.altura_cm) || 0) * (Number(p.largura_cm) || 0) * (Number(p.comprimento_cm) || 0)) / 6000),
+    ])
+  );
+  /*
+   * O peso do cadastro só estima onde acerta: colchão pesa 10 kg e paga por 50
+   * de cubagem. Em 02/12/2026 ele batia em 12 de 12 SKUs da Imprimil e em 2 de
+   * 81 da Probel — ali, estimar pelo cadastro prometia um recebe que não vem.
+   */
+  const medidos = new Map([...vendasDoSku].map(([s, v]) => [s, linhaDosPedidos(v)]));
+  const comparaveis = [...medidos].filter(([s, m]) => m != null && (pesoDoSku.get(s) ?? 0) > 0);
+  const acertos = comparaveis.filter(([s, m]) => linhaDoPeso(pesoDoSku.get(s)!) === m).length;
+  const cadastroServe = comparaveis.length < 5 || acertos * 2 >= comparaveis.length;
+  const PROPRIO = new Set(["default", "self_service"]);
+
   const linhas: LinhaFaixas[] = [];
   for (const [chave, ps] of porChave) {
     const lista = chave.startsWith("MLB") ? [porMlb.get(chave)].filter((a) => a != null) : porSku.get(chave.toUpperCase()) ?? [];
     const a = lista[0];
     const tipo = a?.tipo === "premium" ? "premium" : a?.tipo === "classico" ? "classico" : null;
     const cheia = k3((a && padraoMlb.get(String(a.codigo_externo))) || (tipo === "premium" ? 0.165 : 0.115));
+    const skuEnvio = chave.startsWith("MLB") && a ? skuDoAnuncio.get(String(a.id)) ?? "" : chave.toUpperCase();
+    const medida = medidos.get(skuEnvio) ?? null;
+    const peso = cadastroServe ? pesoDoSku.get(skuEnvio) ?? 0 : 0;
+    const ativos = lista.filter((x) => x.status === "ativo");
+    const usados = ativos.length ? ativos : lista;
+    const doMeli = usados.filter((x) => !PROPRIO.has(String(x.logistica)));
     linhas.push({
       chave,
       titulo: tituloDoSku.get(chave.toUpperCase())?.trim() || a?.titulo?.trim() || null,
@@ -135,6 +204,11 @@ export async function montarTabelaFaixas(sb: SupabaseClient, operacao: string): 
       precos: ps,
       fluxo: fluxoDe ? porChaveFluxo.get(chave) ?? faixas.map(() => null) : null,
       antes: antes.get(`${chave}|${cheia}`) ?? null,
+      envioLinha: medida ?? (peso > 0 ? linhaDoPeso(peso) : null),
+      envioOrigem: medida != null ? "pedidos" : peso > 0 ? "cadastro" : null,
+      envioReputacao: reputacao.get(String(doMeli[0]?.conta_canal_id)) ?? "verde",
+      envioMeli: !usados.length || doMeli.length > 0,
+      envioProprio: doMeli.length < usados.length,
     });
   }
   linhas.sort((x, y) => x.chave.localeCompare(y.chave));

@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import { lerFormulaBase, resumoFormulaBase } from "@/lib/planilhas/formula-base";
 import { carregarFormulaBase } from "@/lib/dados/formula-base";
 import { carregarCustosPromocao, baseDosAnuncios } from "@/lib/dados/custos-promocao";
-import type { RegraPreco } from "@/lib/planilhas/motor-promocoes";
+import { toleranciaEfetiva, type RegraPreco } from "@/lib/planilhas/motor-promocoes";
 import { processarPlanilha, type LinhaProcessada } from "@/lib/planilhas/processar";
 import { generateReport, type ReportItem } from "@/lib/planilhas/relatorio-gerencial";
 import { guardarPacote } from "@/lib/planilhas/pacotes";
@@ -206,6 +206,10 @@ export async function POST(req: NextRequest) {
         .filter((l) => l.tags.includes("tabela_acima_ml"))
         .sort((a, b) => (a.folga ?? 0) - (b.folga ?? 0)),
 
+      ajustado_tabela: todasLinhas
+        .filter((l) => l.tags.includes("ajustado_tabela"))
+        .sort((a, b) => (a.folga ?? 0) - (b.folga ?? 0)),
+
       tabela_acima_original: todasLinhas
         .filter((l) => l.tags.includes("tabela_acima_original"))
         .sort(
@@ -254,7 +258,7 @@ export async function POST(req: NextRequest) {
       // De onde veio a base — a tela mostra, para ninguém processar uma
       // semana inteira com a versão errada sem perceber.
       origemBase,
-      regra: { modo, margemMinima, comoUsar, toleranciaPct, custosUsados, custosIncompletos },
+      regra: { modo, margemMinima, comoUsar, toleranciaPct: toleranciaEfetiva(formulaData) * 100, custosUsados, custosIncompletos },
       arquivos,
       resumo: {
         lidos: todasLinhas.length,

@@ -14,4 +14,8 @@ assert(r2.faixa === 0.095 && r2.minimo === 481.37 && r2.dentro === false, "redu�
 const so = f.lerOferta(linha, 500, null, 0.115);
 assert(so.faixa === 0.115 && so.efetiva === null && so.recebe === 442.5 && so.dentro, "só preço " + JSON.stringify(so));
 assert(f.faixaDaComissao(0.01) === 0.045 && f.faixaDaComissao(0.115) === 0.125 && f.faixaDaComissao(0.0942) === 0.105, "arredondamento");
+// Print da Central de 02/12: 16,89 − 1,94 − 5,65 = 9,30, clássico 11,5%
+assert(f.recebeNaFaixa(16.89, 0.115, 5.65) === 9.3, "recebe com envio");
+const barato = f.lerOferta({ 0.115: 16.89 }, 16.89, 9.3, 0.115, 0.05, 5.65);
+assert(barato.faixa === 0.115 && barato.dentro, "item barato " + JSON.stringify(barato));
 console.log("ok: faixa de comissão confere com a Central");

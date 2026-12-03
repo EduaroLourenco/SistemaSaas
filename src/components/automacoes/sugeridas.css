@@ -151,3 +151,66 @@
   .sug-sim-calc { grid-template-columns: 1fr 1fr; }
   .sug-sim-calc > :first-child { grid-column: 1 / -1; }
 }
+
+/* ── filtro por regra ── */
+.sug-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
+.sug-chips button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 550; color: var(--ink-2); }
+.sug-chips button span { margin-left: 2px; font-weight: 700; }
+.sug-chips button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-wash); color: var(--brand-2); }
+.sug-falta-min { color: var(--down); font-weight: 650; }
+@media (max-width: 767px) { .sug-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .sug-chips button { flex: none; min-height: 44px; } }
+
+/* ── base do mínimo e tabela ── */
+.sug-base { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: 16px; }
+.sug-base-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sug-base-linha .sug-fonte { margin-top: 0; }
+.sug-base-rot { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.sug-chips { align-items: center; }
+.sug-chips button.falta { border-color: var(--warn); color: var(--warn); }
+.sug-nd { font-size: 12px; color: var(--ink-3); }
+.sug-sub { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
+.sug-sec { margin: 22px 0 6px; font-size: 15px; font-weight: 650; }
+.sug-sec span { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--ink-3); }
+.sug-tab { padding: 18px 24px 24px; }
+.sug-tab-topo { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.sug-tab-topo > input { width: 240px; max-width: 100%; }
+.sug-tab-quadro { margin-top: 14px; overflow: auto; max-height: 68dvh; border: 1px solid var(--line); border-radius: 10px; }
+.sug-tab-quadro table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+.sug-tab-quadro th, .sug-tab-quadro td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.sug-tab-quadro thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+.sug-tab-quadro thead button { min-height: 32px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.sug-tab-quadro tr > th:first-child { position: sticky; left: 0; z-index: 1; min-width: 240px; max-width: 280px; text-align: left; white-space: normal; background: var(--panel); border-right: 1px solid var(--line); }
+.sug-tab-quadro thead tr > th:first-child { z-index: 3; }
+.sug-tab-sku { display: block; font-weight: 650; }
+.sug-tab-nome { display: block; font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.sug-tab-quadro .ruim { color: var(--down); }
+.sug-com { display: block; }
+.sug-com i { font-style: normal; font-size: 11.5px; color: var(--ink-3); }
+.sug-cel { width: 96px; min-height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); text-align: right; color: var(--ink); }
+.sug-cel.falta { border-color: var(--warn); background: var(--warn-wash); }
+.sug-cel.mudou { border-color: var(--brand); background: var(--brand-wash); }
+.sug-cel.ruim { border-color: var(--down); background: var(--down-wash); }
+@media (max-width: 767px) {
+  .sug-tab { padding: 14px 16px 20px; }
+  .sug-tab-quadro tr > th:first-child { min-width: 150px; max-width: 150px; }
+  .sug-cel { min-height: 44px; font-size: 16px; }
+  .sug-tab-topo > input { width: 100%; }
+}
+
+/* ── busca por produto ── */
+.sug-busca { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.sug-busca input { flex: 1 1 220px; min-height: 44px; }
+.sug-busca button { min-height: 44px; }
+.sug-produto { padding: 18px 2px; border-bottom: 1px solid var(--line); }
+.sug-produto-cab { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 12px; align-items: start; }
+.sug-promos { list-style: none; margin: 10px 0 0; padding: 0 0 0 56px; }
+.sug-promos > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.sug-promos > li > div:first-child { padding-top: 2px; }
+.sug-promos > li.on { background: linear-gradient(90deg, var(--brand-wash), transparent 60%); }
+.sug-promos .sug-acao { margin-top: 0; }
+.sug-promos .sug-numeros { margin-top: 3px; }
+.sug-verbo.nada { color: var(--ink-3); }
+@media (max-width: 720px) {
+  .sug-produto-cab { grid-template-columns: minmax(0, 1fr) auto; }
+  .sug-promos { padding-left: 0; }
+}

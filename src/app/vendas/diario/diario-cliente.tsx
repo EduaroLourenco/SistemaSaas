@@ -74,7 +74,7 @@ function resumir(p: Periodo): Resumo {
     visitas: s.visitas,
     conversao: s.visitas ? (s.pedComVisita / s.visitas) * 100 : 0,
     ads: s.ads,
-    tacos: s.receita ? (s.ads / s.receita) * 100 : 0,
+    tacos: s.receita - s.cancelado > 0 ? (s.ads / (s.receita - s.cancelado)) * 100 : 0,
     cancelado: s.cancelado,
     pctCancel: s.receita ? (s.cancelado / s.receita) * 100 : 0,
   };
@@ -120,7 +120,7 @@ const LINHAS: Linha[] = [
   {
     tipo: "metrica",
     id: "pedidos",
-    nome: "Pedidos",
+    nome: "Pedidos com cancelados",
     valor: (r) => r.pedidos,
     fmt: count,
     escala: "soma",
@@ -367,7 +367,7 @@ export default function ComparativoDiario({
         const linha: Record<string, number | null> = { dia: i + 1 };
         colunas.forEach((c, idx) => {
           const d = c.periodo.dias[i];
-          linha[`c${idx}`] = d ? d[metricaGrafico] : null;
+          linha[`c${idx}`] = !d ? null : metricaGrafico === "receita" ? d.receita - d.cancelado : metricaGrafico === "pedidos" ? pedidosValidos(d.pedidos, d.pedidosCancelados) : d.visitas;
         });
         return linha;
       }),
@@ -399,7 +399,7 @@ export default function ComparativoDiario({
         }
         filters={
           <BarraFiltros>
-            <Filtro rotulo="Canal">
+            <Filtro rotulo="Canais" composto>
               <SelectRecorte
                 grupos={dados.opcoes}
                 valor={canalAtual}

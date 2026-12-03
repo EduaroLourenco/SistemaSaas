@@ -1,29 +1,33 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, ChevronDown, LineChart, Pencil, RefreshCw, Settings2, Upload } from "lucide-react";
+import { AlertTriangle, ChevronDown, LineChart, Pencil, RefreshCw, Search, Settings2, X, Upload } from "lucide-react";
 import { gerizoFetch } from "@/lib/demo/runtime";
 import { Badge, Button, EmptyState, Panel, Skeleton } from "@/components/ui/primitives";
-import { Checkbox, Field, Input, Select, Sheet, Toggle } from "@/components/ui/controls";
+import { Checkbox, Field, Input, Segmented, Select, Sheet, Toggle } from "@/components/ui/controls";
 import { FotoAnuncio } from "@/components/ui/foto-anuncio";
 import { count, money } from "@/lib/format";
 import type { DadosSugestoes, SugestoesDaConta } from "@/lib/dados/sugestoes";
 import {
   REGRAS_DO_ROBO,
   cobertura,
+  comTabela,
   desempenhoPorPreco,
   estadoDaRegra,
   margemNoPreco,
   sugerirTodos,
   type Ajuste,
+  type Decisao,
   type DiaDoAnuncio,
   type Grupo,
   type ItemBruto,
   type Opcao,
   type Parametros,
+  type TabelaPromocao,
   type Sugestao,
 } from "@/lib/planilhas/sugestoes-promocao";
 import type { PedidoDeAceite } from "@/lib/planilhas/corpo-promocao";
+import { EscolhaDaBase, TabelaSheet, type FiltroTabela } from "./tabela";
 import "./sugeridas.css";
 
 /**
@@ -43,16 +47,53 @@ import "./sugeridas.css";
 type Contexto = Omit<DadosSugestoes, "itens" | "falhas" | "lidoEm">;
 type EstadoConta = { estado: "lendo" } | { estado: "ok"; dados: SugestoesDaConta } | { estado: "erro"; erro: string };
 
-const ABAS: { k: Grupo; rotulo: string }[] = [
+type Aba = Grupo | "no_minimo" | "fora_tabela" | "nao_atrativa";
+const ABAS: { k: Aba; rotulo: string }[] = [
   { k: "aceitar", rotulo: "Para aceitar" },
+  { k: "no_minimo", rotulo: "Reescrever no mínimo" },
   { k: "baixar", rotulo: "Baixar preço" },
+  { k: "fora_tabela", rotulo: "Fora da tabela" },
+  { k: "nao_atrativa", rotulo: "Não atrativas" },
   { k: "alerta", rotulo: "Alertas" },
   { k: "no_alvo", rotulo: "No alvo" },
-  { k: "fora", rotulo: "Fora" },
+  { k: "fora", rotulo: "Sem promoção" },
 ];
 
-const ACAO: Record<Opcao["acao"], string> = { aceitar: "Aceitar", entrar: "Entrar", baixar: "Baixar" };
-const FONTE: Record<string, string> = { tabela: "tabela", formula_base: "Fórmula base", custo: "custo" };
+/** Um item pode aparecer em mais de uma aba; o envio leva uma opção só. */
+const naAba = (s: Sugestao, aba: Aba) =>
+  aba === "no_minimo" ? s.noMinimo.length > 0
+  : aba === "fora_tabela" ? s.foraDaTabela.length > 0
+  : aba === "nao_atrativa" ? s.naoAtrativas.length > 0
+  : aba === "fora" ? s.grupo === "fora" && !s.noMinimo.length && !s.foraDaTabela.length && !s.naoAtrativas.length
+  : s.grupo === aba;
+
+const opcoesDaAba = (s: Sugestao, aba: Aba): Opcao[] =>
+  aba === "no_minimo" ? s.noMinimo : aba === "fora_tabela" ? s.foraDaTabela : aba === "nao_atrativa" ? [] : s.opcoes;
+
+/* ── Filtro por regra: dentro do mesmo tipo soma, entre tipos cruza ── */
+const FILTROS: { k: string; tipo: string; rotulo: string; vale: (s: Sugestao, o: Opcao | null, marcada: boolean) => boolean }[] = [
+  { k: "marcadas", tipo: "marcacao", rotulo: "Selecionadas", vale: (_s, _o, m) => m },
+  { k: "na_tabela", tipo: "tabela", rotulo: "Na tabela", vale: (s, o) => o != null && posicao(s, o) === "na_tabela" },
+  { k: "tolerancia", tipo: "tabela", rotulo: "Abaixo · tolerância", vale: (s, o) => o != null && posicao(s, o) === "tolerancia" },
+  { k: "giro", tipo: "tabela", rotulo: "Abaixo · tolerância de giro", vale: (s, o) => o != null && posicao(s, o) === "giro" },
+  { k: "fora", tipo: "tabela", rotulo: "Abaixo · fora da tolerância", vale: (s, o) => o != null && posicao(s, o) === "fora" },
+  { k: "meli_paga", tipo: "regra", rotulo: "Meli paga a diferença", vale: (_s, o) => o?.regra === "meli_paga" },
+  { k: "entrar", tipo: "regra", rotulo: "Entrar no mínimo", vale: (_s, o) => o?.acao === "entrar" },
+  { k: "sobe", tipo: "regra", rotulo: "Agendada abaixo do mínimo", vale: (_s, o) => o?.acao === "reescrever" && o.comprador > (o.precoAtual ?? 0) },
+  { k: "desce", tipo: "regra", rotulo: "Agendada acima do mínimo", vale: (_s, o) => o?.acao === "reescrever" && o.comprador < (o.precoAtual ?? 0) },
+  { k: "parado", tipo: "giro", rotulo: "Parado", vale: (s) => s.giro.parado },
+  { k: "sobrando", tipo: "giro", rotulo: "Estoque sobrando", vale: (s) => s.giro.sobrando },
+  { k: "acabando", tipo: "giro", rotulo: "Estoque acabando", vale: (s) => s.giro.acabando },
+];
+
+function posicao(s: Sugestao, o: Opcao): "na_tabela" | "tolerancia" | "giro" | "fora" {
+  if (s.minimo == null || o.recebe >= s.minimo - 0.005) return "na_tabela";
+  if (o.recebe >= s.pisoSemGiro! - 0.005) return "tolerancia";
+  return o.recebe >= s.minimoEfetivo! - 0.005 ? "giro" : "fora";
+}
+
+const ACAO: Record<Opcao["acao"], string> = { aceitar: "Aceitar", entrar: "Entrar", baixar: "Baixar", reescrever: "Reescrever" };
+const FONTE: Record<string, string> = { tabela: "tabela", formula_base: "Fórmula base", custo: "margem", ajustado: "ajustado" };
 const dataCurta = (iso: string | null) =>
   iso ? new Date(iso + (iso.length === 10 ? "T12:00:00" : "")).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
 const contaCurta = (nome: string) => nome.split("—")[0].trim();
@@ -74,7 +115,21 @@ export function LinhaSugeridas({ aberta, onAbrir }: { aberta: boolean; onAbrir: 
 
 /* ══ O painel ═════════════════════════════════════════════════ */
 
-export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
+/** Busca por produto: só lê ao enviar, porque cada busca vai ao canal. */
+export function BuscaProduto({ atual, onBuscar }: { atual: string; onBuscar: (q: string) => void }) {
+  const [texto, setTexto] = React.useState(atual);
+  return (
+    <form className="sug-busca" role="search" onSubmit={(e) => { e.preventDefault(); const t = texto.trim(); if (!t || t.length >= 3) onBuscar(t); }}>
+      <Input value={texto} minLength={3} maxLength={120} onChange={(e) => setTexto(e.target.value)} placeholder="Produto, SKU ou MLB" aria-label="Buscar produto" />
+      <Button type="submit" variant="primary"><Search size={15} /> Buscar</Button>
+      {atual && <Button type="button" variant="ghost" onClick={() => { setTexto(""); onBuscar(""); }}><X size={15} /> Limpar</Button>}
+    </form>
+  );
+}
+
+/** Com `busca`, lê só os anúncios que casam e mostra todas as promoções de cada um. */
+export function PainelSugeridas({ contaFiltro, busca = "" }: { contaFiltro: string; busca?: string }) {
+  const contaDaBusca = busca ? contaFiltro : "";
   const [ctx, setCtx] = React.useState<Contexto | null>(null);
   const [erroCtx, setErroCtx] = React.useState<string | null>(null);
   const [contas, setContas] = React.useState<Map<string, EstadoConta>>(new Map());
@@ -82,10 +137,14 @@ export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
   const [ajustes, setAjustes] = React.useState<Map<string, Ajuste>>(new Map());
   const [escolha, setEscolha] = React.useState<Map<string, string>>(new Map());
   const [marcacao, setMarcacao] = React.useState<Map<string, boolean>>(new Map());
-  const [aba, setAba] = React.useState<Grupo>("aceitar");
+  const [aba, setAba] = React.useState<Aba>("aceitar");
+  const [filtros, setFiltros] = React.useState<Set<string>>(new Set());
   const [lapis, setLapis] = React.useState<Sugestao[] | null>(null);
   const [simular, setSimular] = React.useState<Sugestao | null>(null);
   const [regras, setRegras] = React.useState(false);
+  const [tabela, setTabela] = React.useState<TabelaPromocao | null>(null);
+  const [erroTabela, setErroTabela] = React.useState<string | null>(null);
+  const [verTabela, setVerTabela] = React.useState<{ filtro: FiltroTabela; vista: "preco" | "margem" } | null>(null);
   const [revisar, setRevisar] = React.useState(false);
   const [aviso, setAviso] = React.useState<string | null>(null);
 
@@ -100,9 +159,10 @@ export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
       /* Uma conta por vez: a cota do canal é uma só, e a primeira conta
          aparece enquanto a próxima ainda lê. */
       for (const conta of c.contas as Contexto["contas"]) {
+        if (contaDaBusca && conta.id !== contaDaBusca) continue;
         setContas((m) => new Map(m).set(conta.id, { estado: "lendo" }));
         try {
-          const q = new URLSearchParams({ conta: conta.id, ...(forcar ? { forcar: "1" } : {}) });
+          const q = new URLSearchParams({ conta: conta.id, ...(busca ? { busca } : {}), ...(forcar ? { forcar: "1" } : {}) });
           const rc = await gerizoFetch(`/api/automacoes/sugestoes?${q}`);
           const d = await rc.json();
           setContas((m) => new Map(m).set(conta.id, rc.ok ? { estado: "ok", dados: d } : { estado: "erro", erro: d.erro ?? "falhou" }));
@@ -113,8 +173,35 @@ export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
     } catch (e) {
       setErroCtx(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [busca, contaDaBusca]);
   React.useEffect(() => { void carregar(); }, [carregar]);
+
+  /* Preço e custo são só banco: voltam em segundos, sem reler os convites. */
+  const carregarTabela = React.useCallback(async () => {
+    setErroTabela(null);
+    try {
+      const r = await gerizoFetch("/api/automacoes/tabela");
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.erro ?? "não consegui abrir a tabela");
+      setTabela(j);
+    } catch (e) {
+      setErroTabela(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+  React.useEffect(() => { void carregarTabela(); }, [carregarTabela]);
+
+  /** Devolve o erro, se não gravou. */
+  const gravarParams = React.useCallback(async (p: Parametros): Promise<string | null> => {
+    const r = await gerizoFetch("/api/automacoes/robo", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(p),
+    }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (!r?.ok || !j) return j?.erro ?? "não consegui guardar a escolha";
+    setParams(j.parametros);
+    return null;
+  }, []);
 
   const itens = React.useMemo(() => {
     const todos: ItemBruto[] = [];
@@ -122,35 +209,58 @@ export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
     return todos;
   }, [contas, contaFiltro]);
 
-  const sugestoes = React.useMemo(
-    () => (params ? sugerirTodos(itens, params, ajustes) : []),
-    [itens, params, ajustes]
+  const porSku = React.useMemo(() => new Map((tabela?.linhas ?? []).map((l) => [l.sku.trim().toUpperCase(), l])), [tabela]);
+  const itensVivos = React.useMemo(
+    () => itens.map((i) => comTabela(i, i.sku ? porSku.get(i.sku.trim().toUpperCase()) : undefined, tabela?.vigencia ?? null)),
+    [itens, porSku, tabela]
   );
-  const porGrupo = React.useMemo(() => {
-    const m = new Map<Grupo, Sugestao[]>();
-    for (const s of sugestoes) m.set(s.grupo, [...(m.get(s.grupo) ?? []), s]);
-    return m;
-  }, [sugestoes]);
+  /* Sem a tabela lida, custo e margem do produto não estão aqui: não sugere por eles. */
+  const esperaTabela = params != null && params.baseMinimo !== "preco" && !tabela;
+  const sugestoes = React.useMemo(
+    () => (params && !esperaTabela ? sugerirTodos(itensVivos, params, ajustes) : []),
+    [itensVivos, params, ajustes, esperaTabela]
+  );
+  const porAba = React.useMemo(
+    () => new Map(ABAS.map((a) => [a.k, sugestoes.filter((s) => naAba(s, a.k))])),
+    [sugestoes]
+  );
 
   const opcaoDe = React.useCallback(
-    (s: Sugestao) => s.opcoes.find((o) => o.id === escolha.get(s.chave)) ?? s.recomendada,
-    [escolha]
+    (s: Sugestao) => busca
+      /* Na busca só vai o que a pessoa marcou: se a opção sumiu, não troca por outra. */
+      ? s.decisoes.find((d) => d.opcao && d.opcao.id === escolha.get(s.chave))?.opcao ?? null
+      : [...s.opcoes, ...s.noMinimo, ...s.foraDaTabela].find((o) => o.id === escolha.get(s.chave)) ?? s.recomendada,
+    [escolha, busca]
   );
-  const marcada = React.useCallback((s: Sugestao) => Boolean(s.recomendada) && (marcacao.get(s.chave) ?? s.marcada), [marcacao]);
-  const selecionadas = sugestoes.filter((s) => (s.grupo === "aceitar" || s.grupo === "baixar") && marcada(s));
+  const marcada = React.useCallback((s: Sugestao) => Boolean(opcaoDe(s)) && (marcacao.get(s.chave) ?? (!busca && s.marcada)), [marcacao, opcaoDe, busca]);
+  const selecionadas = sugestoes.filter(marcada);
 
   const lendo = [...contas.values()].some((e) => e.estado === "lendo");
   const nomeLendo = ctx?.contas.find((c) => contas.get(c.id)?.estado === "lendo")?.nome;
-  const visiveis = porGrupo.get(aba) ?? [];
-  const acionaveis = visiveis.filter((s) => s.recomendada);
-  const todasMarcadas = acionaveis.length > 0 && acionaveis.every(marcada);
+  const daAba = porAba.get(aba) ?? [];
+  /* A opção que esta aba mostra, e se é ela que está marcada para envio. */
+  const opcaoNaAba = (s: Sugestao) => {
+    const lista = opcoesDaAba(s, aba);
+    return lista.find((o) => o.id === escolha.get(s.chave)) ?? lista[0] ?? null;
+  };
+  const marcadaNaAba = (s: Sugestao) => marcada(s) && opcaoDe(s)?.id === opcaoNaAba(s)?.id;
+  const passa = (s: Sugestao, ativos: Set<string>) =>
+    [...new Set(FILTROS.filter((f) => ativos.has(f.k)).map((f) => f.tipo))].every((tipo) =>
+      FILTROS.some((f) => f.tipo === tipo && ativos.has(f.k) && f.vale(s, opcaoNaAba(s), marcadaNaAba(s)))
+    );
+  const comFiltro = aba !== "alerta" && aba !== "nao_atrativa";
+  const chips = comFiltro
+    ? FILTROS.map((f) => ({ ...f, n: daAba.filter((s) => f.vale(s, opcaoNaAba(s), marcadaNaAba(s))).length })).filter((f) => f.n > 0 || filtros.has(f.k))
+    : [];
+  const visiveis = comFiltro ? daAba.filter((s) => passa(s, filtros)) : daAba;
+  const acionaveis = visiveis.filter((s) => opcaoNaAba(s));
+  const todasMarcadas = acionaveis.length > 0 && acionaveis.every(marcadaNaAba);
+  const marcar = (s: Sugestao, v: boolean) => {
+    if (v) setEscolha((m) => new Map(m).set(s.chave, opcaoNaAba(s)!.id));
+    setMarcacao((m) => new Map(m).set(s.chave, v));
+  };
 
-  const marcarTodas = (v: boolean) =>
-    setMarcacao((m) => {
-      const n = new Map(m);
-      for (const s of acionaveis) n.set(s.chave, v);
-      return n;
-    });
+  const marcarTodas = (v: boolean) => acionaveis.forEach((s) => marcar(s, v));
 
   if (erroCtx) return <EmptyState title="Não consegui montar as sugestões" description={erroCtx} />;
   if (!ctx || !params) return <Skeleton className="mt-4 h-48 w-full" />;
@@ -162,24 +272,42 @@ export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
   }, 0);
 
   return (
-    <section className="sug-painel" aria-label="Promoções sugeridas">
+    <section className="sug-painel" aria-label={busca ? "Busca por produto" : "Promoções sugeridas"}>
       <div className="sug-topo">
         <div className="sug-heroi">
-          <span className="big">{count(selecionadas.length)}</span>
+          <span className="big">{count(busca ? sugestoes.length : selecionadas.length)}</span>
           <span className="leg">
-            selecionadas para enviar
+            {busca ? <>{sugestoes.length === 1 ? "anúncio" : "anúncios"} com “{busca}”</> : "selecionadas para enviar"}
             {desconto > 0 && <> · <b>{money(desconto)}</b> a menos para o comprador, somado</>}
           </span>
         </div>
         <div className="sug-acoes">
-          <Button variant="ghost" onClick={() => setRegras(true)}><Settings2 size={15} /> Regras do robô</Button>
+          {!busca && <Button variant="ghost" onClick={() => setRegras(true)}><Settings2 size={15} /> Regras do robô</Button>}
           <Button variant="ghost" onClick={() => void carregar(true)} disabled={lendo}>
             <RefreshCw size={15} className={lendo ? "animate-spin" : undefined} /> {lendo ? "Lendo…" : "Atualizar"}
           </Button>
         </div>
       </div>
 
-      <FonteDoMinimo ctx={ctx} onImportado={(m) => { setAviso(m); void carregar(true); }} />
+      {!busca && <EscolhaDaBase
+        params={params}
+        tabela={tabela}
+        erro={erroTabela}
+        onBase={(b) => {
+          const antes = params;
+          /* Troca na hora e guarda atrás; se não guardar, vale só nesta tela e o aviso diz. */
+          setParams({ ...params, baseMinimo: b });
+          /* Marcação e promoção escolhida eram da conta anterior. */
+          setMarcacao(new Map());
+          setEscolha(new Map());
+          setAviso(null);
+          void gravarParams({ ...antes, baseMinimo: b }).then((e) => e && setAviso(`Aplicado só nesta tela: ${e}`));
+        }}
+        onAbrir={(filtro, vista) => setVerTabela({ filtro, vista })}
+      >
+        <FonteDoMinimo ctx={ctx} onImportado={(m) => { setAviso(m); void carregarTabela(); void carregar(true); }} />
+      </EscolhaDaBase>}
+      {busca && erroTabela && <p className="sug-aviso"><AlertTriangle size={14} /> {erroTabela}</p>}
 
       {ctx.faltaMigracao && (
         <p className="sug-aviso"><AlertTriangle size={14} /> {ctx.faltaMigracao}</p>
@@ -190,21 +318,63 @@ export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
         <p key={id} className="sug-aviso"><AlertTriangle size={14} /> {ctx.contas.find((c) => c.id === id)?.nome}: {(e as { erro: string }).erro}</p>
       ))}
 
+      {busca ? (<>
+        {[...contas].map(([id, e]) => e.estado === "ok" && (e.dados.naoLidos > 0 || (e.dados.cortados ?? 0) > 0) && (
+          <p key={id} className="sug-aviso">
+            <AlertTriangle size={14} /> {contaCurta(ctx.contas.find((c) => c.id === id)?.nome ?? "")}:{" "}
+            {[(e.dados.cortados ?? 0) > 0 && `mais ${count(e.dados.cortados!)} anúncios, refine a busca`, e.dados.naoLidos > 0 && `${count(e.dados.naoLidos)} sem leitura no canal`].filter(Boolean).join(" · ")}
+          </p>
+        ))}
+        {!sugestoes.length ? (
+          <EmptyState title={lendo || (esperaTabela && !erroTabela) ? "Ainda lendo" : "Nenhum anúncio encontrado"} />
+        ) : (
+          <ul className="sug-lista">
+            {sugestoes.map((s) => (
+              <LinhaProduto
+                key={s.chave}
+                s={s}
+                escolhida={marcada(s) ? opcaoDe(s)?.id ?? null : null}
+                onMarcar={(id, v) => {
+                  setEscolha((m) => new Map(m).set(s.chave, id));
+                  setMarcacao((m) => new Map(m).set(s.chave, v));
+                }}
+                onLapis={() => setLapis([s])}
+                onSimular={() => setSimular(s)}
+              />
+            ))}
+          </ul>
+        )}
+      </>) : (<>
       <div className="sug-abas" role="tablist">
         {ABAS.map((a) => (
-          <button key={a.k} type="button" role="tab" aria-selected={aba === a.k} onClick={() => setAba(a.k)}>
-            {a.rotulo} <span>{count(porGrupo.get(a.k)?.length ?? 0)}</span>
+          <button key={a.k} type="button" role="tab" aria-selected={aba === a.k} onClick={() => { setAba(a.k); setFiltros(new Set()); }}>
+            {a.rotulo} <span>{count(porAba.get(a.k)?.length ?? 0)}</span>
           </button>
         ))}
       </div>
 
+      {chips.length > 0 && (
+        <div className="sug-chips" role="group" aria-label="Filtrar">
+          {chips.map((f) => (
+            <button
+              key={f.k}
+              type="button"
+              aria-pressed={filtros.has(f.k)}
+              onClick={() => setFiltros((a) => { const n = new Set(a); if (!n.delete(f.k)) n.add(f.k); return n; })}
+            >
+              {f.rotulo} <span>{count(f.n)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {acionaveis.length > 0 && (
         <div className="sug-barra">
-          <Checkbox checked={todasMarcadas} onChange={marcarTodas} label={todasMarcadas ? "Desmarcar todas" : "Marcar todas"} />
+          <Checkbox checked={todasMarcadas} onChange={marcarTodas} label={todasMarcadas ? "Desmarcar todas" : aba === "no_minimo" ? `Oferecer o mínimo nas ${count(acionaveis.length)}` : `Marcar ${acionaveis.length === daAba.length ? "todas" : `as ${count(acionaveis.length)}`}`} />
           <Button
             variant="ghost"
-            disabled={!acionaveis.some(marcada)}
-            onClick={() => setLapis(acionaveis.filter(marcada))}
+            disabled={!acionaveis.some(marcadaNaAba)}
+            onClick={() => setLapis(acionaveis.filter(marcadaNaAba))}
           >
             <Pencil size={14} /> Ajustar marcadas
           </Button>
@@ -212,25 +382,32 @@ export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
       )}
 
       {aba === "alerta" ? (
-        <Alertas lista={visiveis} onLapis={(s) => setLapis([s])} />
+        <Alertas lista={visiveis} onLapis={(s) => setLapis([s])} onTabela={() => setVerTabela({ filtro: params.baseMinimo === "preco" ? "preco" : params.baseMinimo === "margem" ? "custo" : "tudo", vista: params.baseMinimo === "margem" ? "margem" : "preco" })} />
       ) : !visiveis.length ? (
-        <EmptyState title={lendo ? "Ainda lendo" : "Nada aqui"} />
+        <EmptyState title={lendo || (esperaTabela && !erroTabela) ? "Ainda lendo" : filtros.size ? "Nada com este filtro" : "Nada aqui"} />
       ) : (
         <ul className="sug-lista">
           {visiveis.map((s) => (
             <Linha
               key={s.chave}
               s={s}
-              opcao={opcaoDe(s)}
-              marcada={marcada(s)}
-              onMarcar={(v) => setMarcacao((m) => new Map(m).set(s.chave, v))}
-              onEscolher={(id) => setEscolha((m) => new Map(m).set(s.chave, id))}
+              opcoes={opcoesDaAba(s, aba)}
+              naoAtrativas={aba === "nao_atrativa"}
+              opcao={opcaoNaAba(s)}
+              marcada={marcadaNaAba(s)}
+              onMarcar={(v) => marcar(s, v)}
+              /* Trocar a promoção não marca sozinho: só segue marcada a linha que já estava. */
+              onEscolher={(id) => {
+                setMarcacao((m) => new Map(m).set(s.chave, marcadaNaAba(s)));
+                setEscolha((m) => new Map(m).set(s.chave, id));
+              }}
               onLapis={() => setLapis([s])}
               onSimular={() => setSimular(s)}
             />
           ))}
         </ul>
       )}
+      </>)}
 
       {selecionadas.length > 0 && (
         <div className="sug-rodape">
@@ -258,10 +435,21 @@ export function PainelSugeridas({ contaFiltro }: { contaFiltro: string }) {
           onFechar={() => setLapis(null)}
         />
       )}
+      {verTabela && tabela && (
+        <TabelaSheet
+          tabela={tabela}
+          params={params}
+          filtroInicial={verTabela.filtro}
+          vistaInicial={verTabela.vista}
+          onParams={gravarParams}
+          onSalvo={carregarTabela}
+          onFechar={() => setVerTabela(null)}
+        />
+      )}
       {regras && (
         <Regras
           params={params}
-          itens={itens}
+          itens={itensVivos}
           onSalvar={(p, msg) => { setParams(p); setAviso(msg); setRegras(false); }}
           onFechar={() => setRegras(false)}
         />
@@ -330,8 +518,10 @@ function FonteDoMinimo({ ctx, onImportado }: { ctx: Contexto; onImportado: (msg:
 
 /* ══ Uma linha ════════════════════════════════════════════════ */
 
-function Linha({ s, opcao, marcada, onMarcar, onEscolher, onLapis, onSimular }: {
+function Linha({ s, opcoes, naoAtrativas, opcao, marcada, onMarcar, onEscolher, onLapis, onSimular }: {
   s: Sugestao;
+  opcoes: Opcao[];
+  naoAtrativas: boolean;
   opcao: Opcao | null;
   marcada: boolean;
   onMarcar: (v: boolean) => void;
@@ -357,27 +547,25 @@ function Linha({ s, opcao, marcada, onMarcar, onEscolher, onLapis, onSimular }: 
           <div className="sug-acao">
             <span className={`sug-verbo ${opcao.acao}`}>{ACAO[opcao.acao]}</span>
             <span className="sug-promo">{opcao.nome}</span>
-            {opcao.acao === "baixar" ? (
-              <span className="sug-preco"><s>{money(opcao.precoAtual!)}</s> → <b>{money(opcao.comprador)}</b></span>
-            ) : (
-              <span className="sug-preco">
-                {opcao.recebe > opcao.comprador + 0.005 ? (
-                  <>cliente paga <b>{money(opcao.comprador)}</b> · Meli completa {money(opcao.recebe - opcao.comprador)} · você recebe <b>{money(opcao.recebe)}</b></>
-                ) : (
-                  <b>{money(opcao.comprador)}</b>
-                )}
-                {opcao.unidades != null && <> · {count(opcao.unidades)} un.</>}
-              </span>
-            )}
+            <PrecoDaOpcao opcao={opcao} />
             {opcao.prazo && <span className="sug-prazo">aceitar até {dataCurta(opcao.prazo)}</span>}
           </div>
+        ) : naoAtrativas ? (
+          s.naoAtrativas.map((n, k) => (
+            <div key={k} className="sug-acao">
+              <span className="sug-promo">{n.nome}</span>
+              <span className="sug-preco"><b>{money(n.comprador)}</b></span>
+              {n.prazo && <span className="sug-prazo">aceitar até {dataCurta(n.prazo)}</span>}
+            </div>
+          ))
         ) : (
           <p className="sug-motivo">{s.motivo}</p>
         )}
 
         <p className="sug-numeros">
           {s.vitrine != null && <>hoje {money(s.vitrine)}</>}
-          {s.minimo != null && <> · mínimo {money(s.minimo)} <i>({s.minimo !== i.minimo?.valor ? "ajustado" : FONTE[i.minimo?.fonte ?? "custo"]})</i></>}
+          {s.minimo != null && <> · mínimo {money(s.minimo)} <i>({FONTE[s.fonteMinimo ?? "custo"]})</i></>}
+          {opcao && posicao(s, opcao) !== "na_tabela" && <> · <b className="sug-falta-min">faltam {money(s.minimo! - opcao.recebe)}</b></>}
           {opcao?.margemPct != null && <> · margem {String(opcao.margemPct).replace(".", ",")}%</>}
           {i.vendas && <> · {count(i.vendas.u30)} vendas em 30 dias</>}
         </p>
@@ -388,10 +576,10 @@ function Linha({ s, opcao, marcada, onMarcar, onEscolher, onLapis, onSimular }: 
           </div>
         )}
 
-        {s.opcoes.length > 1 && opcao && (
+        {opcoes.length > 1 && opcao && (
           <div className="sug-outras">
             <Select value={opcao.id} onChange={(e) => onEscolher(e.target.value)} aria-label="Escolher outra promoção">
-              {s.opcoes.map((o) => (
+              {opcoes.map((o) => (
                 <option key={o.id} value={o.id}>
                   {ACAO[o.acao]} · {o.nome} · {money(o.comprador)}{o.recebe > o.comprador + 0.005 ? ` (recebe ${money(o.recebe)})` : ""}
                 </option>
@@ -408,9 +596,101 @@ function Linha({ s, opcao, marcada, onMarcar, onEscolher, onLapis, onSimular }: 
   );
 }
 
+/* ══ Um produto buscado: todas as promoções dele ══════════════ */
+
+const ESTADO: Record<string, string> = { candidate: "Convite", pending: "Agendada", started: "Dentro" };
+
+function LinhaProduto({ s, escolhida, onMarcar, onLapis, onSimular }: {
+  s: Sugestao;
+  escolhida: string | null;
+  onMarcar: (id: string, v: boolean) => void;
+  onLapis: () => void;
+  onSimular: () => void;
+}) {
+  const i = s.item;
+  /* O que dá para enviar primeiro; a sugerida no topo. */
+  const peso = (d: Decisao) => (d.opcao && d.opcao.id === s.recomendada?.id ? 0 : d.opcao ? 1 : d.promo.status === "started" ? 2 : 3);
+  const decisoes = [...s.decisoes].sort((a, b) => peso(a) - peso(b));
+  return (
+    <li className="sug-produto">
+      <div className="sug-produto-cab">
+        <FotoAnuncio src={i.foto} mlb={i.mlb} alt="" tamanho={44} className="sug-foto" />
+        <div className="sug-corpo">
+          <p className="sug-titulo">{i.titulo ?? i.mlb}</p>
+          <p className="sug-id">
+            {i.sku ?? "sem SKU"} · {i.mlb} · {i.tipoAnuncio === "premium" ? "Premium" : "Clássico"} · {contaCurta(i.contaNome)}
+            {i.estoque != null && i.estoque < 40000 ? ` · estoque ${count(i.estoque)}` : ""}
+          </p>
+          <p className="sug-numeros">
+            {[
+              s.vitrine != null && `hoje ${money(s.vitrine)}`,
+              s.minimo != null && `mínimo ${money(s.minimo)} (${FONTE[s.fonteMinimo ?? "custo"]})`,
+              i.vendas && `${count(i.vendas.u30)} vendas em 30 dias`,
+            ].filter(Boolean).join(" · ")}
+          </p>
+          {s.alertas.length > 0 && <p className="sug-alerta-txt"><AlertTriangle size={14} /> {s.alertas[0]}</p>}
+        </div>
+        <div className="sug-ferramentas">
+          <button type="button" onClick={onLapis} aria-label="Ajustar este item" title="Ajustar mínimo, tolerância ou preço"><Pencil size={16} /></button>
+          <button type="button" onClick={onSimular} aria-label="Simular preço" title="Simular preço e desempenho"><LineChart size={16} /></button>
+        </div>
+      </div>
+      {!decisoes.length ? (
+        <p className="sug-motivo">{s.grupo === "fora" && ["sem estoque", "na lista de fora"].includes(s.motivo) || s.motivo.startsWith("anúncio") ? s.motivo : "nenhuma promoção no canal"}</p>
+      ) : (
+        <ul className="sug-promos">
+          {decisoes.map(({ promo, opcao, porque }, k) => {
+            const nome = promo.nome ?? promo.tipo;
+            const sugerida = opcao != null && opcao.id === s.recomendada?.id;
+            const on = opcao != null && opcao.id === escolhida;
+            return (
+              <li key={`${promo.codigo}:${promo.oferta ?? k}`} className={on ? "on" : undefined}>
+                <div>{opcao && <Checkbox checked={on} onChange={(v) => onMarcar(opcao.id, v)} aria-label={`${ACAO[opcao.acao]} ${nome}`} />}</div>
+                <div className="sug-corpo">
+                  <div className="sug-acao">
+                    {opcao ? <span className={`sug-verbo ${opcao.acao}`}>{ACAO[opcao.acao]}</span> : <span className="sug-verbo nada">{ESTADO[promo.status ?? ""] ?? promo.status}</span>}
+                    <span className="sug-promo">{nome}</span>
+                    {sugerida && <Badge tone="up">Sugerida</Badge>}
+                    {opcao ? <PrecoDaOpcao opcao={opcao} /> : (promo.preco ?? 0) > 0 && <span className="sug-preco"><b>{money(promo.preco!)}</b></span>}
+                    {promo.prazo && <span className="sug-prazo">aceitar até {dataCurta(promo.prazo)}</span>}
+                  </div>
+                  <p className="sug-numeros">
+                    {[
+                      porque,
+                      opcao && posicao(s, opcao) !== "na_tabela" && `faltam ${money(s.minimo! - opcao.recebe)}`,
+                      opcao?.margemPct != null && `margem ${String(opcao.margemPct).replace(".", ",")}%`,
+                      promo.inicio && promo.fim && `${dataCurta(promo.inicio)} a ${dataCurta(promo.fim)}`,
+                    ].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function PrecoDaOpcao({ opcao }: { opcao: Opcao }) {
+  if (opcao.acao === "baixar" || opcao.acao === "reescrever") {
+    return <span className="sug-preco"><s>{money(opcao.precoAtual!)}</s> → <b>{money(opcao.comprador)}</b></span>;
+  }
+  return (
+    <span className="sug-preco">
+      {opcao.recebe > opcao.comprador + 0.005 ? (
+        <>cliente paga <b>{money(opcao.comprador)}</b> · Meli completa {money(opcao.recebe - opcao.comprador)} · você recebe <b>{money(opcao.recebe)}</b></>
+      ) : (
+        <b>{money(opcao.comprador)}</b>
+      )}
+      {opcao.unidades != null && <> · {count(opcao.unidades)} un.</>}
+    </span>
+  );
+}
+
 /* ══ Alertas: abaixo do mínimo primeiro, sem mínimo resumido ══ */
 
-function Alertas({ lista, onLapis }: { lista: Sugestao[]; onLapis: (s: Sugestao) => void }) {
+function Alertas({ lista, onLapis, onTabela }: { lista: Sugestao[]; onLapis: (s: Sugestao) => void; onTabela: () => void }) {
   const [abrirSem, setAbrirSem] = React.useState(false);
   const abaixo = lista.filter((s) => s.motivo !== "sem preço mínimo");
   const sem = lista.filter((s) => s.motivo === "sem preço mínimo");
@@ -439,14 +719,15 @@ function Alertas({ lista, onLapis }: { lista: Sugestao[]; onLapis: (s: Sugestao)
         <div className="sug-sem">
           <button type="button" onClick={() => setAbrirSem(!abrirSem)} aria-expanded={abrirSem}>
             <ChevronDown size={15} className={abrirSem ? "rotate-180" : undefined} />
-            {count(sem.length)} anúncios sem preço mínimo — importe a tabela ou cadastre o custo
+            {count(sem.length)} anúncios sem mínimo
           </button>
+          <Button variant="ghost" onClick={onTabela}>Preencher na tabela</Button>
           {abrirSem && (
             <ul>
               {sem.map((s) => (
                 <li key={s.chave}>
                   <span>{s.item.titulo ?? s.item.mlb}</span>
-                  <span className="sug-id">{s.item.sku ?? "sem SKU"} · {s.item.mlb}</span>
+                  <span className="sug-id">{s.item.sku ?? "sem SKU"} · {s.item.mlb} · {s.alertas[0]}</span>
                   <button type="button" onClick={() => onLapis(s)} aria-label="Definir o mínimo"><Pencil size={14} /></button>
                 </li>
               ))}
@@ -470,7 +751,7 @@ function Lapis({ alvo, params, ajustes, onAplicar, onFechar }: {
 }) {
   const um = alvo.length === 1 ? alvo[0] : null;
   const atual = um ? ajustes.get(um.chave) ?? {} : {};
-  const [tol, setTol] = React.useState(String(atual.toleranciaPct ?? params.toleranciaPct));
+  const [tol, setTol] = React.useState(atual.toleranciaPct == null ? "" : String(atual.toleranciaPct));
   const [minimo, setMinimo] = React.useState(atual.minimo != null ? String(atual.minimo) : "");
   const [preco, setPreco] = React.useState(atual.preco != null ? String(atual.preco) : "");
   const n = (v: string) => (v.trim() === "" ? undefined : Number(v.replace(",", ".")));
@@ -492,6 +773,7 @@ function Lapis({ alvo, params, ajustes, onAplicar, onFechar }: {
                 const a: Ajuste = { ...(ajustes.get(s.chave) ?? {}) };
                 const t = n(tol);
                 if (t != null && Number.isFinite(t)) a.toleranciaPct = t;
+                else if (um) delete a.toleranciaPct;
                 if (um) {
                   const m = n(minimo);
                   const p = n(preco);
@@ -508,8 +790,8 @@ function Lapis({ alvo, params, ajustes, onAplicar, onFechar }: {
       }
     >
       <div className="space-y-4 p-6">
-        <Field label="Tolerância abaixo do mínimo (%)" hint={`Padrão da empresa: ${params.toleranciaPct}%. Parado ou com estoque sobrando soma +${params.toleranciaParadoPct}%.`}>
-          <Input inputMode="decimal" value={tol} onChange={(e) => setTol(e.target.value)} />
+        <Field label="Tolerância abaixo do mínimo (%)" hint={`${params.baseMinimo === "margem" ? "Na margem não há tolerância padrão: só a que você puser aqui." : `Padrão da tabela: ${params.toleranciaPct}%. Parado ou com estoque sobrando soma +${params.toleranciaParadoPct}%.`}`}>
+          <Input inputMode="decimal" value={tol} placeholder={params.baseMinimo === "margem" ? "0" : String(params.toleranciaPct)} onChange={(e) => setTol(e.target.value)} />
         </Field>
         {um && (
           <>
@@ -536,6 +818,7 @@ const ROTULO_PARAM: Partial<Record<keyof Parametros, string>> = {
   toleranciaParadoPct: "Tolerância extra no parado (%)",
   coberturaBaixaDias: "Estoque acabando abaixo de (dias)",
   margemMinimaPct: "Margem mínima (%)",
+  margemParadoPct: "Margem aceita no parado (%)",
   unidadesRelampagoPct: "Estoque no relâmpago (%)",
   listaFora: "SKUs fora (separados por vírgula)",
 };
@@ -548,7 +831,13 @@ function Regras({ params, itens, onSalvar, onFechar }: {
 }) {
   const [p, setP] = React.useState<Parametros>(params);
   const [salvando, setSalvando] = React.useState(false);
-  const cob = React.useMemo(() => cobertura(itens), [itens]);
+  const cob = React.useMemo(() => cobertura(itens, p), [itens, p]);
+  const vazio = (k: keyof Parametros) => k === "margemMinimaPct" || k === "margemParadoPct";
+  const SECOES = [
+    { base: "tabela", titulo: "Com base na tabela de preço", usada: p.baseMinimo !== "margem" },
+    { base: "custo", titulo: "Com base no custo e na margem", usada: p.baseMinimo !== "preco" },
+    { base: "ambas", titulo: "Valem sempre", usada: true },
+  ] as const;
   const campo = (k: keyof Parametros) => {
     const v = p[k];
     if (k === "listaFora") {
@@ -558,10 +847,10 @@ function Regras({ params, itens, onSalvar, onFechar }: {
       <Input
         inputMode="decimal"
         value={v == null ? "" : String(v)}
-        placeholder={k === "margemMinimaPct" ? "sem margem" : ""}
+        placeholder={vazio(k) ? "sem margem" : ""}
         onChange={(e) => {
           const t = e.target.value.replace(",", ".");
-          setP({ ...p, [k]: t === "" && k === "margemMinimaPct" ? null : Number(t) });
+          setP({ ...p, [k]: t === "" && vazio(k) ? null : Number(t) });
         }}
       />
     );
@@ -596,7 +885,17 @@ function Regras({ params, itens, onSalvar, onFechar }: {
           Dos {count(cob.minimo.total)} anúncios com promoção: {count(cob.minimo.tem)} com preço mínimo ·{" "}
           {count(cob.custo.tem)} com custo · {count(cob.vendas.tem)} com vendas · {count(cob.catalogo.tem)} no catálogo
         </p>
-        {REGRAS_DO_ROBO.map((r) => {
+        <Field label="Mínimo por">
+          <Segmented
+            options={[{ value: "preco", label: "Tabela de preço" }, { value: "margem", label: "Custo e margem" }, { value: "duas", label: "As duas" }]}
+            value={p.baseMinimo}
+            onChange={(b) => setP({ ...p, baseMinimo: b })}
+          />
+        </Field>
+        {SECOES.map((sec) => (
+        <React.Fragment key={sec.base}>
+        <h3 className="sug-sec">{sec.titulo}{!sec.usada && <span>{sec.base === "custo" ? "só a margem padrão, como trava" : "não usada"}</span>}</h3>
+        {REGRAS_DO_ROBO.filter((r) => r.base === sec.base).map((r) => {
           const est = estadoDaRegra(r, p, cob);
           const desligada = p.regrasDesligadas.includes(r.codigo);
           return (
@@ -607,7 +906,7 @@ function Regras({ params, itens, onSalvar, onFechar }: {
                   <p className="faz">{r.faz}</p>
                   {!est.ligada && est.motivo !== "desligada" && <p className="por">{est.motivo}</p>}
                 </div>
-                <Toggle
+                {!(r.codigo === "margem" && p.baseMinimo !== "preco") && <Toggle
                   checked={!desligada}
                   onChange={(v) =>
                     setP({
@@ -615,7 +914,7 @@ function Regras({ params, itens, onSalvar, onFechar }: {
                       regrasDesligadas: v ? p.regrasDesligadas.filter((c) => c !== r.codigo) : [...p.regrasDesligadas, r.codigo],
                     })
                   }
-                />
+                />}
               </div>
               {r.parametros.length > 0 && (
                 <div className="sug-regra-params">
@@ -625,6 +924,8 @@ function Regras({ params, itens, onSalvar, onFechar }: {
             </div>
           );
         })}
+        </React.Fragment>
+        ))}
       </div>
     </Sheet>
   );
@@ -730,6 +1031,7 @@ function Revisao({ itens, contas, onFechar }: {
   }, [itens]);
   const semEscrita = [...porConta.keys()].filter((id) => !contas.find((c) => c.id === id)?.escrita);
   const baixas = itens.filter((x) => x.o.acao === "baixar").length;
+  const abaixo = itens.filter((x) => posicao(x.s, x.o) !== "na_tabela").length;
   const relampagos = itens.filter((x) => x.o.unidades != null).length;
   const titulo = new Map(itens.map((x) => [x.s.item.mlb, x.s.item.titulo ?? x.s.item.mlb]));
 
@@ -796,6 +1098,11 @@ function Revisao({ itens, contas, onFechar }: {
     >
       <div className="sug-revisao">
         {erro && <p className="sug-erro">{erro}</p>}
+        {abaixo > 0 && (
+          <Panel className="border-down/40 bg-down-wash/40 p-3 text-[14px]">
+            {count(abaixo)} {abaixo === 1 ? "oferta" : "ofertas"} abaixo da tabela.
+          </Panel>
+        )}
         {baixas > 0 && (
           <Panel className="border-warn/40 bg-warn-wash/40 p-3 text-[14px]">
             {count(baixas)} {baixas === 1 ? "baixa" : "baixas"} de preço em campanha já ativa: o Meli só deixa o preço descer.
@@ -821,7 +1128,8 @@ function Revisao({ itens, contas, onFechar }: {
                   <span className="t">{s.item.titulo ?? s.item.mlb}</span>
                   <span className="a">
                     {ACAO[o.acao]} {o.nome} ·{" "}
-                    {o.acao === "baixar" ? <>{money(o.precoAtual!)} → <b>{money(o.comprador)}</b></> : <b>{money(o.comprador)}</b>}
+                    {o.precoAtual != null ? <>{money(o.precoAtual)} → <b>{money(o.comprador)}</b></> : <b>{money(o.comprador)}</b>}
+                    {posicao(s, o) !== "na_tabela" && ` · recebe ${money(o.recebe)}, mínimo ${money(s.minimo!)}`}
                     {o.unidades != null && ` · ${count(o.unidades)} un.`}
                   </span>
                 </li>

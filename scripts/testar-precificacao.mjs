@@ -44,6 +44,7 @@ assert.equal(regraEfetiva(meli, "classico", 13).faixas[0].comissaoPct, 13);
 assert.deepEqual(custoMeliEstimado(27.99, 0.1, "coleta"), { frete: 6.85, taxaFixa: 0 });
 assert.deepEqual(custoMeliEstimado(53.99, 0.1, "coleta"), { frete: 8.15, taxaFixa: 0 });
 assert.deepEqual(custoMeliEstimado(27.99, 0.1, "flex"), { frete: 0, taxaFixa: 6.65 });
-assert.equal(custoMeliEstimado(27.99, 1.2, "coleta"), null); // mais pesado: só a API sabe
-assert.equal(custoMeliEstimado(89.9, 0.1, "coleta"), null); // acima de R$ 79: frete grátis do vendedor
+assert.deepEqual(custoMeliEstimado(27.99, 1.2, "coleta"), { frete: 7.35, taxaFixa: 0 });
+assert.deepEqual(custoMeliEstimado(89.9, 0.1, "coleta"), { frete: 12.95, taxaFixa: 0 });
+assert.equal(custoMeliEstimado(27.99, null, "coleta"), null); // sem peso não se estima
 console.log("OK: preço por canal fecha a margem em cada faixa de tarifa");

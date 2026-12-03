@@ -162,7 +162,7 @@ export type SkuMulticanal = {
 export type Relatorio = {
   geradoEm: string;
   /** Recorte ativo. `null` quando o relatório é da operação inteira. */
-  canalAtivo: { id: string; nome: string; temVisita: boolean } | null;
+  canalAtivo: { ids: string[]; nome: string; temVisita: boolean } | null;
   canaisDisponiveis: { id: string; nome: string; receita: number; temVisita: boolean }[];
   instantaneoEm: string;
   periodo: { de: string; ate: string; dias: number; hoje: string };
@@ -475,6 +475,7 @@ export async function montarRelatorio(
       sb
         .from("anuncio_catalogo_diario")
         .select("anuncio_id,data,situacao,preco_atual,preco_para_ganhar,fatia_visita,dividindo_primeiro,vencedor_preco,elegivel,motivos,alavancas")
+        .eq("operacao_id", daOperacao)
         .gte("data", maisDias(hoje, -14))
         .order("data", { ascending: false })
     ),
@@ -482,6 +483,7 @@ export async function montarRelatorio(
       sb
         .from("vendas_diarias")
         .select("conta_canal_id,data,visitas")
+        .eq("operacao_id", daOperacao)
         .gte("data", maisDias(hoje, -120))
         .order("data")
     ),
@@ -489,12 +491,14 @@ export async function montarRelatorio(
       sb
         .from("processamentos_promocao")
         .select("executado_em,itens_lidos,itens_aprovados,itens_reprovados,desconto_extra")
+        .eq("operacao_id", daOperacao)
         .order("executado_em", { ascending: false })
     ),
     paginar<{ mlb: string; sku: string | null; campanha: string | null; tipo_campanha: string | null; status_aprovacao: string | null; motivo: string | null; preco_tabela: number | null; preco_oferta: number | null; data_processamento: string | null }>(() =>
       sb
         .from("historico_promocoes")
         .select("mlb,sku,campanha,tipo_campanha,status_aprovacao,motivo,preco_tabela,preco_oferta,data_processamento")
+        .eq("operacao_id", daOperacao)
         .order("data_processamento", { ascending: false })
         .limit(4000)
     ),
@@ -502,6 +506,7 @@ export async function montarRelatorio(
       sb
         .from("conta_reputacao_diaria")
         .select("conta_canal_id,data,nivel,categoria,reclamacoes_taxa,cancelamentos_taxa,perguntas_sem_resposta")
+        .eq("operacao_id", daOperacao)
         .order("data", { ascending: false })
     ),
   ]);
@@ -665,18 +670,14 @@ export async function montarRelatorio(
    * segunda, que é a única com grão de anúncio.
    */
   const visitaContaPorDia = new Map<string, Map<string, number>>();
-  const idPorSeller = new Map<number, string>();
-  for (const c of contaDe.values()) {
-    const inst = Object.values(instantaneo.contas).find((x) => x.nome === c.nome);
-    if (inst) idPorSeller.set(inst.seller, c.id);
-  }
-  for (const [, dados] of Object.entries(instantaneo.contas)) {
-    const contaId = idPorSeller.get(dados.seller);
-    if (!contaId) continue;
+  // Pela conta, não pelo nome: várias se chamam "Conta principal". Sem visita medida, fica de fora.
+  for (const [contaId, dados] of Object.entries(instantaneo.contas)) {
+    if (!dados.visitasConta.some((v) => v.total > 0)) continue;
     const m = new Map<string, number>();
     for (const v of dados.visitasConta) m.set(v.dia, (m.get(v.dia) ?? 0) + v.total);
     visitaContaPorDia.set(contaId, m);
   }
+  for (const c of contaDe.values()) c.temVisita = visitaContaPorDia.has(c.id);
 
   const visitaAnuncioPorDia = new Map<string, Map<string, number>>();
   for (const v of visitasItem) {
@@ -698,10 +699,8 @@ export async function montarRelatorio(
       vendas.filter((v) => !v.cancelado && (!contasAlvo || contasAlvo.has(v.conta)) && v.data >= ini && v.data <= fim).map((v) => v.q)
     );
     let visitas: number | null = null;
-    const contasComVisita = new Set<string>();
     for (const [contaId, m] of visitaContaPorDia) {
       if (contasAlvo && !contasAlvo.has(contaId)) continue;
-      contasComVisita.add(contaId);
       for (const [d, n] of m) if (d >= ini && d <= fim) visitas = (visitas ?? 0) + n;
     }
 
@@ -713,11 +712,8 @@ export async function montarRelatorio(
      * que a Loja própria faz 88% da receita e não mede visita. O
      * denominador manda no numerador.
      */
-    const unidadesComVisita = soma(
-      vendas
-        .filter((v) => !v.cancelado && contasComVisita.has(v.conta) && v.data >= ini && v.data <= fim)
-        .map((v) => v.q)
-    );
+    // Por pedido e só nos dias com visita — a mesma conta do Dia e do Anual.
+    const pedidosComVisita = validos.filter((p) => (visitaContaPorDia.get(p.conta_canal_id)?.get(String(p.data).slice(0, 10)) ?? 0) > 0).length;
 
     return {
       receita,
@@ -726,7 +722,7 @@ export async function montarRelatorio(
       ticket: divide(receita, validos.length),
       cancelamento: divide(cancelados.length, ped.length),
       visitas,
-      conversao: visitas ? divide(unidadesComVisita, visitas) : null,
+      conversao: visitas ? divide(pedidosComVisita, visitas) : null,
     };
   }
 
@@ -790,9 +786,10 @@ export async function montarRelatorio(
    * página é daquele canal — KPI, produto, estoque, catálogo, mídia. A
    * comparação entre canais fica no lugar onde ela é o assunto.
    */
-  const contaEscolhida = opcoes.canal ? contaDe.get(opcoes.canal) ?? null : null;
-  const alvoOperacao = contaEscolhida ? new Set([contaEscolhida.id]) : null;
-  const operacao = montarMetricas(alvoOperacao, contaEscolhida ? contaEscolhida.temVisita : true);
+  const escolhidas = [...new Set((opcoes.canal ?? "").split(","))].flatMap((id) => contaDe.get(id) ?? []);
+  const alvoOperacao = escolhidas.length ? new Set(escolhidas.map((c) => c.id)) : null;
+  const temVisita = (alvoOperacao ? escolhidas : [...contaDe.values()]).some((c) => c.temVisita);
+  const operacao = montarMetricas(alvoOperacao, temVisita);
 
   /* ══ Canais ══ */
   const canais: BlocoCanal[] = [];
@@ -838,9 +835,9 @@ export async function montarRelatorio(
 
   const linhas: LinhaProduto[] = [];
   for (const [mlb, a] of porMlb) {
-    if (contaEscolhida) {
+    if (alvoOperacao) {
       const anuncioDoRecorte = anuncioPorCodigo.get(mlb);
-      if (!anuncioDoRecorte || anuncioDoRecorte.conta_canal_id !== contaEscolhida.id) continue;
+      if (!anuncioDoRecorte || !alvoOperacao.has(anuncioDoRecorte.conta_canal_id)) continue;
     }
     const anuncio = anuncioPorCodigo.get(mlb);
     const inst = instPorMlb.get(mlb);
@@ -981,7 +978,7 @@ export async function montarRelatorio(
    */
   const pausados = Object.values(instantaneo.contas)
     .filter((c) => c.anuncios.length > 0)
-    .filter((c) => !contaEscolhida || c.nome === contaEscolhida.nome)
+    .filter((c) => !alvoOperacao || escolhidas.some((e) => e.nome === c.nome))
     .map((c) => ({
       conta: c.nome,
       quantidade: c.anuncios.filter((a) => a.situacao === "paused").length,
@@ -1250,14 +1247,15 @@ export async function montarRelatorio(
   const daJanela = ads.filter((a) => a.inicio === de && a.fim === ate);
   const ultimoFimAds = daJanela.length ? ate : ads.length ? ads.map((a) => a.fim).sort().at(-1)! : null;
   const doRecorte = (codigo: string) => {
-    if (!contaEscolhida) return true;
+    if (!alvoOperacao) return true;
     const a = anuncioPorCodigo.get(String(codigo).toUpperCase());
-    return Boolean(a && a.conta_canal_id === contaEscolhida.id);
+    return Boolean(a && alvoOperacao.has(a.conta_canal_id));
   };
   const adsUltimoPeriodo = (daJanela.length
     ? daJanela
     : ultimoFimAds
-      ? ads.filter((a) => a.fim === ultimoFimAds)
+      ? // Uma janela só: duas com o mesmo fim somariam o mesmo gasto duas vezes.
+        ((fim) => fim.filter((a) => a.inicio === fim.map((x) => x.inicio).sort().at(-1)))(ads.filter((a) => a.fim === ultimoFimAds))
       : []
   ).filter((a) => doRecorte(a.codigo_externo));
   const adsInicio = adsUltimoPeriodo.length ? adsUltimoPeriodo[0].inicio : null;
@@ -1622,8 +1620,8 @@ export async function montarRelatorio(
 
   return {
     geradoEm: new Date().toISOString(),
-    canalAtivo: contaEscolhida
-      ? { id: contaEscolhida.id, nome: contaEscolhida.nome === "Conta principal" ? contaEscolhida.canal : `${contaEscolhida.canal} · ${contaEscolhida.nome}`, temVisita: contaEscolhida.temVisita }
+    canalAtivo: alvoOperacao
+      ? { ids: [...alvoOperacao], nome: escolhidas.map((c) => (c.nome === "Conta principal" ? c.canal : `${c.canal} · ${c.nome}`)).join(" + "), temVisita }
       : null,
     canaisDisponiveis: canais.map((c) => ({ id: c.id, nome: c.nome, receita: c.metricas.receita.atual, temVisita: c.temVisita })),
     instantaneoEm: instantaneo.geradoEm,
@@ -1698,7 +1696,7 @@ export async function montarRelatorio(
        * nasce do cadastro inteiro e não de duas contas fixas.
        */
       .filter((c) => c.anuncios.length > 0 && c.reputacao.nivel != null)
-      .filter((c) => !contaEscolhida || c.nome === contaEscolhida.nome)
+      .filter((c) => !alvoOperacao || escolhidas.some((e) => e.nome === c.nome))
       .map((c) => ({
       conta: c.nome,
       nivel: c.reputacao.nivel,

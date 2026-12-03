@@ -1,5 +1,5 @@
 import type { DadosSugestoes, SugestoesDaConta } from "@/lib/dados/sugestoes";
-import { PARAMETROS_PADRAO, type DiaDoAnuncio, type ItemBruto, type PromoDoItem } from "@/lib/planilhas/sugestoes-promocao";
+import { PARAMETROS_PADRAO, casaBusca, type DiaDoAnuncio, type ItemBruto, type LinhaTabela, type PromoDoItem, type TabelaPromocao } from "@/lib/planilhas/sugestoes-promocao";
 import { contasDemo, produtosDemo, mlbDemo, moedaDemo, DEMO_HOJE } from "./fixtures-base";
 
 /**
@@ -65,6 +65,24 @@ export const itensSugestoesDemo: ItemBruto[] = [
   item(3, {
     promos: [black({ status: "started", preco: moedaDemo(p[3].preco * 0.72), precoCheio: p[3].preco })],
   }),
+  /* Campanha agendada abaixo do mínimo: ainda dá para subir. */
+  item(0, {
+    mlb: `${mlbDemo(0)}9`,
+    promos: [black({ codigo: "C-DEMO-AGENDADA", nome: "Natal interna", status: "pending", prazo: null, preco: moedaDemo(p[0].preco * 0.75), precoCheio: p[0].preco })],
+  }),
+  /* Preço do canal abaixo da tabela: só entra se a pessoa quiser. */
+  item(1, {
+    mlb: `${mlbDemo(1)}9`,
+    promos: [promo({ codigo: "P-DEMO-CASA", tipo: "SMART", nome: "Casa em festa", preco: moedaDemo(p[1].preco * 0.68), precoCheio: p[1].preco, meliPct: 4, sellerPct: 28, oferta: "CANDIDATE-DEMO-8" })],
+  }),
+  /* Preço do canal que não fica menor que o de hoje. */
+  item(2, {
+    mlb: `${mlbDemo(2)}9`,
+    promos: [
+      black({ status: "started", preco: moedaDemo(p[2].preco * 0.82), precoCheio: p[2].preco }),
+      promo({ codigo: "P-DEMO-CASA", tipo: "SMART", nome: "Casa em festa", preco: moedaDemo(p[2].preco * 0.9), precoCheio: p[2].preco, meliPct: 2, sellerPct: 8, oferta: "CANDIDATE-DEMO-9" }),
+    ],
+  }),
   /* Sem mínimo cadastrado. */
   item(4, {
     minimo: null, custo: null,
@@ -79,9 +97,38 @@ export const contextoSugestoesDemo: Omit<DadosSugestoes, "itens" | "falhas" | "l
   fonteMinimo: { tabela: "2026-11-17", formulaBase: null },
 };
 
-export const contaSugestoesDemo = (): SugestoesDaConta => ({
-  itens: itensSugestoesDemo, lidos: 48, naoLidos: 0, lidoEm: `${DEMO_HOJE}T09:00:00-03:00`,
+export const contaSugestoesDemo = (busca = ""): SugestoesDaConta => ({
+  itens: itensSugestoesDemo.filter((i) => casaBusca(busca, [i.titulo, i.sku, i.mlb])), lidos: 48, naoLidos: 0, lidoEm: `${DEMO_HOJE}T09:00:00-03:00`,
 });
+
+/** Preços digitados na demonstração, até recarregar a página. */
+export const precosDemo = new Map<string, number | null>();
+
+type CustoDemo = { custoMercadoria: number | null; embalagem: number | null; aliquotaImpostos: number | null; margemMinimaPct?: number | null };
+
+/** A tabela editável: os produtos das sugestões, com um sem preço e outro sem custo. */
+export function tabelaPromocaoDemo(custos: Map<string, CustoDemo>, editados: Record<string, Record<string, unknown> | undefined> = {}): TabelaPromocao {
+  const linhas = new Map<string, LinhaTabela>();
+  for (const i of itensSugestoesDemo) {
+    if (!i.sku || linhas.has(i.sku)) continue;
+    const prod = produtosDemo.find((x) => x.sku === i.sku)!;
+    const tipo = i.tipoAnuncio ?? "classico";
+    const c = custos.get(i.sku);
+    const preco = (t: "classico" | "premium") => {
+      const k = `${i.sku}|${t}`;
+      return precosDemo.has(k) ? precosDemo.get(k)! : t === tipo ? i.minimo?.valor ?? null : null;
+    };
+    linhas.set(i.sku, {
+      sku: i.sku, produtoId: prod.id, titulo: i.titulo ?? i.sku, foto: i.foto,
+      tipos: { [tipo]: { anuncios: 1, preco: i.precoCheio, comissao: i.comissaoPct, comissao30: i.comissaoPct == null ? null : i.comissaoPct - 2 } },
+      classico: preco("classico"), premium: preco("premium"),
+      mercadoria: i.custo || editados[prod.id]?.custoMercadoria != null ? c?.custoMercadoria ?? null : null, embalagem: c?.embalagem ?? null, impostoPct: c?.aliquotaImpostos ?? null,
+      freteCadastro: (editados[prod.id]?.freteUnitario as number | undefined) ?? null, frete30: i.custo?.frete ?? null, margemMinimaPct: c?.margemMinimaPct ?? null,
+      unidades30: i.vendas?.u30 ?? 0, margem30: i.custo ? 12.4 : null, adsPct: 4.2,
+    });
+  }
+  return { linhas: [...linhas.values()], vigencia: "2026-11-17", origem: null, inicio: dias(30).slice(0, 10), fim: dias(1).slice(0, 10), semSku: 0 };
+}
 
 /** 90 dias de um anúncio fictício: preço mais baixo vende mais por dia. */
 export function diasSimulacaoDemo(mlb: string): DiaDoAnuncio[] {

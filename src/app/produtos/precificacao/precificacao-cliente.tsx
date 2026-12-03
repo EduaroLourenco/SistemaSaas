@@ -581,7 +581,8 @@ function Cotacao({ dados, produtoId, onProduto, impostoGlobal, metaPct, marketin
     let m = montar(null);
     let preco: number | null = null;
     if (v.custo != null) {
-      for (let i = 0; i < 4; i++) {
+      // Cada faixa de envio empurra o preço para cima; são oito.
+      for (let i = 0; i < 10; i++) {
         const tentativa = precoNoCanal(m.regra, { ...custoBase, frete: m.frete ?? 0 }, metaPct);
         if (!tentativa.ok) { preco = null; break; }
         const proximo = montar(tentativa.preco);

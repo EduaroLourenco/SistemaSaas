@@ -53,7 +53,7 @@ export function metasDosDiasDemo(ano: number, mes: number, estado?: DemoState) {
 }
 
 export function comparativosDemo(estado?: DemoState): DadosComparativos {
-  const linhas = new Map(linhasVendasDemo(estado).map(l => [l.data, l]));
+  const linhas = new Map(linhasVendasDemo(estado).map(l => [l.data, { ...l, receita: l.receita - l.cancelado, pedidos: l.pedidos - l.pedidosCancelados }]));
   const metas = new Map(Array.from({ length: 12 }, (_, i) => i + 1).flatMap(mes => metasDosDiasDemo(2026, mes, estado).dias.map(d => [d.data, d.valor] as const)));
   const serie: RegistroDia[] = diasDemo("2026-01-01", "2026-12-31").map(data => {
     const l = linhas.get(data);
@@ -95,7 +95,7 @@ export function metasPlanejamentoDemo(query = new URLSearchParams(), estado?: De
 }
 
 export function painelPeriodoDemo(estado?: DemoState): DadosPainel {
-  const linhas = linhasVendasDemo(estado), recorte = recortar(linhas, canaisDemo, "30 dias");
+  const linhas = linhasVendasDemo(estado).map(l => ({ ...l, receita: l.receita - l.cancelado, pedidos: l.pedidos - l.pedidosCancelados })), recorte = recortar(linhas, canaisDemo, "30 dias");
   const queda = (indice: number): SkuEmQueda => {
     const p = produtosDemo[indice];
     const lado = (inicio: string, fim: string) => { const m = movimentosDemo.filter(m => m.sku === p.sku && m.data >= inicio && m.data <= fim), visitas = somarDemo(m, l => l.visitas), vendas = somarDemo(m, l => l.quantidade), receita = somarDemo(m, l => l.receita); return { semana: `${br(inicio)}–${br(fim)}`, visitas, vendas, receita, conversao: visitas ? vendas / visitas * 100 : null, preco: vendas ? receita / vendas : null }; };
@@ -103,7 +103,7 @@ export function painelPeriodoDemo(estado?: DemoState): DadosPainel {
     return { sku: p.sku, mlb: mlbDemo(indice), titulo: p.titulo, curva: "A", semanas: Array.from({ length: 6 }, (_, i) => { const inicio = somarDiasDemo(DEMO_INICIO, i * 7); return lado(inicio, somarDiasDemo(inicio, 6)); }), variacaoReceita: variacao(agora.receita, antes.receita), variacaoVisitas: variacao(agora.visitas, antes.visitas), variacaoConversao: antes.conversao && agora.conversao != null ? variacao(agora.conversao, antes.conversao) : null, variacaoPreco: antes.preco && agora.preco != null ? variacao(agora.preco, antes.preco) : null, causaProvavel: indice === 0 ? "visitas" : indice === 1 ? "preço" : "estoque" };
   };
   const quedas = [0, 1, 2].map(queda);
-  const canaisSemanas = Array.from({ length: 7 }, (_, i) => { const inicio = somarDiasDemo(DEMO_INICIO, i * 7), fim = somarDiasDemo(inicio, 6); return { semana: br(inicio), [canaisDemo[0].id]: somarDemo(linhas.filter(l => l.data >= inicio && l.data <= fim), l => l.receita - l.cancelado) }; });
+  const canaisSemanas = Array.from({ length: 7 }, (_, i) => { const inicio = somarDiasDemo(DEMO_INICIO, i * 7), fim = somarDiasDemo(inicio, 6); return { semana: br(inicio), [canaisDemo[0].id]: somarDemo(linhas.filter(l => l.data >= inicio && l.data <= fim), l => l.receita) }; });
   return {
     kpis: recorte.kpis, faturamento30d: recorte.faturamento, canais: recorte.canais, canaisSemanas, canalCores: { [canaisDemo[0].id]: canaisDemo[0].cor }, canalNomes: { [canaisDemo[0].id]: canaisDemo[0].nome }, linhas, canaisInfo: canaisDemo,
     anuncios: produtosDemo.map((p, i) => { const m = movimentosDemo.filter(m => m.sku === p.sku && m.data >= "2026-10-20"), receita = somarDemo(m, l => l.receita), visitas = somarDemo(m, l => l.visitas), vendas = somarDemo(m, l => l.quantidade); return { mlb: mlbDemo(i), titulo: p.titulo, sku: p.sku, canalId: canaisDemo[0].id, curva: i < 4 ? "A" : "B", tipo: p.tipo === "premium" ? "Premium" : "Clássico", visitas, vendas, conversao: visitas ? vendas / visitas * 100 : 0, receita, preco: m.at(-1)?.preco ?? p.preco, precoIdeal: p.preco, comissao: p.tipo === "premium" ? 13.5 : 8.5, campanhas: 1, status: "ativo", historico: diasDemo("2026-11-12", DEMO_HOJE).map(data => somarDemo(m.filter(l => l.data === data), l => l.receita)) }; }),

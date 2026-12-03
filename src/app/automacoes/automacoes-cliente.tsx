@@ -20,7 +20,7 @@ import { ROTULO_PROMOCAO, TOM_PROMOCAO, nomePromocao } from "@/lib/promocao-rotu
 import { GRUPOS, agruparCampanhas, oQueNaoEspera, type Campanha } from "@/lib/agenda-promocoes";
 import type { Fila } from "@/lib/dados/fila-aprovacao";
 import { FilaAprovacao } from "@/components/automacoes/fila";
-import { LinhaSugeridas, PainelSugeridas } from "@/components/automacoes/sugeridas";
+import { BuscaProduto, LinhaSugeridas, PainelSugeridas } from "@/components/automacoes/sugeridas";
 import { avaliarItem, type Regra, type Resultado } from "@/lib/planilhas/avaliar-regras";
 import { paraRegra, type ItemDaTela } from "@/lib/planilhas/item-para-regra";
 import { pisoDoItem, faixaDoPreco, precoComFolga, resultadoEstimado } from "@/lib/planilhas/piso-promocao";
@@ -115,6 +115,7 @@ export default function Automacoes({ dados, ads, regras, folgas, fila }: {
   const [aberta, setAberta] = React.useState<PromocaoAberta | null>(null);
   /* As sugeridas abrem no topo, acima das campanhas; abrir uma fecha a outra. */
   const [sugeridas, setSugeridas] = React.useState(false);
+  const [busca, setBusca] = React.useState("");
 
   /*
    * Os contadores do canal, buscados em fila de quatro.
@@ -287,7 +288,10 @@ export default function Automacoes({ dados, ads, regras, folgas, fila }: {
           />
         </div>)}
         {tema === "promocoes" && (<>
-        <div className="auto-lista">
+        <BuscaProduto atual={busca} onBuscar={setBusca} />
+        {busca && <PainelSugeridas key={`${busca}|${conta}`} contaFiltro={conta} busca={busca} />}
+        {/* Escondida, não desmontada: o que estava marcado nas sugeridas continua lá. */}
+        <div className="auto-lista" hidden={busca !== ""}>
           {/* Um número manda; o resto é uma frase de números, não uma
               fileira de cartões coloridos. */}
           <div className="auto-resumo">

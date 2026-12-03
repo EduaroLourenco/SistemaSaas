@@ -97,7 +97,14 @@ export async function carregarDiario(canalId?: string): Promise<DadosDiario> {
           "data,receita,pedidos,visitas,investimento_ads,valor_cancelado,pedidos_cancelados,canal_id,conta_canal_id"
         )
         .order("data", { ascending: true });
-      if (recorte.contaCanalId) q = q.eq("conta_canal_id", recorte.contaCanalId);
+      if (recorte.varios) {
+        // Só uuid entra no filtro em texto; o resto da URL não vira consulta.
+        const ids = (v: (string | undefined)[]) => v.filter((x) => x && /^[0-9a-f-]{36}$/i.test(x)).join(",");
+        const porCanal = ids(recorte.varios.map((r) => r.canalId));
+        const porConta = ids(recorte.varios.map((r) => r.contaCanalId));
+        const partes = [porCanal && `canal_id.in.(${porCanal})`, porConta && `conta_canal_id.in.(${porConta})`].filter(Boolean);
+        if (partes.length) q = q.or(partes.join(","));
+      } else if (recorte.contaCanalId) q = q.eq("conta_canal_id", recorte.contaCanalId);
       else if (recorte.canalId) q = q.eq("canal_id", recorte.canalId);
       return q;
     }),
@@ -133,7 +140,7 @@ export async function carregarDiario(canalId?: string): Promise<DadosDiario> {
     d.visitas += l.visitas;
     // Conversão só com pedido de conta que tem visita (loja própria e
     // marketplaces sem API não informam visita).
-    if (l.visitas > 0) d.pedidosComVisita = (d.pedidosComVisita ?? 0) + l.pedidos;
+    if (l.visitas > 0) d.pedidosComVisita = (d.pedidosComVisita ?? 0) + Math.max(0, l.pedidos - l.pedidos_cancelados);
     d.ads += n(l.investimento_ads);
     d.cancelado += n(l.valor_cancelado);
     d.pedidosCancelados += l.pedidos_cancelados;

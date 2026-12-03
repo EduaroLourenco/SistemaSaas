@@ -12,7 +12,7 @@ import type { LinhaProcessada } from "@/lib/planilhas/processar";
 import type { LinhaFila } from "@/lib/dados/fila-aprovacao";
 import type { ItemHistorico, CampanhaResumo } from "@/lib/dados/promocoes";
 import type ExcelJS from "exceljs";
-import { contextoSugestoesDemo, contaSugestoesDemo, diasSimulacaoDemo } from "./fixtures-sugestoes";
+import { precosDemo, tabelaPromocaoDemo, contextoSugestoesDemo, contaSugestoesDemo, diasSimulacaoDemo } from "./fixtures-sugestoes";
 
 type Configuracao = { piso?: { usarComoPiso: boolean; toleranciaPct: number }; folgas?: Record<string, number> };
 type Pacote = { linhas: LinhaProcessada[]; arquivos: { nome: string; campanha: string; linhas: number }[]; livros: { nome: string; livro: ExcelJS.Workbook }[]; descontoExtra: number };
@@ -223,7 +223,10 @@ export async function apiPromocoesDemo(req: Request): Promise<Response | null> {
       const c = url.searchParams.get("conta");
       if (!c) return demoJson(contextoSugestoesDemo);
       if (!contaValida(c)) return erro("Conta fictícia não encontrada.", 404);
-      return demoJson(contaSugestoesDemo());
+      return demoJson(contaSugestoesDemo(url.searchParams.get("busca") ?? ""));
+    }
+    if (path === "/api/automacoes/tabela" && req.method === "GET") {
+      return demoJson(tabelaPromocaoDemo(new Map(dadosCustosDemo(new URLSearchParams(), getDemoState().custos).linhas.map(l => [l.sku, l])), getDemoState().custos as Record<string, Record<string, unknown>>));
     }
     if (path === "/api/automacoes/simulacao" && req.method === "GET") return demoJson({ dias: diasSimulacaoDemo(url.searchParams.get("mlb") ?? "") });
     if (path === "/api/automacoes/preco-minimo" && req.method === "POST") return erro("Na demonstração a tabela é fictícia e não pode ser trocada.");
@@ -240,6 +243,10 @@ export async function apiPromocoesDemo(req: Request): Promise<Response | null> {
       }) });
     }
     const corpo = await corpoDemo(req);
+    if (path === "/api/automacoes/tabela") {
+      for (const p of (corpo.precos ?? []) as { sku: string; tipo: string; preco: number | null }[]) precosDemo.set(`${p.sku}|${p.tipo}`, p.preco);
+      return demoJson({ ok: true });
+    }
     if (path === "/api/automacoes/robo") return demoJson({ ok: true, parametros: corpo });
     if (path === "/api/automacoes/folga") {
       const folga = numero(corpo.folga, NaN); if (!Number.isFinite(folga) || folga < 0 || folga > 50) return erro("Use uma folga de 0 a 50%.");
