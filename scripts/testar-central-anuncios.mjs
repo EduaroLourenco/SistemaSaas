@@ -24,8 +24,8 @@ try {
   assert.equal(pertenceFila(porId.get('MLB3'),'sem_tabela'),false,'Referência do cadastro é válida sem histórico');
   assert.equal(pertenceFila(porId.get('MLB3'),'sem_historico'),true);
   assert.equal(pertenceFila(porId.get('MLB2'),'estoque'),true);
-  assert.equal(pertenceFila(porId.get('MLB4'),'estoque'),false,'Fila de ruptura é só para ativos');
-  assert.equal(sinalAnuncio(porId.get('MLB4')).texto,'Pausado');
+  assert.equal(pertenceFila(porId.get('MLB4'),'estoque'),true,'O Meli pausa sozinho o anúncio que zera: ele entra na fila');
+  assert.equal(sinalAnuncio(porId.get('MLB4')).texto,'Sem estoque · pausado');
   assert.equal(sinalAnuncio(porId.get('MLB3')).texto,'Sem histórico');
   const semAusentes=prepararAnuncios(entrada.slice(0,2),['S44/26']);
   assert.deepEqual(porId.get('MLB1').lentes,semAusentes[0].lentes,'Ausência de coleta não dilui a média da carteira');

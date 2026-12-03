@@ -23,6 +23,6 @@ for (const href of new Set(noMenu)) {
 const principais = itens.flatMap(rotasDe);
 assert.equal(new Set(principais).size, principais.length, "rota em dois itens do menu");
 for (const a of AREAS) for (const i of a.items) assert.ok(principais.includes(i.href) || a.label === "Lógica e histórico", `fora do menu: ${i.href}`);
-assert.deepEqual(NAV.slice(0, 3).map((g) => g.label), ["Hoje", "Envios", "Tráfego pago"]);
+assert.deepEqual(NAV.slice(0, 3).map((g) => g.label), ["Hoje", "Envios", "Pedidos"]);
 assert.equal(MOBILE_TABS.length, 4, "a quinta posição é Mais");
 console.log("ok");

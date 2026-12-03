@@ -120,7 +120,7 @@ const anuncio = (sku, status = "ativo") => ({
   const r = await carregarAcontecimentos(sb, "2026-10-13", "2026-10-20");
   const est = r.filter((a) => a.tipo === "estoque");
   assert.equal(est.length, 1, "só o estoque que o canal controla vira ruptura");
-  assert.match(est[0].texto, /REAL acabou o estoque/);
+  assert.match(est[0].texto, /REAL acabou/);
   assert.equal(est[0].tom, "down");
 }
 

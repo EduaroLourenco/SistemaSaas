@@ -24,7 +24,7 @@ async function pedir(caminho, resultado, cookies = `operacao=${OP}`) {
   const b = await barrar(req, { rpc: async () => resultado }, `u${++usuario}`, resposta);
   return { b, resposta };
 }
-const sim = { data: true, error: null };
+const sim = { data: "expedicao", error: null };
 const nao = { data: false, error: null };
 
 for (const c of ["/mercado-livre/envios", "/api/envios/etiquetas", "/api/atualizar", "/api/operacao", "/api/sair"]) {

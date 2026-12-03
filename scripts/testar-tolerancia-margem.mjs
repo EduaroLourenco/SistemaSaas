@@ -20,7 +20,8 @@
  * o teste mede o quanto, para que isso continue sendo uma escolha visível.
  */
 import assert from "node:assert/strict";
-import { precoDaMargem } from "../src/lib/planilhas/motor-promocoes.ts";
+import { createJiti } from "../node_modules/jiti/lib/jiti.mjs";
+const { precoDaMargem } = await createJiti(import.meta.url).import("../src/lib/planilhas/motor-promocoes.ts");
 
 const CUSTO = { mercadoria: 6, embalagem: 0.5, frete: 2, impostoPct: 10, margemMinimaPct: 8 };
 const CUSTO_TOTAL = CUSTO.mercadoria + CUSTO.embalagem + CUSTO.frete;

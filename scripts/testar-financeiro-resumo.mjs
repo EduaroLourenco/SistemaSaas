@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createJiti} from '../node_modules/jiti/lib/jiti.mjs';
 import {resumirCustosConhecidos,receitasFinanceiras} from '../src/lib/financeiro-resumo.ts';
-import {precoDaMargem} from '../src/lib/planilhas/motor-promocoes.ts';
+const {precoDaMargem}=await createJiti(import.meta.url).import('../src/lib/planilhas/motor-promocoes.ts');
 const itens=[{receita:100,comissao:15,frete:0,juros:0,impostos:null,embalagem:null,mercadoria:null},{receita:300,comissao:45,frete:20,juros:0,impostos:30,embalagem:2,mercadoria:100}];
 const r=resumirCustosConhecidos(itens);
 assert.equal(r.comissao.valor,60);assert.equal(r.comissao.cobertura,100);

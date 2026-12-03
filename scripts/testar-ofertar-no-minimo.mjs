@@ -17,7 +17,8 @@
  * ligado só muda algo onde o mínimo está ABAIXO da proposta.
  */
 import assert from "node:assert/strict";
-import { processItem } from "../src/lib/planilhas/motor-promocoes.ts";
+import { createJiti } from "../node_modules/jiti/lib/jiti.mjs";
+const { processItem } = await createJiti(import.meta.url).import("../src/lib/planilhas/motor-promocoes.ts");
 
 const CUSTO = { mercadoria: 6, embalagem: 0.5, frete: 2, impostoPct: 10, margemMinimaPct: 8 };
 const base = (modo, comoUsar, tol, reescrever, tabela) => ({
