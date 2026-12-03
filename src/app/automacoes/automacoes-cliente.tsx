@@ -959,8 +959,11 @@ function ResultadoAceite({ envio, enviados, porOferta, inicioPromocao, aoConclui
   inicioPromocao: string | null;
   aoConcluir: () => void;
 }) {
-  const linhas = envio.resultados.map((resultado, k) => {
-    const pedido = enviados[k];
+  /* Casa pelo anúncio: o que ficou de fora (pausado) volta no fim da lista. */
+  const resto = [...enviados];
+  const linhas = envio.resultados.map((resultado) => {
+    const k = resto.findIndex((p) => p.mlb === resultado.mlb);
+    const pedido = k < 0 ? undefined : resto.splice(k, 1)[0];
     const item = pedido ? porOferta.get(pedido.oferta ?? pedido.mlb) : undefined;
     return { resultado, pedido, item };
   });
@@ -976,7 +979,7 @@ function ResultadoAceite({ envio, enviados, porOferta, inicioPromocao, aoConclui
     agendada: ["Deu certo!", "Parabéns, sua promoção já está agendada.", `Começa em ${dia(resumo.inicio)}`],
     aceita: ["Deu certo!", "Parabéns, sua promoção foi aceita.", "O Mercado Livre confirmou. Agora é acompanhar as vendas."],
     parcial: ["Quase lá!", `${count(envio.entraram)} entraram na promoção.`, `${count(envio.recusados)} ficaram de fora.`],
-    recusada: ["Essa não entrou", "O Mercado Livre recusou o aceite.", "Veja o motivo abaixo."],
+    recusada: ["Essa não entrou", "Nenhum item entrou na promoção.", "Veja o motivo abaixo."],
   }[resumo.tipo];
   const festa = resumo.tipo !== "recusada";
 

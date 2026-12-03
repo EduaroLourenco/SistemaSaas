@@ -85,3 +85,18 @@ export function jaEntrou(p: PedidoDeAceite, aoVivo: PromoAoVivo[]): boolean {
 
 /** Recusa por trava: o canal está gravando outra oferta no mesmo produto. Nada foi gravado. */
 export const travadoNoCanal = (erro: string) => /HTTP 423|OFFER_SIBLING_CREATION_IN_PROCESS|Offer Locked/i.test(erro);
+
+/**
+ * Só anúncio ATIVO no canal, na hora do envio, recebe promoção. Sem saber o
+ * status, não vai: promoção em pausado entra no ar junto quando ele voltar.
+ */
+export function soAtivos(itens: PedidoDeAceite[], status: Map<string, string | null>) {
+  const vao: PedidoDeAceite[] = [];
+  const fora: { mlb: string; ok: false; erro: string }[] = [];
+  for (const p of itens) {
+    const st = status.get(p.mlb.toUpperCase());
+    if (st === "active") vao.push(p);
+    else fora.push({ mlb: p.mlb, ok: false, erro: `não enviado: ${st === "paused" ? "anúncio pausado" : st ? `anúncio fora do ar (${st})` : "não consegui ler se o anúncio está ativo"}` });
+  }
+  return { vao, fora };
+}

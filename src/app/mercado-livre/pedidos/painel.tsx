@@ -2,8 +2,9 @@
 import * as React from "react";
 import { gerizoFetch } from "@/lib/demo/runtime";
 import { cn } from "@/lib/utils";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, ExternalLink } from "lucide-react";
 import type { DadosEnvios, EnvioMeli } from "@/lib/dados/envios-meli";
+import { entregaAtrasada, etapaDe, type Etapa } from "@/lib/envios/etapas";
 import {
   CORES, STATUS_MANUAL, atrasado, cor, corAtual, folga, limites, prever, taxa,
   type Cor, type ReputacaoMeli, type StatusManual, type Variavel,
@@ -98,13 +99,30 @@ function Termometros({ conta, rep, envios, status }: { conta: string; rep: Reput
   );
 }
 
-type Chave = "dias" | "entrega" | "cliente" | "produto" | "meli" | "status";
-const FILTROS = ["Em aberto", "Atrasados", "Saiu atrasado", "Sem status", ...Object.values(STATUS_MANUAL), "Todos"] as const;
+type Chave = "dias" | "entrega" | "cliente" | "produto" | "status";
+const ETAPAS: { id: Etapa; nome: string }[] = [
+  { id: "pendentes", nome: "Pendentes" },
+  { id: "enviados", nome: "Enviados" },
+  { id: "caminho", nome: "A caminho" },
+  { id: "entregues", nome: "Entregues" },
+  { id: "voltou", nome: "Não entregues" },
+  { id: "todos", nome: "Todos" },
+];
+const FILTROS: Record<Etapa, string[]> = {
+  pendentes: ["Atrasados", "Sem status", STATUS_MANUAL.producao_no_prazo, STATUS_MANUAL.producao_atrasada, STATUS_MANUAL.falta_faturar],
+  enviados: [],
+  caminho: ["Entrega atrasada", "Saiu para entrega", "Saiu atrasado"],
+  entregues: ["Chegou atrasado", "Saiu atrasado", "Venda cancelada"],
+  voltou: [],
+  todos: ["Saiu atrasado"],
+};
+const ALERTAS = new Set(["Atrasados", "Entrega atrasada", "Saiu atrasado", "Chegou atrasado"]);
+const PAGINA = 60;
 /** A API manda com -04:00; a tela fala em horário de Brasília. */
 const brasilia = (iso: string) => new Date(Date.parse(iso) - 3 * 3600_000).toISOString();
 const dataHora = (iso: string) => `${diaBr(brasilia(iso))} · ${brasilia(iso).slice(11, 16)}`;
 /** Saído é o Meli quem diz: despachado (com data) ou entregue. */
-const automatico = (e: EnvioMeli): StatusManual | undefined => e.meli?.status ?? (e.saiu ? "despachado" : undefined);
+const automatico = (e: EnvioMeli): StatusManual | undefined => e.meli ? (e.meli.status === "entregue" ? "entregue" : "despachado") : e.saiu ? "despachado" : undefined;
 
 const SEM_STATUS: Mapa = {};
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -115,15 +133,34 @@ const passou = (de: string | null | undefined, ate: string | null | undefined) =
   return b > a ? Math.min(1, Math.max(0, (Date.now() - a) / (b - a))) : 1;
 };
 
+/** Um código com botão de copiar; o número inteiro fica sempre à vista. */
+function Codigo({ rotulo, valor, vazio, href }: { rotulo: string; valor: string | null; vazio: string; href?: string }) {
+  const [copiado, setCopiado] = React.useState(false);
+  if (!valor) return <div className="codigo"><dt>{rotulo}</dt><dd className="codigo-vazio">{vazio}</dd></div>;
+  return (
+    <div className="codigo">
+      <dt>{rotulo}</dt>
+      <dd>
+        <span className="num">{href ? <a href={href} target="_blank" rel="noreferrer">{valor}<ExternalLink size={12} aria-hidden="true" /></a> : valor}</span>
+        <button type="button" aria-label={`Copiar ${rotulo.toLowerCase()} ${valor}`}
+          onClick={() => void navigator.clipboard.writeText(valor).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500); })}>
+          {copiado ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+        </button>
+      </dd>
+    </div>
+  );
+}
+
 /**
  * O caminho do pedido, como o comprador vê no app: venda → despacho → entrega.
  * Feito é cheio; o trecho em curso enche pelo tempo que já passou.
  */
-function Caminho({ e, atrasou }: { e: EnvioMeli; atrasou: boolean }) {
+function Caminho({ e, atrasou, entregaLate }: { e: EnvioMeli; atrasou: boolean; entregaLate: boolean }) {
+  const voltou = e.meli?.status === "nao_entregue";
   const entregue = e.meli?.status === "entregue";
   const desp = e.meli?.despachadoEm ? brasilia(e.meli.despachadoEm) : null;
   const fim = e.meli?.entregueEm ? brasilia(e.meli.entregueEm) : null;
-  const progresso = entregue ? 1 : e.saiu ? 0.5 + passou(e.meli?.despachadoEm, e.entrega) / 2 : passou(e.compra, e.limite) / 2;
+  const progresso = entregue ? 1 : e.saiu ? 0.5 + passou(e.meli?.despachadoEm, e.entrega) * 0.45 : passou(e.compra, e.limite) / 2;
   const etapas = [
     { nome: "Venda", data: ddmm(brasilia(e.compra)), feito: true, alerta: false },
     {
@@ -132,12 +169,12 @@ function Caminho({ e, atrasou }: { e: EnvioMeli; atrasou: boolean }) {
       feito: e.saiu,
       alerta: atrasou,
     },
-    { nome: "Entrega", data: entregue ? (fim ? ddmm(fim) : "entregue") : e.entrega ? `prev. ${ddmm(e.entrega)}` : "—", feito: entregue, alerta: false },
+    { nome: "Entrega", data: entregue ? (fim ? ddmm(fim) : "entregue") : voltou ? "não houve" : e.entrega ? `prev. ${ddmm(e.entrega)}` : "sem previsão", feito: entregue, alerta: entregaLate || voltou },
   ];
   return (
     <div className={cn("caminho", atrasou && "is-atrasado")} role="img"
       aria-label={etapas.map((x) => `${x.nome} ${x.data}`).join(", ")}>
-      <div className="caminho-trilho"><i style={{ "--p": progresso } as React.CSSProperties} /></div>
+      <div className="caminho-trilho"><i suppressHydrationWarning style={{ "--p": progresso } as React.CSSProperties} /></div>
       <ol>{etapas.map((x) => (
         <li key={x.nome} className={cn(x.feito && "is-feito", x.alerta && "is-alerta")}>
           <span className="caminho-ponto" />
@@ -150,13 +187,15 @@ function Caminho({ e, atrasou }: { e: EnvioMeli; atrasou: boolean }) {
 }
 const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** Tudo que dá para procurar num pedido: números, nomes, SKU e título. */
-const texto = (e: EnvioMeli) => norm([e.pedido, e.venda, e.envio, e.cliente, e.comprador, ...e.itens.flatMap((i) => [i.sku, i.titulo])].filter(Boolean).join(" "));
+const texto = (e: EnvioMeli) => norm([e.pedido, e.venda, e.envio, e.rastreio, e.cliente, e.comprador, ...e.itens.flatMap((i) => [i.sku, i.titulo])].filter(Boolean).join(" "));
 
-export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas }: { envios: EnvioMeli[]; reputacao: NonNullable<DadosEnvios["reputacao"]>; status?: Mapa; contas: string[] }) {
+export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas, hoje, completo = true }: { hoje: string; completo?: boolean; envios: EnvioMeli[]; reputacao: NonNullable<DadosEnvios["reputacao"]>; status?: Mapa; contas: string[] }) {
   const [status, setStatus] = React.useState<Mapa>(inicial);
   const [salvando, setSalvando] = React.useState<number | null>(null);
   const [erro, setErro] = React.useState<string | null>(null);
-  const [filtro, setFiltro] = React.useState<(typeof FILTROS)[number]>("Em aberto");
+  const [filtro, setFiltro] = React.useState<string | null>(null);
+  const [etapa, setEtapa] = React.useState<Etapa>("pendentes");
+  const [mostrar, setMostrar] = React.useState(PAGINA);
   const [busca, setBusca] = React.useState("");
   const [ordem, setOrdem] = React.useState<{ chave: Chave; asc: boolean }>({ chave: "dias", asc: true });
   React.useEffect(() => setStatus(inicial), [inicial]);
@@ -182,31 +221,62 @@ export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas
 
   const s = (e: EnvioMeli) => status[e.pedido]?.s;
   const ef = (e: EnvioMeli) => automatico(e) ?? s(e);
-  const passa = (e: EnvioMeli, f: (typeof FILTROS)[number]) =>
-    f === "Todos" ? true : f === "Em aberto" ? !e.saiu : f === "Atrasados" ? atrasado(e, s(e)) : f === "Saiu atrasado" ? Boolean(e.meli?.atrasou) : f === "Sem status" ? !ef(e) : Boolean(ef(e) && STATUS_MANUAL[ef(e)!] === f);
+  const noFiltro = (e: EnvioMeli, f: string | null) =>
+    f === null ? true
+      : f === "Atrasados" ? atrasado(e, s(e))
+      : f === "Saiu atrasado" ? Boolean(e.meli?.atrasou)
+      : f === "Entrega atrasada" || f === "Chegou atrasado" ? entregaAtrasada(e, hoje) === true
+      : f === "Saiu para entrega" ? e.situacao === f
+      : f === "Venda cancelada" ? Boolean(e.cancelada)
+      : f === "Sem status" ? !ef(e)
+      : Boolean(ef(e) && STATUS_MANUAL[ef(e)!] === f);
   const termos = norm(busca).split(/\s+/).filter(Boolean);
   const achados = termos.length ? envios.filter((e) => { const t = texto(e); return termos.every((p) => t.includes(p)); }) : envios;
-  const contagem = (f: (typeof FILTROS)[number]) => achados.filter((e) => passa(e, f)).length;
+  const naEtapa = (id: Etapa) => (id === "todos" ? achados : achados.filter((e) => etapaDe(e, s(e)) === id));
+  const visiveis = naEtapa(etapa);
+  const alertaDe = (id: Etapa): string | null => {
+    const lista = naEtapa(id);
+    const n = (f: string) => lista.filter((e) => noFiltro(e, f)).length;
+    if (id === "pendentes") return n("Atrasados") ? `${n("Atrasados")} atrasados` : null;
+    if (id === "caminho") return n("Entrega atrasada") ? `${n("Entrega atrasada")} fora da previsão` : null;
+    return null;
+  };
+  const escolher = (id: Etapa) => {
+    setEtapa(id);
+    setFiltro(null);
+    setMostrar(PAGINA);
+    /* Pendente: o mais urgente primeiro. O que já saiu: o mais recente. */
+    setOrdem({ chave: id === "entregues" || id === "voltou" ? "entrega" : "dias", asc: id === "pendentes" });
+  };
+  const buscar = (t: string) => {
+    /* Quem procura um código não sabe em que etapa ele está. */
+    if (t && !busca) escolher("todos");
+    setBusca(t);
+    setMostrar(PAGINA);
+  };
   const val = (e: EnvioMeli): string | number =>
-    ordem.chave === "dias" ? (e.limite ?? "9999") : ordem.chave === "entrega" ? (e.entrega ?? "9999") : ordem.chave === "cliente" ? (e.cliente ?? e.comprador ?? "") : ordem.chave === "produto" ? e.itens.map((i) => i.titulo).join(" ") : ordem.chave === "meli" ? e.situacao : (ef(e) ? STATUS_MANUAL[ef(e)!] : "~");
-  const lista = achados
-    .filter((e) => passa(e, filtro))
+    ordem.chave === "dias" ? (e.meli?.despachadoEm ?? e.limite ?? "9999") : ordem.chave === "entrega" ? (e.meli?.entregueEm ?? e.entrega ?? (ordem.asc ? "9999" : "0")) : ordem.chave === "cliente" ? (e.cliente ?? e.comprador ?? "") : ordem.chave === "produto" ? e.itens.map((i) => i.titulo).join(" ") : (ef(e) ? STATUS_MANUAL[ef(e)!] : "~");
+  const ordenados = visiveis
+    .filter((e) => noFiltro(e, filtro))
     .sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (ordem.asc ? 1 : -1); });
+  const lista = ordenados.slice(0, mostrar);
   const colunas: { chave: Chave; rotulo: string; w: string }[] = [
-    { chave: "dias", rotulo: "Expedir até", w: "w-[130px]" },
-    { chave: "cliente", rotulo: "Pedido", w: "w-[200px]" },
-    { chave: "produto", rotulo: "Produto", w: "min-w-[240px]" },
-    { chave: "entrega", rotulo: "Caminho", w: "w-[300px]" },
-    { chave: "meli", rotulo: "No Meli", w: "w-[150px]" },
-    { chave: "status", rotulo: "Status", w: "w-[200px]" },
+    { chave: "dias", rotulo: etapa === "pendentes" ? "Expedir até" : "Despacho", w: "w-[112px]" },
+    { chave: "cliente", rotulo: "Pedido", w: "w-[280px]" },
+    { chave: "produto", rotulo: "Produto", w: "" },
+    { chave: "entrega", rotulo: "Caminho", w: "w-[236px]" },
+    { chave: "status", rotulo: "Status", w: "w-[180px]" },
   ];
 
   const seletor = (e: EnvioMeli) => automatico(e) ? (
-    <p className={cn("painel-auto", `painel-s-${automatico(e)}`)}>
-      {STATUS_MANUAL[automatico(e)!]}
-      <span>{e.meli?.entregueEm ? dataHora(e.meli.entregueEm) : e.meli?.despachadoEm ? dataHora(e.meli.despachadoEm) : e.situacao} · Meli</span>
+    <p className={cn("painel-auto", e.meli?.status === "nao_entregue" ? "painel-s-voltou" : `painel-s-${automatico(e)}`)}>
+      {e.situacao}
+      <span>{e.meli?.entregueEm ? dataHora(e.meli.entregueEm) : e.meli?.despachadoEm ? `saiu ${dataHora(e.meli.despachadoEm)}` : "sem baixa no Meli"}</span>
+      {e.cancelada && <span className="painel-cancelada">venda cancelada</span>}
+      {entregaAtrasada(e, hoje) && <span className="painel-cancelada">depois da previsão</span>}
     </p>
   ) : (
+    <div>
     <select
       aria-label={`Status do pedido ${e.venda ?? e.pedido}`}
       value={s(e) ?? ""}
@@ -217,6 +287,8 @@ export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas
       <option value="">Sem status</option>
       {Object.entries(STATUS_MANUAL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
     </select>
+    <p className="mt-1 text-[12px] text-ink-3">Meli: {e.situacao.toLowerCase()}</p>
+    </div>
   );
   const prazo = (e: EnvioMeli) => {
     if (e.saiu) return (
@@ -236,7 +308,13 @@ export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas
   const cliente = (e: EnvioMeli) => (
     <div className="min-w-0">
       <p className="text-[14px] font-medium leading-5 text-ink [overflow-wrap:anywhere]">{e.cliente ?? e.comprador ?? "—"}</p>
-      <p className="num mt-0.5 text-[12px] text-ink-3 [overflow-wrap:anywhere]">{e.venda ?? e.pedido}{contas.length > 1 && ` · ${/prazo/i.test(e.conta) ? "A prazo" : /são paulo/i.test(e.conta) ? "São Paulo" : e.conta}`}</p>
+      {contas.length > 1 && <p className="mt-0.5 text-[12px] text-ink-3">{/prazo/i.test(e.conta) ? "A prazo" : /são paulo/i.test(e.conta) ? "São Paulo" : e.conta}</p>}
+      <dl className="codigos">
+        <Codigo rotulo="Venda" valor={String(e.venda ?? e.pedido)} vazio="—" href={`https://www.mercadolivre.com.br/vendas/${e.venda ?? e.pedido}/detalhe`} />
+        <Codigo rotulo="Envio" valor={e.envio ? String(e.envio) : null} vazio="sem envio" />
+        <Codigo rotulo="Rastreio" valor={e.rastreio ?? null} vazio={e.rastreio === undefined ? "na próxima leitura" : e.saiu ? "Meli não informou" : "após a etiqueta"} />
+        {e.transportadora && <div className="codigo"><dt /><dd className="codigo-vazio">{e.transportadora}</dd></div>}
+      </dl>
     </div>
   );
   const produto = (e: EnvioMeli) => (
@@ -255,22 +333,35 @@ export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas
 
       {erro && <p role="alert" className="text-[14px] text-down">{erro}</p>}
 
-      <input type="search" className="painel-busca" value={busca} onChange={(ev) => setBusca(ev.target.value)}
-        placeholder="Buscar pedido, cliente, SKU ou produto" aria-label="Buscar pedido, cliente, SKU ou produto" />
+      <input type="search" className="painel-busca" value={busca} onChange={(ev) => buscar(ev.target.value)}
+        placeholder="Venda, envio, rastreio, cliente ou SKU" aria-label="Buscar por venda, envio, rastreio, cliente ou SKU" />
 
-      <div className="painel-filtros" role="group" aria-label="Filtrar por status">
-        {FILTROS.map((f) => {
-          const n = contagem(f);
+      <div className="etapas" role="group" aria-label="Etapa da entrega">
+        {ETAPAS.map(({ id, nome }) => {
+          const alerta = alertaDe(id);
           return (
-            <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(f)} className={cn((f === "Atrasados" || f === "Saiu atrasado") && n > 0 && "is-alerta")}>
-              {f} <span className="num">{n}</span>
+            <button key={id} type="button" aria-pressed={etapa === id} onClick={() => escolher(id)}>
+              <span>{nome}</span>
+              <b className="num">{naEtapa(id).length.toLocaleString("pt-BR")}</b>
+              <small className={alerta ? "is-alerta" : undefined}>{alerta ?? (id === "entregues" || id === "voltou" ? (completo ? "90 dias" : "90 dias · carregando") : "")}</small>
             </button>
           );
         })}
       </div>
 
+      {FILTROS[etapa].length > 0 && <div className="painel-filtros" role="group" aria-label="Filtrar a etapa">
+        {[null, ...FILTROS[etapa]].map((f) => {
+          const n = visiveis.filter((e) => noFiltro(e, f)).length;
+          return (
+            <button key={f ?? "tudo"} type="button" aria-pressed={filtro === f} onClick={() => { setFiltro(f); setMostrar(PAGINA); }} className={cn(f && ALERTAS.has(f) && n > 0 && "is-alerta")}>
+              {f ?? "Tudo"} <span className="num">{n}</span>
+            </button>
+          );
+        })}
+      </div>}
+
       <div className="painel-tabela hidden md:block" role="region" aria-label="Pedidos" tabIndex={0}>
-        <table className="w-full min-w-[980px] table-fixed text-left text-[14px]">
+        <table className="w-full min-w-[960px] table-fixed text-left text-[14px]">
           <thead><tr>{colunas.map((c) => (
             <th key={c.chave} scope="col" className={c.w} aria-sort={ordem.chave === c.chave ? (ordem.asc ? "ascending" : "descending") : "none"}>
               <button type="button" onClick={() => setOrdem((o) => ({ chave: c.chave, asc: o.chave === c.chave ? !o.asc : true }))}>
@@ -283,8 +374,7 @@ export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas
               <td>{prazo(e)}</td>
               <td>{cliente(e)}</td>
               <td>{produto(e)}</td>
-              <td><Caminho e={e} atrasou={atrasado(e, s(e)) || Boolean(e.meli?.atrasou)} /></td>
-              <td className="text-[13px] leading-5 text-ink-2">{e.situacao}</td>
+              <td><Caminho e={e} atrasou={atrasado(e, s(e)) || Boolean(e.meli?.atrasou)} entregaLate={entregaAtrasada(e, hoje) === true} /></td>
               <td>{seletor(e)}</td>
             </tr>
           ))}</tbody>
@@ -296,15 +386,20 @@ export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas
         {lista.map((e) => (
           <article key={`${e.conta}-${e.pedido}`} className={cn((atrasado(e, s(e)) || e.meli?.atrasou) && "is-atrasado")}>
             {prazo(e)}
-            <Caminho e={e} atrasou={atrasado(e, s(e)) || Boolean(e.meli?.atrasou)} />
+            <Caminho e={e} atrasou={atrasado(e, s(e)) || Boolean(e.meli?.atrasou)} entregaLate={entregaAtrasada(e, hoje) === true} />
             {cliente(e)}
             {produto(e)}
-            <p className="text-[12px] text-ink-3">No Meli: {e.situacao}</p>
             {seletor(e)}
           </article>
         ))}
         {!lista.length && <p className="p-5 text-[14px] text-ink-3">{busca ? "Nada encontrado nesta busca." : "Nada neste filtro."}</p>}
       </div>
+
+      {ordenados.length > mostrar && (
+        <button type="button" className="painel-mais" onClick={() => setMostrar((n) => n + PAGINA)}>
+          Mostrar mais · faltam <span className="num">{ordenados.length - mostrar}</span>
+        </button>
+      )}
     </div>
   );
 }

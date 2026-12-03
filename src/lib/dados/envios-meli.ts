@@ -46,13 +46,18 @@ export type EnvioMeli = {
   comprador: string | null;
   /** Quem recebe, do endereço do envio. Ausente em retrato antigo. */
   cliente?: string | null;
-  /** Entrega prometida ao comprador, AAAA-MM-DD. */
+  /** Último dia da entrega prometida ao comprador, AAAA-MM-DD. */
   entrega?: string | null;
   /** me2 = Mercado Envios (o Meli mede o despacho); me1 = envio próprio. */
   logistica?: string | null;
+  /** Código de rastreio. Nulo = o Meli ainda não gerou. Ausente em retrato antigo. */
+  rastreio?: string | null;
+  transportadora?: string | null;
+  /** Venda cancelada depois de sair (devolução, reembolso). */
+  cancelada?: boolean;
   /** O que o Meli já registrou depois da saída, com a data (ISO). Só em `despachados`. */
   meli?: {
-    status: "despachado" | "entregue";
+    status: "despachado" | "entregue" | "nao_entregue";
     despachadoEm: string | null;
     entregueEm: string | null;
     /** Despachou depois do limite. Mercado Envios: o que o Meli conta (sla). Envio próprio: data de saída contra a prometida. */
@@ -71,8 +76,10 @@ export type DadosEnvios = {
   /** Contas que não responderam, com o motivo. */
   falhas: { conta: string; motivo: string }[];
   geradoEm: string;
-  /** Já despachados pelo Meli (em trânsito) e entregues nos últimos 3 dias. Fora de Envios. */
+  /** Já despachados pelo Meli (em trânsito) e entregues nos últimos 3 dias. Com histórico, os entregues de 90 dias. Fora de Envios. */
   despachados?: EnvioMeli[];
+  /** Falso enquanto os 90 dias ainda estão sendo lidos. Só com histórico. */
+  historicoCompleto?: boolean;
   /** Reputação de cada conta na hora do retrato. Ausente em retrato antigo. */
   reputacao?: { conta: string; contaId: string; rep: ReputacaoMeli | null }[];
   /** Status que a logística marca à mão, por pedido. Não vai ao Meli. */
@@ -81,6 +88,7 @@ export type DadosEnvios = {
 
 type Ordem = {
   id: number;
+  status?: string;
   pack_id?: number | null;
   date_created: string;
   total_amount?: number;
@@ -135,6 +143,83 @@ const brt = (ms: number) => new Date(ms - 3 * 3600_000).toISOString();
 const dias = (a: string, b: string) =>
   Math.round((Date.parse(a + "T12:00:00Z") - Date.parse(b + "T12:00:00Z")) / 86_400_000);
 
+type PrazoEntrega = { schedule?: number | null; date?: string | null; offset?: { date?: string | null } | null };
+/** O Meli promete um intervalo ("entre 30/11 e 02/12"): `date` é o começo e `offset.date` o fim. */
+const fimDaPrevisao = (p?: PrazoEntrega) => (p?.offset?.date ?? p?.date)?.slice(0, 10) ?? null;
+
+const DIAS_HISTORICO = 90;
+const desdeDias = (n: number) => brt(Date.now() - n * 86_400_000).slice(0, 19) + ".000-03:00";
+
+/* Onde o pacote está, depois de sair. */
+const SITUACAO_TRANSITO: Record<string, string> = {
+  out_for_delivery: "Saiu para entrega",
+  soon_deliver: "Perto da entrega",
+  receiver_absent: "Destinatário ausente",
+  waiting_for_withdrawal: "Aguardando retirada",
+  delayed: "Atrasado no transporte",
+  returning_to_sender: "Voltando para nós",
+  returned: "Devolvido",
+};
+
+/** Pedido que já saiu. O /shipments sem x-format-new é o que traz as datas (status_history). */
+async function lerDespachado(o: Ordem, contaId: string, conta: string, status: "shipped" | "delivered" | "not_delivered"): Promise<{ item: EnvioMeli; lido: boolean }> {
+  const sh = o.shipping?.id
+    ? await meliGet<{
+        mode?: string;
+        substatus?: string | null;
+        tracking_number?: string | null;
+        tracking_method?: string | null;
+        status_history?: { date_shipped?: string | null; date_delivered?: string | null };
+        receiver_address?: { receiver_name?: string };
+        date_created?: string;
+        shipping_option?: { estimated_delivery_time?: PrazoEntrega };
+      }>(`/shipments/${o.shipping.id}`, contaId).catch(() => null)
+    : null;
+  const despachadoEm = sh?.status_history?.date_shipped ?? null;
+  let limite: string | null = null;
+  let origem: EnvioMeli["origem"] = null;
+  let atrasou: boolean | null = null;
+  let lido = Boolean(sh);
+  if (sh?.mode === "me2" && o.shipping?.id) {
+    /* 404 é "não tem"; outro erro é leitura falha, e o histórico tenta de novo. */
+    const sla = await meliGet<{ status?: string; expected_date?: string }>(`/shipments/${o.shipping.id}/sla`, contaId).catch((e: unknown) => {
+      if (!/HTTP 404/.test(String(e))) lido = false;
+      return null;
+    });
+    limite = sla?.expected_date ?? null;
+    origem = limite ? "canal" : null;
+    atrasou = sla?.status ? sla.status === "delayed" : null;
+  } else if (sh) {
+    /* Envio próprio: o limite é o fim do manuseio, não a data de entrega
+       (comparar com a entrega fazia nada sair atrasado). */
+    const p = limiteProprio(sh.date_created ?? o.date_created, sh.shipping_option?.estimated_delivery_time?.schedule, o, sh.mode === "me1");
+    if (p) ({ limite, origem } = p);
+    if (limite && despachadoEm) atrasou = brt(Date.parse(despachadoEm)).slice(0, 10) > limite.slice(0, 10);
+  }
+  const passo = SITUACAO_TRANSITO[sh?.substatus ?? ""];
+  return {
+    lido,
+    item: {
+      conta, contaId, envio: o.shipping?.id ?? null, pedido: o.id, venda: o.pack_id ?? o.id, saiu: true,
+      compra: o.date_created, limite, origem, dias: null,
+      situacao: status === "delivered" ? "Entregue" : status === "not_delivered" ? (passo ?? "Não entregue") : (passo ?? "A caminho"),
+      comprador: o.buyer?.nickname ?? null,
+      cliente: sh?.receiver_address?.receiver_name ?? null,
+      entrega: fimDaPrevisao(sh?.shipping_option?.estimated_delivery_time),
+      logistica: sh?.mode ?? null,
+      rastreio: sh?.tracking_number ?? null,
+      transportadora: sh?.tracking_method ?? null,
+      ...(o.status === "cancelled" ? { cancelada: true } : {}),
+      meli: {
+        status: status === "delivered" ? "entregue" : status === "not_delivered" ? "nao_entregue" : "despachado",
+        despachadoEm, entregueEm: sh?.status_history?.date_delivered ?? null, atrasou,
+      },
+      itens: (o.order_items ?? []).map((i) => ({ titulo: i.item?.title ?? "", sku: i.item?.seller_sku ?? null, quantidade: Number(i.quantity ?? 0) })),
+      total: Number(o.total_amount ?? 0),
+    },
+  };
+}
+
 async function doConta(contaId: string, nome: string, hoje: string): Promise<{ envios: EnvioMeli[]; despachados: EnvioMeli[]; rep: ReputacaoMeli | null }> {
   /* Sem o cache de vendedor(): a reputação muda todo dia. */
   const v = await meliGet<{ id: number; seller_reputation?: ReputacaoBruta }>("/users/me", contaId);
@@ -163,21 +248,27 @@ async function doConta(contaId: string, nome: string, hoje: string): Promise<{ e
         let cliente: string | null = null;
         let entrega: string | null = null;
         let logistica: string | null = null;
+        let rastreio: string | null = null;
+        let transportadora: string | null = null;
 
         if (envio) {
           const sla = await meliGet<{ expected_date?: string; last_updated?: string }>(`/shipments/${envio}/sla`, contaId).catch(() => null);
           const sh = await meliGet<{
             substatus?: string;
             date_created?: string;
-            lead_time?: { estimated_delivery_time?: { schedule?: number | null; date?: string | null } };
+            lead_time?: { estimated_delivery_time?: PrazoEntrega };
             logistic?: { mode?: string };
             destination?: { receiver_name?: string };
+            tracking_number?: string | null;
+            tracking_method?: string | null;
           }>(`/shipments/${envio}`, contaId, { "x-format-new": "true" }).catch(() => null);
           lido = Boolean(sh);
           sub = sh?.substatus ?? "";
           cliente = sh?.destination?.receiver_name ?? null;
-          entrega = sh?.lead_time?.estimated_delivery_time?.date?.slice(0, 10) ?? null;
+          entrega = fimDaPrevisao(sh?.lead_time?.estimated_delivery_time);
           logistica = sh?.logistic?.mode ?? null;
+          rastreio = sh?.tracking_number ?? null;
+          transportadora = sh?.tracking_method ?? null;
           /* Coletado e a API ainda não soube. Na coleta (cross_docking) o
              envio fica em `ready_to_ship/in_packing_list` por dias, enquanto
              o painel já mostra "A caminho"; o que muda é o sla, que o Meli
@@ -218,6 +309,8 @@ async function doConta(contaId: string, nome: string, hoje: string): Promise<{ e
           cliente,
           entrega,
           logistica,
+          rastreio,
+          transportadora,
           itens: (o.order_items ?? []).map((i) => ({
             titulo: i.item?.title ?? "",
             sku: i.item?.seller_sku ?? null,
@@ -230,58 +323,21 @@ async function doConta(contaId: string, nome: string, hoje: string): Promise<{ e
     }
   }
   /*
-   * O que já saiu, para Pedidos marcar sozinho. Em trânsito, só compras dos
-   * últimos 45 dias: envio próprio fica "shipped" para sempre quando ninguém
-   * baixa no Meli. Entregues, só os mexidos nos últimos 3 dias. O /shipments sem
-   * x-format-new é o que traz as datas (status_history).
+   * O que já saiu, para Pedidos marcar sozinho. Entregues, só os mexidos nos
+   * últimos 3 dias: o resto vem de `atualizarHistorico`.
    */
   const despachados: EnvioMeli[] = [];
-  const desde = brt(Date.now() - 3 * 86_400_000).slice(0, 19) + ".000-03:00";
-  for (const status of ["shipped", "delivered"]) {
-    for (let offset = 0; offset < 200; offset += 50) {
-      const q = new URLSearchParams({ seller: String(v.id), "order.status": "paid", "shipping.status": status, sort: "date_desc", limit: "50", offset: String(offset) });
-      if (status === "delivered") q.set("order.date_last_updated.from", desde);
-      else q.set("order.date_created.from", brt(Date.now() - 45 * 86_400_000).slice(0, 19) + ".000-03:00");
+  for (const status of ["shipped", "delivered"] as const) {
+    const filtro: Record<string, string> =
+      status === "delivered"
+        ? { "order.date_last_updated.from": desdeDias(3) }
+        : { "order.date_created.from": desdeDias(DIAS_HISTORICO) };
+    for (let offset = 0; offset < 1000; offset += 50) {
+      const q = new URLSearchParams({ seller: String(v.id), "order.status": "paid", "shipping.status": status, sort: "date_desc", limit: "50", offset: String(offset), ...filtro });
       const pagina = (await meliGet<{ results?: Ordem[] }>(`/orders/search?${q}`, contaId)).results ?? [];
       for (const o of pagina) {
-        const sh = o.shipping?.id
-          ? await meliGet<{
-              mode?: string;
-              status_history?: { date_shipped?: string | null; date_delivered?: string | null };
-              receiver_address?: { receiver_name?: string };
-              date_created?: string;
-              shipping_option?: { estimated_delivery_time?: { date?: string | null; schedule?: number | null } };
-            }>(`/shipments/${o.shipping.id}`, contaId).catch(() => null)
-          : null;
-        const entregue = status === "delivered";
-        const despachadoEm = sh?.status_history?.date_shipped ?? null;
-        let limite: string | null = null;
-        let origem: EnvioMeli["origem"] = null;
-        let atrasou: boolean | null = null;
-        if (sh?.mode === "me2" && o.shipping?.id) {
-          const sla = await meliGet<{ status?: string; expected_date?: string }>(`/shipments/${o.shipping.id}/sla`, contaId).catch(() => null);
-          limite = sla?.expected_date ?? null;
-          origem = limite ? "canal" : null;
-          atrasou = sla?.status ? sla.status === "delayed" : null;
-        } else if (sh) {
-          /* Envio próprio: o limite é o fim do manuseio, não a data de entrega
-             (comparar com a entrega fazia nada sair atrasado). */
-          const p = limiteProprio(sh.date_created ?? o.date_created, sh.shipping_option?.estimated_delivery_time?.schedule, o, sh.mode === "me1");
-          if (p) ({ limite, origem } = p);
-          if (limite && despachadoEm) atrasou = brt(Date.parse(despachadoEm)).slice(0, 10) > limite.slice(0, 10);
-        }
-        despachados.push({
-          conta: nome, contaId, envio: o.shipping?.id ?? null, pedido: o.id, venda: o.pack_id ?? o.id, saiu: true,
-          compra: o.date_created, limite, origem, dias: null,
-          situacao: entregue ? "Entregue" : "A caminho",
-          comprador: o.buyer?.nickname ?? null,
-          cliente: sh?.receiver_address?.receiver_name ?? null,
-          entrega: sh?.shipping_option?.estimated_delivery_time?.date?.slice(0, 10) ?? null,
-          logistica: sh?.mode ?? null,
-          meli: { status: entregue ? "entregue" : "despachado", despachadoEm, entregueEm: sh?.status_history?.date_delivered ?? null, atrasou },
-          itens: (o.order_items ?? []).map((i) => ({ titulo: i.item?.title ?? "", sku: i.item?.seller_sku ?? null, quantidade: Number(i.quantity ?? 0) })),
-          total: Number(o.total_amount ?? 0),
-        });
+        const e = await lerDespachado(o, contaId, nome, status);
+        despachados.push(e.item);
       }
       if (pagina.length < 50) break;
     }
@@ -331,6 +387,71 @@ export async function atualizarEnvios(operacaoId: string): Promise<DadosEnvios> 
     : await sb.from("agendamentos").insert(linha);
   if (error) throw new Error(`Não consegui guardar os envios: ${error.message}`);
   return v;
+}
+
+/*
+ * Histórico de 90 dias: entregues e não entregues.
+ *
+ * Linha própria em `agendamentos`. Entrega não muda mais, então cada pedido
+ * é lido uma vez só: a primeira carga leva minutos (por isso o prazo e a
+ * continuação), as seguintes só os novos. Vendas canceladas depois de entregar
+ * entram também, marcadas.
+ */
+const TIPO_HISTORICO = "envios-historico";
+type Historico = { itens: EnvioMeli[]; completo: boolean };
+
+async function lerHistorico(operacaoId: string): Promise<{ id: string | null; h: Historico }> {
+  const { data, error } = await clientePrivilegiado().from("agendamentos").select("id,config").eq("operacao_id", operacaoId).eq("tipo", TIPO_HISTORICO).limit(1).maybeSingle();
+  if (error) throw new Error(`Não consegui ler o histórico de envios: ${error.message}`);
+  return { id: (data?.id as string) ?? null, h: (data?.config as Historico) ?? { itens: [], completo: false } };
+}
+
+export async function atualizarHistorico(operacaoId: string, ate: number): Promise<{ itens: number; novos: number; completo: boolean; falhas: string[] }> {
+  const sb = clientePrivilegiado();
+  const { id, h } = await lerHistorico(operacaoId);
+  const { data: ret } = await sb.from("agendamentos").select("config").eq("operacao_id", operacaoId).eq("tipo", TIPO).limit(1).maybeSingle();
+  const corte = Date.now() - DIAS_HISTORICO * 86_400_000;
+  const mapa = new Map(h.itens.filter((e) => Date.parse(e.compra) >= corte).map((e) => [e.pedido, e]));
+  /* O retrato acabou de ler os entregues recentes: não pergunta de novo. */
+  const recentes = new Map(((ret?.config as DadosEnvios | undefined)?.despachados ?? [])
+    .filter((e) => e.rastreio && e.meli?.status === "entregue").map((e) => [e.pedido, e]));
+  const falhas: string[] = [];
+  let novos = 0;
+  let parou = false;
+
+  for (const i of (await integracoesDoProvedor("mercado_livre", operacaoId)).filter((x) => x.ref)) {
+    try {
+      const v = await meliGet<{ id: number }>("/users/me", i.contaCanalId);
+      for (const status of ["delivered", "not_delivered"] as const) {
+        const esperado = status === "delivered" ? "entregue" : "nao_entregue";
+        for (let offset = 0; !parou; offset += 50) {
+          const q = new URLSearchParams({ seller: String(v.id), "shipping.status": status, "order.date_created.from": desdeDias(DIAS_HISTORICO), sort: "date_desc", limit: "50", offset: String(offset) });
+          const pagina = (await meliGet<{ results?: Ordem[] }>(`/orders/search?${q}`, i.contaCanalId)).results ?? [];
+          for (const o of pagina) {
+            const velho = mapa.get(o.id) ?? (status === "delivered" ? recentes.get(o.id) : undefined);
+            if (velho?.meli?.status === esperado) {
+              mapa.set(o.id, { ...velho, conta: i.nome, cancelada: o.status === "cancelled" || undefined });
+              continue;
+            }
+            if (Date.now() > ate) { parou = true; break; }
+            const r = await lerDespachado(o, i.contaCanalId, i.nome, status);
+            /* Leitura que falhou fica de fora, para a próxima rodada tentar. */
+            if (r.lido) { mapa.set(o.id, r.item); novos++; }
+          }
+          if (pagina.length < 50) break;
+        }
+      }
+    } catch (e) {
+      falhas.push(`${i.nome}: ${e instanceof Error ? e.message : "falha ao ler o histórico"}`);
+    }
+    if (parou) break;
+  }
+
+  const config: Historico = { itens: [...mapa.values()], completo: h.completo || (!parou && !falhas.length) };
+  const linha = { operacao_id: operacaoId, tipo: TIPO_HISTORICO, cron: "bloco envios", descricao: "Entregas do Mercado Livre, 90 dias", config, ativo: false, ultimo_disparo: new Date().toISOString() };
+  const { error } = id ? await sb.from("agendamentos").update(linha).eq("id", id) : await sb.from("agendamentos").insert(linha);
+  if (error) throw new Error(`Não consegui guardar o histórico de envios: ${error.message}`);
+  return { itens: config.itens.length, novos, completo: !parou, falhas };
 }
 
 export type RecorteContas = { ids: Set<string>; nomes: string[] } | null;
@@ -394,12 +515,14 @@ export async function gravarStatus(operacaoId: string, pedido: number, s: Status
   return novo[String(pedido)] ?? null;
 }
 
-export async function carregarEnvios(): Promise<DadosEnvios> {
+/** `historico`: junta as entregas dos últimos 90 dias. Só Pedidos usa. */
+export async function carregarEnvios({ historico = false } = {}): Promise<DadosEnvios> {
   const op = await operacaoPadrao();
   if (!op) return { hoje: brt(Date.now()).slice(0, 10), contas: [], envios: [], falhas: [], geradoEm: new Date().toISOString() };
-  const [{ data }, { mapa: status }] = await Promise.all([
+  const [{ data }, { mapa: status }, hist] = await Promise.all([
     clientePrivilegiado().from("agendamentos").select("config").eq("operacao_id", op.id).eq("tipo", TIPO).limit(1).maybeSingle(),
     lerStatus(op.id),
+    historico ? lerHistorico(op.id) : null,
   ]);
   const salvo = data?.config as DadosEnvios | undefined;
   const recorte = await recorteDaExpedicao(op.id);
@@ -416,5 +539,16 @@ export async function carregarEnvios(): Promise<DadosEnvios> {
       dias: e.limite && !saiu ? dias(e.limite.slice(0, 10), hoje) : null,
     };
   });
-  return aplicarRecorte({ ...salvo, hoje, ...separar(lista), status }, recorte);
+  /* Retrato mais novo ganha, menos quando o histórico já fechou o pedido:
+     enquanto um roda depois do outro, o mesmo pedido pode estar nos dois. */
+  const fechados = new Map((hist?.h.itens ?? []).map((e) => [e.pedido, e]));
+  const aberto = (e: EnvioMeli) => !fechados.has(e.pedido);
+  return aplicarRecorte({
+    ...salvo,
+    hoje,
+    ...separar(lista.filter(aberto)),
+    despachados: [...(salvo.despachados ?? []).filter(aberto), ...fechados.values()],
+    ...(hist ? { historicoCompleto: hist.h.completo } : {}),
+    status,
+  }, recorte);
 }

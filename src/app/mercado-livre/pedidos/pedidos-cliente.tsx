@@ -46,7 +46,7 @@ export default function PedidosCliente({ dados }: { dados: DadosEnvios }) {
           </div>
         )}
         {dados.falhas.map((f) => <p key={f.conta} role="status" className="rounded-r1 bg-down-wash p-4 text-[14px] text-down"><b>{f.conta}</b>: {f.motivo}</p>)}
-        <Painel envios={todos} contas={dados.contas} status={dados.status} reputacao={(dados.reputacao ?? []).filter((r) => !conta || r.conta === conta)} />
+        <Painel hoje={dados.hoje} completo={dados.historicoCompleto !== false} envios={todos} contas={dados.contas} status={dados.status} reputacao={(dados.reputacao ?? []).filter((r) => !conta || r.conta === conta)} />
       </PageBody>
     </>
   );

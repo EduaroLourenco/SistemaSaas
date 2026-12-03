@@ -5,5 +5,5 @@ export const dynamic = "force-dynamic";
 
 /** Acompanhamento de pedidos: a mesma leitura de Envios, com status manual e termômetro. */
 export default async function Pagina() {
-  return <PedidosCliente dados={await carregarEnvios()} />;
+  return <PedidosCliente dados={await carregarEnvios({ historico: true })} />;
 }

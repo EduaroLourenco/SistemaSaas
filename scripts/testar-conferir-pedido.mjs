@@ -4,7 +4,7 @@
  * Uso: node scripts/gerar-lib.mjs && node scripts/testar-conferir-pedido.mjs
  */
 import { strict as assert } from "node:assert";
-import { conferirPedido } from "./lib/conferir-pedido.mjs";
+import { conferirPedido, soAtivos } from "./lib/conferir-pedido.mjs";
 
 const vai = (r) => { assert.ok(r.vai, `esperava ir e voltou: ${r.motivo}`); return r.pedido; };
 const fica = (r) => { assert.ok(!r.vai, "esperava ficar e foi"); return r.motivo; };
@@ -68,4 +68,14 @@ const black = [{ id: "C-MLB6565848", type: "SELLER_CAMPAIGN", status: "started",
 assert.ok(jaEntrou({ mlb: "MLB4085093701", promocao: "C-MLB6565848", tipo: "SELLER_CAMPAIGN", preco: 9.9 }, black));
 assert.ok(!jaEntrou({ mlb: "MLB4085093701", promocao: "C-MLB6565848", tipo: "SELLER_CAMPAIGN", preco: 9.5 }, black), "preço acima do pedido não conta");
 assert.ok(!jaEntrou({ mlb: "MLB4085093701", promocao: "C-MLB6565848", tipo: "SELLER_CAMPAIGN", preco: 9.9 }, [{ ...black[0], status: "candidate" }]));
+/* ── Só anúncio ativo recebe promoção ── */
+{
+  const p = (mlb) => ({ mlb, promocao: "P", tipo: "DEAL", preco: 10 });
+  const r = soAtivos([p("MLB1"), p("mlb2"), p("MLB3"), p("MLB4")], new Map([["MLB1", "active"], ["MLB2", "paused"], ["MLB3", "under_review"]]));
+  assert.deepEqual(r.vao.map((x) => x.mlb), ["MLB1"]);
+  assert.match(r.fora[0].erro, /pausado/);
+  assert.match(r.fora[1].erro, /under_review/);
+  assert.match(r.fora[2].erro, /não consegui ler/, "sem status não vai");
+}
+
 console.log("trava do irmão: ok");

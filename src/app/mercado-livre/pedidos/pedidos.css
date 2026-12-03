@@ -30,7 +30,7 @@
 .painel-tabela th button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
 .painel-tabela td { padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .painel-tabela tr:last-child td { border-bottom: 0; }
-.painel-tabela tr.is-atrasado td:first-child, .painel-cartoes .is-atrasado { box-shadow: inset 3px 0 0 var(--down); }
+.painel-tabela tr.is-atrasado td:first-child, .painel-cartoes article.is-atrasado { box-shadow: inset 3px 0 0 var(--down); }
 .painel-status { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel); font-size: 14px; color: var(--ink-3); }
 .painel-status.painel-s-producao_no_prazo { color: var(--ink); }
 .painel-status.painel-s-producao_atrasada { border-color: var(--down); background: var(--down-wash); color: var(--down); font-weight: 600; }
@@ -72,3 +72,31 @@
 @keyframes caminho-ponto { from { transform: scale(.3); opacity: 0; } }
 @keyframes caminho-pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cor) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) { .caminho-trilho i, .caminho-trilho i::after, .caminho li .caminho-ponto { animation: none !important; } }
+
+/* ── Etapas da entrega ── */
+.etapas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.etapas button { display: grid; gap: 2px; align-content: start; min-width: 0; min-height: 96px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; }
+.etapas button span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.etapas button b { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -.03em; }
+.etapas button small { font-size: 12px; color: var(--ink-3); }
+.etapas button small.is-alerta { color: var(--down); font-weight: 600; }
+.etapas [aria-pressed=true] { border-color: var(--brand); background: var(--brand-wash); }
+.etapas [aria-pressed=true] span, .etapas [aria-pressed=true] b { color: var(--brand); }
+.codigos { display: grid; gap: 2px; margin-top: 6px; }
+.codigo { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; font-size: 13px; }
+.codigo dt { font-size: 12px; color: var(--ink-3); }
+.codigo dd { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.codigo a { color: var(--brand); } .codigo a svg { display: inline; margin-left: 4px; vertical-align: -1px; }
+.codigo button { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 6px; color: var(--ink-3); }
+.codigo button:hover { background: var(--panel-2); color: var(--ink); }
+.codigo dd.codigo-vazio { font-size: 12px; color: var(--ink-3); }
+.painel-auto.painel-s-voltou { border-color: var(--down); background: var(--down-wash); color: var(--down); }
+.painel-auto .painel-cancelada { color: var(--down); font-weight: 500; }
+.painel-mais { justify-self: center; min-height: 44px; padding: 8px 20px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel); font-size: 14px; font-weight: 500; }
+@media (max-width: 767px) {
+  .etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .codigo button { width: 44px; height: 44px; margin: -6px 0; }
+  .painel-busca { font-size: 16px; max-width: none; }
+}
+.codigo a { white-space: nowrap; }
+.painel-tabela td { padding-inline: 12px; } .painel-tabela th { padding-inline: 12px; }

@@ -12,7 +12,7 @@ import { PROVEDOR as BLING, appConfigurado as blingConfigurado } from "@/lib/bli
 import { sincronizarBling } from "@/lib/bling/sincronizar";
 import { PROVEDOR as GA4, appConfigurado as ga4Configurado } from "@/lib/ga4/cliente";
 import { sincronizarGa4 } from "@/lib/ga4/sincronizar";
-import { atualizarEnvios } from "@/lib/dados/envios-meli";
+import { atualizarEnvios, atualizarHistorico } from "@/lib/dados/envios-meli";
 import { clientePrivilegiado } from "@/lib/supabase/privilegiado";
 import { BLOCOS, type Bloco } from "@/lib/atualizacao-blocos";
 
@@ -142,6 +142,14 @@ export async function planejarAtualizacao(operacaoId: string, blocos: readonly B
       return {
         detalhe: `${r.envios.length} pedidos para enviar`,
         avisos: r.falhas.map((f) => `${f.conta}: ${f.motivo}`),
+      };
+    });
+    add("envios", "meli-historico", "Entregas de 90 dias · Mercado Livre", async (pagina) => {
+      const r = await atualizarHistorico(operacaoId, Date.now() + PRAZO_ETAPA_MS);
+      return {
+        detalhe: `${r.itens} entregas, ${r.novos} novas`,
+        avisos: r.falhas,
+        continuacao: !r.completo && r.novos > 0 ? pagina + 1 : undefined,
       };
     });
   }

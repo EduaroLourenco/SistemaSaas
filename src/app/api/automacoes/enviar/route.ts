@@ -5,8 +5,8 @@ import { operacaoPadrao } from "@/lib/dados/operacao";
 import { aceitarEmLote } from "@/lib/meli/promocoes-escrita";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import type { PedidoDeAceite } from "@/lib/planilhas/corpo-promocao";
-import { conferirPedido, type PromoAoVivo } from "@/lib/planilhas/conferir-pedido";
-import { meliGet } from "@/lib/meli/cliente";
+import { conferirPedido, soAtivos, type PromoAoVivo } from "@/lib/planilhas/conferir-pedido";
+import { itensEmLote, meliGet } from "@/lib/meli/cliente";
 
 export const dynamic = "force-dynamic";
 
@@ -77,11 +77,30 @@ export async function POST(req: NextRequest) {
   }
 
   /*
+   * Todo envio relê no canal se o anúncio está ativo, venha da tela que vier.
+   * O nosso cadastro é da última sincronização, e alguém pode ter pausado depois.
+   */
+  const status = new Map<string, string | null>();
+  const mlbs = [...new Set(itens.map((p) => p.mlb))];
+  try {
+    for (let i = 0; i < mlbs.length; i += 20) {
+      for (const r of await itensEmLote<{ id?: string; status?: string }>(mlbs.slice(i, i + 20), conta)) {
+        if (r.code === 200 && r.body?.id) status.set(r.body.id.toUpperCase(), r.body.status ?? null);
+      }
+    }
+  } catch (e) {
+    console.error("[enviar] status", e);
+    return NextResponse.json({ erro: "Não consegui conferir se os anúncios estão ativos. Nada foi enviado." }, { status: 502 });
+  }
+  const ativos = soAtivos(itens, status);
+  const mudaram = ativos.fora;
+  itens = ativos.vao;
+
+  /*
    * Conferência ao vivo, quando a tela pede (as Sugeridas pedem sempre).
    * Cada item é relido no canal, 4 por vez, e o que mudou desde o cálculo
    * fica de fora com o motivo — volta para a pessoa decidir de novo.
    */
-  const mudaram: { mlb: string; ok: false; erro: string }[] = [];
   if (conferir === true) {
     const conferidos: PedidoDeAceite[] = [];
     const fila = [...itens];
@@ -107,9 +126,9 @@ export async function POST(req: NextRequest) {
     };
     await Promise.all(Array.from({ length: Math.min(4, itens.length) }, trabalhar));
     itens = conferidos;
-    if (!itens.length) {
-      return NextResponse.json({ conta: minha.nome, entraram: 0, recusados: mudaram.length, resultados: mudaram, historicoIncompleto: false });
-    }
+  }
+  if (!itens.length) {
+    return NextResponse.json({ conta: minha.nome, entraram: 0, recusados: mudaram.length, resultados: mudaram, historicoIncompleto: false });
   }
 
   const envio = await aceitarComHistorico({
