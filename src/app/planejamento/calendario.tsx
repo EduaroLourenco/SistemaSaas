@@ -110,7 +110,7 @@ export default function Calendario({
     fim: i.fim,
     cor: i.cor,
     categoria: "item",
-    legenda: `${i.natureza === "campanha" ? "Campanha" : i.tipo} · ${i.status}`,
+    legenda: `Criada na Gerizo · ${i.natureza === "campanha" ? "Campanha" : i.tipo} · ${i.status}`,
     clicar: () => abrir(i),
     item: i,
   }));
@@ -142,12 +142,12 @@ export default function Calendario({
       .forEach((p) =>
         eventos.push({
           id: "canal-" + p.id,
-          titulo: p.grupo === "relampago" ? `Relâmpago · ${p.nome}` : p.nome,
+          titulo: `Meli · ${p.grupo === "relampago" ? "Relâmpago · " : ""}${p.nome}`,
           inicio: p.dia,
           fim: p.diaFim,
           cor: COR_CANAL[p.grupo] ?? "var(--info)",
           categoria: "promo",
-          legenda: `${ROTULO_GRUPO[p.grupo]}${p.anuncios ? ` · ${p.anuncios} anúncios` : ""}`,
+          legenda: `Mercado Livre · ${ROTULO_GRUPO[p.grupo]}${p.anuncios ? ` · ${p.anuncios} anúncios` : ""}`,
           clicar: () => promocao(p.id),
           canais: dados.contas.filter((c) => p.contas.includes(c.id)).map((c) => c.canal_id),
         }),
@@ -174,12 +174,12 @@ export default function Calendario({
       .forEach((p) =>
         eventos.push({
           id: "promo-" + p.id,
-          titulo: p.nome,
+          titulo: `Planilha · ${p.nome}`,
           inicio: p.inicio!,
           fim: p.fim!,
           cor: "var(--info)",
           categoria: "promo",
-          legenda: "Promoção registrada · consulta",
+          legenda: "Planilha processada na Gerizo",
           clicar: () => promocao(p.id),
         }),
       );

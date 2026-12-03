@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { rotuloPromocao } from "@/lib/promocao-rotulos";
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, ArrowUpRight } from "lucide-react";
 import { money, moneyShort, count, shortDate } from "@/lib/format";
 import type { DadosAcompanhamento } from "@/lib/dados/acompanhamento";
@@ -315,13 +316,15 @@ function Historico({ dias, de, eventos }: { dias: NonNullable<Dados["historicos"
   );
 }
 
+const daPlanilha = (g: Gatilho) => g.nome.endsWith("planilha da Gerizo");
+
 /* ── Linha do tempo das promoções ── */
-function Gantt({ d, passo }: { d: Dados; passo: number }) {
+function Gantt({ d, passo, itens }: { d: Dados; passo: number; itens: Dados["promocoes"] }) {
   const ini = d.deAnterior, fim = d.ate;
   const total = (Date.parse(fim) - Date.parse(ini)) / 864e5 + 1;
   const pos = (iso: string) => Math.min(100, Math.max(0, (((Date.parse(iso) - Date.parse(ini)) / 864e5) / total) * 100));
   const div = pos(d.de);
-  const lista = [...d.promocoes].sort((a, b) => (b.efeito != null ? 1 : 0) - (a.efeito != null ? 1 : 0) || b.participam - a.participam).slice(0, 8);
+  const lista = [...itens].sort((a, b) => Number(b.origem === "planejamento") - Number(a.origem === "planejamento") || (b.efeito != null ? 1 : 0) - (a.efeito != null ? 1 : 0) || b.participam - a.participam).slice(0, 8);
   const tom = (v: string) => (v === "deu certo" ? "text-up bg-up-wash" : v === "não deu certo" ? "text-down bg-down-wash" : "text-ink-2 bg-panel-3");
   return (
     <div className="flex flex-col gap-2">
@@ -336,14 +339,14 @@ function Gantt({ d, passo }: { d: Dados; passo: number }) {
           <div key={`${p.nome}${p.inicio}${i}`} className="grid grid-cols-1 gap-1 md:grid-cols-[38%_1fr] md:items-center md:gap-3">
             <div className="flex min-w-0 items-center gap-2">
               <span className="min-w-0 text-[14px] font-semibold text-ink">{p.nome} <span className="font-normal text-ink-3">{shortDate(p.inicio)}</span></span>
-              <span className="shrink-0 text-[12px] text-ink-3">{p.tipo ?? "planilha"} · {p.participam}</span>
+              <span className="shrink-0 text-[12px] text-ink-3">{p.origem === "Meli" ? rotuloPromocao(p.tipo ?? "API") : p.origem === "planejamento" ? p.tipo ?? "Planejamento" : "Planilha"} · {p.origem !== "planejamento" ? `${p.participam} anúncios` : p.participam ? `${p.participam} produtos` : "canal inteiro"}</span>
             </div>
             <div className="relative h-8 rounded-[6px] bg-panel-2">
               <div className="absolute inset-y-0 w-px bg-ink-3" style={{ left: `${div}%` }} />
               <div className="absolute inset-y-1 rounded-[5px] bg-brand acm-cresce-x" style={{ left: `${a}%`, width: `${Math.max(b - a, 1.5)}%`, animationDelay: `${i * 0.15}s`, opacity: 0.85 }} />
               {passo >= 1 && (
                 <span className={`absolute right-1 top-1 rounded-[4px] px-1.5 py-0.5 text-[12px] font-semibold acm-pop ${tom(p.veredito)}`} style={{ animationDelay: `${i * 0.12}s` }}>
-                  {p.veredito}{efeitoTxt(p.efeito)}
+                  {p.efeito != null && Math.abs(p.efeito) > 150 ? "sem conclusão" : p.veredito}{efeitoTxt(p.efeito)}
                 </span>
               )}
             </div>
@@ -500,10 +503,10 @@ export function montarSlides(d: Dados): SlideDef[] {
           ) : null}
         </P>
         <P n={2} passo={passo} className="flex flex-wrap gap-2">
-          {["S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11"].map((s, i) => {
-            const k = por(s).length;
+          {["S3", "S4", "S5", "S6", "S7", "S8", "S8g", "S9", "S10", "S11"].map((s, i) => {
+            const k = s === "S8g" ? por("S8").filter(daPlanilha).length : s === "S8" ? por("S8").filter((g) => !daPlanilha(g)).length : por(s).length;
             if (!k) return null;
-            const rot: Record<string, string> = { S3: "quedas", S4: "altas e potencial", S5: "preço", S6: "catálogo", S7: "estoque", S8: "promoções", S9: "mídia", S10: "lucro", S11: "operação" };
+            const rot: Record<string, string> = { S3: "quedas", S4: "altas e potencial", S5: "preço", S6: "catálogo", S7: "estoque", S8: "promoções do Meli", S8g: "planilhas da Gerizo", S9: "mídia", S10: "lucro", S11: "operação" };
             return (
               <span key={s} className="rounded-full border border-line bg-panel px-3 py-1.5 text-[14px] text-ink-2 acm-pop" style={{ animationDelay: `${i * 0.08}s` }}>
                 <b className="num text-ink">{k}</b> {rot[s]}
@@ -810,18 +813,25 @@ export function montarSlides(d: Dados): SlideDef[] {
   }
 
   /* Promoções */
-  if (d.promocoes.length) {
-    const certo = d.promocoes.filter((p) => p.veredito === "deu certo").length;
-    const errado = d.promocoes.filter((p) => p.veredito === "não deu certo").length;
+  /* API e Gerizo nunca no mesmo slide: a primeira é o que esteve no ar, a segunda é o que foi criado aqui. */
+  for (const [id, nome, itens] of [
+    ["promocoes", "Mercado Livre (API)", d.promocoes.filter((p) => p.origem === "Meli")],
+    ["promocoes-gerizo", "Criadas na Gerizo", d.promocoes.filter((p) => p.origem !== "Meli")],
+  ] as const) {
+    if (!itens.length) continue;
+    const vale = itens.filter((p) => p.efeito == null || Math.abs(p.efeito) <= 150);
+    const certo = vale.filter((p) => p.veredito === "deu certo").length;
+    const errado = vale.filter((p) => p.veredito === "não deu certo").length;
     slides.push({
-      id: "promocoes", kicker: `${n(slides.length)} · Promoções`, titulo: certo + errado ? `${certo} promoç${certo === 1 ? "ão deu" : "ões deram"} certo, ${errado} não` : "Promoções no período",
+      id, kicker: `${n(slides.length)} · Promoções · ${nome}`,
+      titulo: certo + errado ? `${nome}: ${certo} ${certo === 1 ? "deu" : "deram"} certo, ${errado} não` : `${nome}: ainda sem resultado medido`,
       passos: [
-        "Cada barra é o tempo medido de uma promoção. A linha marca o início deste período.",
-        `Quem entrou contra quem ficou de fora, nas mesmas datas: ${certo} deram certo, ${errado} não.`,
+        "Cada barra é o tempo medido. A linha marca o início deste período.",
+        id === "promocoes" ? `Quem entrou contra quem ficou de fora, nas mesmas datas: ${certo} deram certo, ${errado} não.` : `Planilhas processadas e ações do Planejamento: ${certo} deram certo, ${errado} não.`,
       ],
       corpo: (passo) => (
         <div className="flex flex-col gap-4">
-          <Gantt d={d} passo={passo} />
+          <Gantt d={d} passo={passo} itens={itens} />
           <P n={1} passo={passo}><Ir g={{ destino: "/planejamento/resultados" }} /></P>
         </div>
       ),

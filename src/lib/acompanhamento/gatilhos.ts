@@ -347,10 +347,10 @@ export function avaliarGatilhos(e: EntradaGatilhos): Gatilho[] {
     if (p.efeito != null && Math.abs(p.efeito) > CORTES.efeitoMaximo) continue;
     const certo = p.veredito === "deu certo";
     g.push({
-      id: certo ? "G19" : "G20", nome: certo ? "Promoção deu certo" : "Promoção sem efeito", slide: "S8",
+      id: certo ? "G19" : "G20", nome: `Promoção ${certo ? "deu certo" : "sem efeito"} · ${p.origem === "Meli" ? "Mercado Livre" : "planilha da Gerizo"}`, slide: "S8",
       // O que se atribui à promoção: o efeito (p.p. acima ou abaixo do controle) sobre a receita de antes.
       impacto: Math.abs(((p.efeito ?? 0) / 100) * p.receitaParticipantes.antes),
-      texto: `${p.nome}${p.tipo ? ` (${p.tipo})` : ""} · ${p.participam} anúncios entraram · ${p.efeito == null ? p.veredito : `cresceram ${Math.abs(Math.round(p.efeito))} pontos ${p.efeito > 0 ? "acima" : "abaixo"} de quem ficou de fora`}`,
+      texto: `${p.nome}${p.origem === "Meli" ? " · no Mercado Livre" : " · planilha da Gerizo"} · ${p.participam} anúncios entraram · ${p.efeito == null ? p.veredito : `cresceram ${Math.abs(Math.round(p.efeito))} pontos ${p.efeito > 0 ? "acima" : "abaixo"} de quem ficou de fora`}`,
       numeros: { efeito: p.efeito, crescimento: p.crescimento, desde: p.processadaEm.slice(0, 10), dias: p.dias }, destino: "/planejamento/resultados",
     });
   }
