@@ -290,7 +290,7 @@ export default function FaixasCliente({ dados, empresa }: { dados: TabelaFaixas 
                 </div>
                 <p className="num mt-2 text-[13px] text-ink-2">
                   {leituraOferta.efetiva == null ? "alíquota cheia" : `comissão efetiva ${pc(leituraOferta.efetiva)}`}
-                  {leituraOferta.tabela != null && ` · tabela ${money(leituraOferta.tabela)} · mínimo ${money(leituraOferta.minimo!)}`}
+                  {leituraOferta.tabela != null && ` · tabela ${money(leituraOferta.tabela)} · mínimo − tolerância ${money(leituraOferta.minimo!)}`}
                 </p>
               </>
             )}
@@ -301,7 +301,7 @@ export default function FaixasCliente({ dados, empresa }: { dados: TabelaFaixas 
               <table className="num w-full border-separate border-spacing-0 text-[13.5px]">
                 <thead>
                   <tr className="text-[12px] text-ink-3">
-                    {(comMeli ? ["Faixa", "Preço", "Comissão", "Custo de envio", "Você recebe (Mercado Livre)", "Mínimo"] : ["Faixa", "Preço", "Mínimo"]).map((t, i) => (
+                    {(comMeli ? ["Faixa", "Preço", "Comissão", "Custo de envio", "Você recebe (Mercado Livre)", "Mínimo − tolerância"] : ["Faixa", "Preço", "Mínimo − tolerância"]).map((t, i) => (
                       <th key={t} scope="col" className={cn("border-b border-line bg-panel-2 px-3 py-2 font-medium", i ? "text-right" : "text-left")}>{t}</th>
                     ))}
                   </tr>
