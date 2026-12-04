@@ -38,6 +38,8 @@
 .regp-regra .gerizo-segmented button { flex: 1 1 auto; padding-inline: 8px; }
 .regp-perg { font-size: 13px; font-weight: 600; }
 .regp-nota { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.regp-como { margin: 0; padding-left: 18px; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.regp-como b { color: var(--ink); font-weight: 600; }
 .regp-ef { font-size: 13px; color: var(--ink-2); }
 .regp-ef summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--brand); }
 .regp-ef li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

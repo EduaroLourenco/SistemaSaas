@@ -75,6 +75,13 @@ export interface RegraPreco {
    */
   comoUsar?: "alvo" | "piso";
   /**
+   * Na régua de margem: a tolerância pode descer abaixo da margem mínima?
+   * É a chave "A tolerância pode furar a margem" do painel, separada da
+   * chave da tabela desde 04/12/2026 — antes as duas eram `comoUsar` e
+   * ligar uma ligava a outra. Ausente = segue `comoUsar`, como era.
+   */
+  furaMargem?: boolean;
+  /**
    * Quanto a oferta do canal pode ficar abaixo da referência e ainda ser
    * aceita, em pontos percentuais. Cadastro da empresa (db/36).
    *
@@ -386,7 +393,7 @@ export function precoDaMargem(data: FormulaBaseData, sku: string, comissao: numb
    * desce dele — e aí ela fura a margem de propósito, que é o que esse
    * modo quer dizer.
    */
-  if (data.regra.comoUsar === "piso") return Math.round(precoMargem * 100) / 100;
+  if (data.regra.furaMargem ?? data.regra.comoUsar === "piso") return Math.round(precoMargem * 100) / 100;
 
   /* Como ALVO, a referência é o preço que, abrindo a tolerância inteira,
      chega exatamente no fundo. Tolerância de 100% não tem referência

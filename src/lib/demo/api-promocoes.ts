@@ -189,9 +189,13 @@ async function processar(req: Request) {
 }
 
 function guardarPacote(id: string, pacote: Pacote) { pacotes.set(id, pacote); while (pacotes.size > 5) pacotes.delete(pacotes.keys().next().value!); }
-async function baixar(id: string) {
+async function baixar(id: string, soPlanilhas = false) {
   const pacote = pacotes.get(id);
   if (!pacote) return erro("O pacote desta demonstração expirou. Processe a planilha de exemplo novamente.", 404);
+  if (soPlanilhas && pacote.livros.length === 1) {
+    const [a] = pacote.livros;
+    return respostaArquivo(await a.livro.xlsx.writeBuffer() as unknown as Uint8Array, `demonstracao_processado_${a.nome}`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  }
   const { default: Zip } = await import("jszip"); const zip = new Zip();
   for (const arquivo of pacote.livros) zip.file(`demonstracao_processado_${arquivo.nome}`, await arquivo.livro.xlsx.writeBuffer() as unknown as Uint8Array);
   zip.file("LEIA-ME-DEMONSTRACAO.txt", "Arquivo gerado localmente com dados fictícios para demonstrar o Gerizo. Nenhum aceite foi enviado a um marketplace.");
@@ -220,7 +224,7 @@ export async function apiPromocoesDemo(req: Request): Promise<Response | null> {
   try {
     if (path === "/api/demo/planilha-promocoes" && req.method === "GET") return planilhaPromocaoExemploDemo();
     if (path === "/api/promocoes/processar" && req.method === "POST") return await processar(req);
-    if (path.startsWith("/api/promocoes/baixar/") && req.method === "GET") return baixar(path.split("/").at(-1) ?? "");
+    if (path.startsWith("/api/promocoes/baixar/") && req.method === "GET") return baixar(path.split("/").at(-1) ?? "", url.searchParams.get("so") === "planilhas");
     if (path === "/api/promocoes/piso") {
       if (req.method === "GET") return demoJson({ ...(config().piso ?? { usarComoPiso: false, toleranciaPct: 5 }), planilha: config().planilha ?? null });
       const corpo = await corpoDemo(req); const toleranciaPct = numero(corpo.toleranciaPct, -1);

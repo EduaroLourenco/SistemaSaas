@@ -13,13 +13,15 @@ export type EstadoRegras = {
   margemMinima: string;
   tolerancia: string;
   /** A tolerância pode furar a margem. Só nas bases de margem. */
-  comoPiso: boolean;
+  furaMargem: boolean;
+  /** A tabela é piso (não alvo). Só nas bases de tabela. Separada da margem desde 04/12/2026. */
+  tabelaComoPiso: boolean;
   chaves: ChavesPlanilha;
   /** Só desta rodada: não é salvo. */
   descontoExtra: string;
 };
 
-export const REGRAS_INICIAIS: EstadoRegras = { modo: "tabela", margemMinima: "8", tolerancia: "5", comoPiso: false, chaves: CHAVES_PADRAO, descontoExtra: "0" };
+export const REGRAS_INICIAIS: EstadoRegras = { modo: "tabela", margemMinima: "8", tolerancia: "5", furaMargem: false, tabelaComoPiso: false, chaves: CHAVES_PADRAO, descontoExtra: "0" };
 
 const BASES: { value: RegraPreco["modo"]; label: string }[] = [
   { value: "tabela", label: "Tabela de preço" },
@@ -37,12 +39,15 @@ const pct = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits:
 
 /** O que vai para o banco. O desconto extra é da rodada e fica fora. */
 export const paraSalvar = (e: EstadoRegras) => ({
-  usarComoPiso: e.comoPiso, toleranciaPct: numeroBr(e.tolerancia),
-  planilha: { modo: e.modo, margemMinima: numeroBr(e.margemMinima), chaves: e.chaves },
+  usarComoPiso: e.furaMargem, toleranciaPct: numeroBr(e.tolerancia),
+  planilha: { modo: e.modo, margemMinima: numeroBr(e.margemMinima), chaves: e.chaves, tabelaComoPiso: e.tabelaComoPiso },
 });
 
+/** Piso ou alvo para o motor: na margem pura manda a chave da margem; com tabela no meio, a da tabela. */
+export const comoUsarDe = (e: EstadoRegras): "piso" | "alvo" => ((e.modo === "margem" ? e.furaMargem : e.tabelaComoPiso) ? "piso" : "alvo");
+
 const CASOS: { caso: CasoPlanilha; titulo: string; veio: string; nota?: string }[] = [
-  { caso: "reducao", titulo: "Com redução de tarifa", veio: "Preço do Meli", nota: "Só baixa onde a planilha deixa mudar o preço. Nas outras, fica o do Meli" },
+  { caso: "reducao", titulo: "Com redução de tarifa", veio: "Preço do Meli", nota: "Nos anúncios em que a planilha do Meli não deixa mudar o preço, não dá para baixar: entra no preço do Meli." },
   { caso: "semReducao", titulo: "Do Meli, sem redução", veio: "Preço do Meli" },
   { caso: "nossa", titulo: "Criada por nós", veio: "Preço da planilha", nota: "A porcentagem é inteira: para no ponto mais perto, sem passar do escolhido" },
 ];
@@ -61,14 +66,20 @@ export function resumoPlanilha(e: EstadoRegras): ResumoRegra[] {
   const tol = pct(numeroBr(e.tolerancia));
   const menos = `mínimo −${tol}`;
   const base = BASES.find((b) => b.value === e.modo)!.label;
+  const notaMin = `tolerância ${tol}${e.modo !== "margem" && e.tabelaComoPiso ? " · tabela como piso" : ""}${e.modo !== "tabela" && e.furaMargem ? " · fura a margem" : ""}`;
   return [
     c.aumento && c.aumentoPct > 0
-      ? { rotulo: "Nosso mínimo", valor: `${base} +${pct(c.aumentoPct)}`, nota: `tolerância ${tol}`, tom: "aumento" }
-      : { rotulo: "Nosso mínimo", valor: base, nota: `tolerância ${tol}` },
+      ? { rotulo: "Nosso mínimo", valor: `${base} +${pct(c.aumentoPct)}`, nota: notaMin, tom: "aumento" }
+      : { rotulo: "Nosso mínimo", valor: base, nota: notaMin },
     ...CASOS.map(({ caso, titulo, veio }): ResumoRegra => {
       if (!c[caso]) return { rotulo: titulo, valor: "Não entra", tom: "fora" };
       const preco = c[`${caso}Preco`];
       const aceita = c[`${caso}Tolerancia`] || preco === "tolerancia";
+      if (caso !== "nossa") return {
+        rotulo: titulo,
+        valor: preco === "canal" ? veio : `Se pedir mais, oferta o ${preco === "minimo" ? "mínimo" : menos}`,
+        nota: `aceita até o ${aceita ? menos : "mínimo"}`,
+      };
       return {
         rotulo: titulo,
         valor: preco === "canal" ? veio : preco === "minimo" ? "Até o mínimo" : `Até o ${menos}`,
@@ -87,7 +98,7 @@ function exemplo(e: EstadoRegras, caso: CasoPlanilha, minimo: number, proposta: 
     baseMlb: new Map([["MLB1", { tipo: "Clássico", padrao: 0.115 }]]),
     precosSKU: new Map([["X", faixas]]),
     precosMLB: new Map(),
-    regra: { modo: "tabela", margemMinima: 0, comoUsar: e.comoPiso ? "piso" : "alvo", toleranciaPct: numeroBr(e.tolerancia), chaves: e.chaves },
+    regra: { modo: "tabela", margemMinima: 0, comoUsar: e.tabelaComoPiso ? "piso" : "alvo", toleranciaPct: numeroBr(e.tolerancia), chaves: e.chaves },
   };
   const r = processItem("MLB1", "X", caso === "reducao" ? proposta * 0.03 : null, proposta, cheio, base, "S", "N", fracaoExtra(e.descontoExtra), undefined, caso === "nossa");
   const tabela = r.tabelaCalculada ?? minimo;
@@ -95,6 +106,22 @@ function exemplo(e: EstadoRegras, caso: CasoPlanilha, minimo: number, proposta: 
   /* Mesma trava da planilha: acima do preço do Meli não sobe. */
   if (caso !== "nossa" && r.newPrice != null && r.newPrice > proposta + 0.01) return { preco: null, tabela };
   return { preco: r.newPrice ?? proposta, tabela };
+}
+
+/** O que sai em cada faixa de preço que o Meli pode pedir: roda o motor uma vez por faixa, com o mínimo do exemplo. */
+function faixas(e: EstadoRegras, caso: CasoPlanilha, minimo: number, cheio: number) {
+  const m = exemplo(e, caso, minimo, minimo * 1.2, cheio).tabela;
+  const t = numeroBr(e.tolerancia) / 100;
+  const fundo = Math.round(m * (1 - t) * 100) / 100;
+  const sai = (pede: number) => {
+    const p = exemplo(e, caso, minimo, pede, cheio).preco;
+    return p == null ? "não participa" : Math.abs(p - pede) < 0.01 ? "aceita o preço do Meli" : `oferta ${money(p)}`;
+  };
+  return [
+    { quando: `Se o Meli pedir mais que ${money(m)}`, sai: sai(m * 1.2) },
+    ...(t > 0 ? [{ quando: `Se pedir entre ${money(fundo)} e ${money(m)}`, sai: sai((m + fundo) / 2) }] : []),
+    { quando: `Se pedir menos que ${money(fundo)}`, sai: sai(fundo * 0.98) },
+  ];
 }
 
 /** Onde o preço cai entre o mínimo com tolerância, o mínimo e o pedido. */
@@ -143,7 +170,9 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
           {c.aumento && <AumentoPct valor={c.aumentoPct} onMudar={(aumentoPct) => mudar({ aumentoPct })} />}
           {simulacao && <Efeito rotulo={c.aumento ? "Sem o aumento" : `Com +${pct(c.aumentoPct)}`} e={simulacao.efeitos.aumento} />}
         </div>
-        {e.modo !== "tabela" && <Toggle checked={e.comoPiso} onChange={(comoPiso) => onMudar({ ...e, comoPiso })} label="A tolerância pode furar a margem" hint={e.comoPiso ? "aceita abaixo da margem mínima" : "com a tolerância inteira, ainda sobra a margem mínima"} />}
+        {/* Duas chaves, cada uma na base que ela muda: ligar uma não liga a outra. */}
+        {e.modo !== "margem" && <Toggle checked={e.tabelaComoPiso} onChange={(tabelaComoPiso) => onMudar({ ...e, tabelaComoPiso })} label="A tabela é piso" hint={e.tabelaComoPiso ? "linha sem preço do Meli sai no mínimo − tolerância, e o desconto extra parte daí" : "linha sem preço do Meli sai no mínimo cheio, e o desconto extra parte dele"} />}
+        {e.modo !== "tabela" && <Toggle checked={e.furaMargem} onChange={(furaMargem) => onMudar({ ...e, furaMargem })} label="A tolerância pode furar a margem" hint={e.furaMargem ? "aceita abaixo da margem mínima" : "com a tolerância inteira, ainda sobra a margem mínima"} />}
         {fracaoExtra(e.descontoExtra) > 0 && <p className="regp-aviso">Desconto extra ligado: sem redução e na nossa, vende abaixo do mínimo.</p>}
       </section>
 
@@ -161,7 +190,8 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
             const kTol = `${caso}Tolerancia` as const;
             const preco = c[kPreco];
             const ajustaNossa = caso === "nossa" && preco !== "canal";
-            const rotulo: Record<PrecoDaOferta, string> = { canal: veio, minimo: "Mínimo", tolerancia: menos };
+            const doMeli = caso !== "nossa";
+            const rotulo: Record<PrecoDaOferta, string> = { canal: doMeli ? "Não baixa" : veio, minimo: "Mínimo", tolerancia: menos };
             return (
               <section key={caso} className={`regp-grupo${c[caso] ? "" : " off"}`}>
                 <header>
@@ -172,18 +202,18 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
                 </header>
                 {c[caso] && <>
                   <div className="regp-regra">
-                    <p className="regp-perg">Ofertar a que preço</p>
+                    <p className="regp-perg">{doMeli ? "Se o Meli pedir mais, baixar para" : "Ofertar a que preço"}</p>
                     <Segmented
                       options={PRECOS.map((v) => ({ value: v, label: rotulo[v] }))}
                       value={preco}
                       /* Quem desce até a tolerância também a aceita. */
                       onChange={(v) => mudar({ [kPreco]: v, ...(v === "tolerancia" && caso !== "nossa" ? { [kTol]: true } : {}) })}
                     />
-                    {nota && preco !== "canal" && <p className="regp-nota">{nota}</p>}
+                    {!doMeli && nota && preco !== "canal" && <p className="regp-nota">{nota}</p>}
                     {simulacao && PRECOS.filter((v) => v !== preco).map((v) => <Efeito key={v} rotulo={rotulo[v]} e={simulacao.efeitos[`${kPreco}:${v}` as CodigoEfeito]} />)}
                   </div>
                   <div className="regp-regra">
-                    <p className="regp-perg">{ajustaNossa ? "Se o mínimo não der 5% de desconto" : "Aceitar até"}</p>
+                    <p className="regp-perg">{ajustaNossa ? "Se o mínimo não der 5% de desconto" : "Menor preço que aceita"}</p>
                     {preco === "tolerancia"
                       ? <p className="regp-nota">{ajustaNossa ? "Fica fora" : `${menos}, o mesmo da oferta`}</p>
                       : <Segmented
@@ -193,6 +223,11 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
                         />}
                     {simulacao && preco !== "tolerancia" && <Efeito rotulo={c[kTol] ? "Sem a tolerância" : "Com a tolerância"} e={simulacao.efeitos[kTol]} />}
                   </div>
+                  {doMeli && <div className="regp-regra">
+                    <p className="regp-perg">Como fica</p>
+                    <ul className="regp-como">{faixas(e, caso, minimo, cheio).map((f) => <li key={f.quando}>{f.quando}: <b>{f.sai}</b></li>)}</ul>
+                    {nota && preco !== "canal" && <p className="regp-nota">{nota}</p>}
+                  </div>}
                 </>}
               </section>
             );

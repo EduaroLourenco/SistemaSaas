@@ -45,6 +45,9 @@ export async function POST(req: NextRequest) {
      */
     const comoUsar: RegraPreco["comoUsar"] =
       String(formData.get("comoUsar") ?? "alvo") === "piso" ? "piso" : "alvo";
+    /* A chave da margem, separada da da tabela. Sem o campo, segue comoUsar. */
+    const fm = formData.get("furaMargem");
+    const furaMargem = fm == null ? undefined : String(fm) === "1";
     /* Vazio é diferente de zero: vazio cai no padrão de cada leitura (5%
        em alvo, 0 em piso), zero é a empresa dizendo "nenhuma folga". */
     const bruta = formData.get("toleranciaPct");
@@ -122,10 +125,10 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      formulaData = { ...formulaData, custos, regra: { modo, margemMinima, comoUsar, toleranciaPct, chaves } };
+      formulaData = { ...formulaData, custos, regra: { modo, margemMinima, comoUsar, furaMargem, toleranciaPct, chaves } };
     }
     // A tolerância salva também deve valer para tabela usada como alvo.
-    formulaData = { ...formulaData, regra: { modo, margemMinima, comoUsar, toleranciaPct, chaves } };
+    formulaData = { ...formulaData, regra: { modo, margemMinima, comoUsar, furaMargem, toleranciaPct, chaves } };
 
     const resumoBase = resumoFormulaBase(formulaData);
 

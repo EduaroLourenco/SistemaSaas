@@ -12,6 +12,12 @@ export type RegrasPlanilha = {
   modo: RegraPreco["modo"];
   margemMinima: number;
   chaves: ChavesPlanilha;
+  /**
+   * A chave da tabela (piso ou alvo), separada da da margem em 04/12/2026.
+   * Ausente = a empresa nunca salvou depois disso: a tela usa a chave antiga
+   * (`operacoes.promo_usar_como_piso`), que é o que valia para as duas.
+   */
+  tabelaComoPiso?: boolean;
 };
 
 export function lerRegrasPlanilha(v: unknown): RegrasPlanilha {
@@ -21,6 +27,7 @@ export function lerRegrasPlanilha(v: unknown): RegrasPlanilha {
     modo: o.modo === "margem" || o.modo === "maior" ? o.modo : "tabela",
     margemMinima: Number.isFinite(m) ? Math.min(60, Math.max(0, m)) : 8,
     chaves: lerChaves(o.chaves),
+    ...(typeof o.tabelaComoPiso === "boolean" ? { tabelaComoPiso: o.tabelaComoPiso } : {}),
   };
 }
 

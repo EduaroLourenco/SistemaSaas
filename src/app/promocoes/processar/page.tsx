@@ -7,7 +7,7 @@ import * as React from "react";
 import { PageHeader, PageBody } from "@/components/layout/app-shell";
 import { SeAbre } from "@/components/layout/so-admin";
 import { PainelRegras } from "@/components/promocoes/painel-regras";
-import { REGRAS_INICIAIS, RegrasPlanilha, fracaoExtra, numeroBr, paraSalvar, resumoPlanilha, type EstadoRegras } from "@/components/promocoes/regras-planilha";
+import { REGRAS_INICIAIS, RegrasPlanilha, comoUsarDe, fracaoExtra, numeroBr, paraSalvar, resumoPlanilha, type EstadoRegras } from "@/components/promocoes/regras-planilha";
 import { lerChaves } from "@/lib/planilhas/motor-promocoes";
 import type { Simulacao } from "@/lib/planilhas/simular-regras";
 import { FerramentasPromocoes } from "@/components/promocoes/ferramentas";
@@ -214,7 +214,9 @@ export default function ProcessarPromocoes() {
         if (j.erro) { setSituacao({ texto: j.erro, erro: true }); return; }
         const lidas: EstadoRegras = {
           ...REGRAS_INICIAIS,
-          comoPiso: Boolean(j.usarComoPiso),
+          furaMargem: Boolean(j.usarComoPiso),
+          /* Quem nunca salvou depois da separação segue com a chave antiga, que valia para as duas. */
+          tabelaComoPiso: typeof j.planilha?.tabelaComoPiso === "boolean" ? j.planilha.tabelaComoPiso : Boolean(j.usarComoPiso),
           tolerancia: String(j.toleranciaPct ?? 5).replace(".", ","),
           ...(j.planilha ? { modo: j.planilha.modo, margemMinima: String(j.planilha.margemMinima).replace(".", ","), chaves: lerChaves(j.planilha.chaves) } : {}),
         };
@@ -318,11 +320,11 @@ export default function ProcessarPromocoes() {
     }
   }
 
-  async function baixarPacote(id: string) {
+  async function baixarPacote(id: string, soPlanilhas = false) {
     setBaixando(true);
     setErro(null);
     try {
-      const r = await gerizoFetch(`/api/promocoes/baixar/${id}`);
+      const r = await gerizoFetch(`/api/promocoes/baixar/${id}${soPlanilhas ? "?so=planilhas" : ""}`);
       if (!r.ok) {
         const corpo = await r.json().catch(() => ({}));
         setErro(
@@ -339,8 +341,9 @@ export default function ProcessarPromocoes() {
       }
 
       const cd = r.headers.get("content-disposition") ?? "";
+      const utf8 = cd.match(/filename\*=UTF-8''([^;]+)/)?.[1];
       const nome =
-        cd.match(/filename="([^"]+)"/)?.[1] ?? "promocoes-processadas.zip";
+        (utf8 && decodeURIComponent(utf8)) || cd.match(/filename="([^"]+)"/)?.[1] || "promocoes-processadas.zip";
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -364,7 +367,8 @@ export default function ProcessarPromocoes() {
     if (base[0]) fd.append("formulaBase", base[0]);
     fd.append("descontoExtra", String(fracaoExtra(regras.descontoExtra)));
     fd.append("regra", regras.modo);
-    fd.append("comoUsar", regras.comoPiso ? "piso" : "alvo");
+    fd.append("comoUsar", comoUsarDe(regras));
+    fd.append("furaMargem", regras.furaMargem ? "1" : "0");
     fd.append("toleranciaPct", regras.tolerancia.replace(",", "."));
     fd.append("margemMinima", String(numeroBr(regras.margemMinima)));
     fd.append("chaves", JSON.stringify(regras.chaves));
@@ -449,20 +453,21 @@ export default function ProcessarPromocoes() {
 
   /* Da rodada processada, não do formulário: mexer no campo depois não muda o resultado. */
   const regraUsada = resultado?.regra;
-  const toleranciaUsada = regraUsada?.toleranciaPct ?? 0;
-  const tituloPiso = toleranciaUsada > 0
-    ? `Piso (−${toleranciaUsada.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)`
-    : "Piso";
-  const colunaPiso: Column<Linha>[] = regraUsada?.comoUsar !== "piso" ? [] : [
+  /*
+   * O menor preço aceito é por linha: cada tipo de campanha liga ou não a
+   * tolerância. O título dizia "Piso (−5%)" e a linha sem tolerância
+   * mostrava a tabela cheia — parecia que o desconto não tinha entrado.
+   */
+  const colunaPiso: Column<Linha>[] = [
     {
       key: "precoPiso",
-      header: tituloPiso,
+      header: "Menor preço aceito",
       align: "right",
-      width: "130px",
+      width: "150px",
       sortValue: (l) => l.precoPiso,
       cell: (l) =>
         l.precoPiso > 0 ? (
-          <span className="num text-ink-2">{money(l.precoPiso)}</span>
+          <span className="num text-ink-2" title={l.precoTabela > 0 && l.precoPiso < l.precoTabela - 0.01 ? `Mínimo −${pct((1 - l.precoPiso / l.precoTabela) * 100)}` : "O próprio mínimo: esta campanha não usa a tolerância"}>{money(l.precoPiso)}</span>
         ) : (
           <span className="text-ink-3">—</span>
         ),
@@ -511,7 +516,7 @@ export default function ProcessarPromocoes() {
     },
     {
       key: "precoOriginal",
-      header: "Preço original",
+      header: "Preço do anúncio",
       align: "right",
       width: "130px",
       sortValue: (l) => l.precoOriginal ?? 0,
@@ -523,8 +528,21 @@ export default function ProcessarPromocoes() {
         ),
     },
     {
+      key: "precoPropostoML",
+      header: "Meli pediu",
+      align: "right",
+      width: "130px",
+      sortValue: (l) => l.precoPropostoML ?? 0,
+      cell: (l) =>
+        l.precoPropostoML ? (
+          <span className="num">{money(l.precoPropostoML)}</span>
+        ) : (
+          <span className="text-ink-3">—</span>
+        ),
+    },
+    {
       key: "precoTabela",
-      header: regraUsada?.aumentoPct ? `Preço de tabela +${pct(regraUsada.aumentoPct)}` : "Preço de tabela",
+      header: regraUsada?.aumentoPct ? `Nosso mínimo +${pct(regraUsada.aumentoPct)}` : "Nosso mínimo",
       align: "right",
       width: "140px",
       sortValue: (l) => l.precoTabela,
@@ -556,7 +574,7 @@ export default function ProcessarPromocoes() {
     },
     {
       key: "precoOferta",
-      header: "Preço da oferta",
+      header: "Vai na planilha",
       align: "right",
       mobile: "metric",
       width: "150px",
@@ -566,7 +584,7 @@ export default function ProcessarPromocoes() {
           <span className="num font-semibold text-ink">
             {l.precoOferta ? money(l.precoOferta) : "—"}
           </span>
-          {l.recalculado && <Badge tone="info">recalc.</Badge>}
+          {l.recalculado && <span title="O sistema trocou o preço que o Meli pediu"><Badge tone="info">trocado</Badge></span>}
         </span>
       ),
     },
@@ -1034,9 +1052,20 @@ export default function ProcessarPromocoes() {
                       <Download className="w-3.5 h-3.5" />
                       {Object.keys(ajustes).length
                         ? `Baixar com ${Object.keys(ajustes).length} troca${Object.keys(ajustes).length > 1 ? "s" : ""}`
-                        : "Baixar planilhas processadas"}
+                        : "Baixar tudo (com relatório)"}
                     </>
                   )}
+                </Button>
+                <Button
+                  className="max-sm:h-11 max-sm:w-full"
+                  disabled={baixando || aplicando}
+                  onClick={async () => {
+                    const alvo = await aplicarAjustes(resultado.id);
+                    if (alvo) await baixarPacote(alvo, true);
+                  }}
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  {resultado.arquivos.length > 1 ? "Só as planilhas processadas" : "Só a planilha processada"}
                 </Button>
                 <Link
                   href="/promocoes/historico"
