@@ -2,18 +2,22 @@
 
 import * as React from "react";
 import { useDemoMode } from "@/lib/demo/runtime";
-import { COOKIE_ADMIN, rotaDoAdmin } from "@/lib/acesso-admin";
+import { COOKIE_AREAS, areaDaRota, areasDoCookie } from "@/lib/acesso-areas";
 
 const semAssinatura = () => () => {};
-const ler = () => document.cookie.split("; ").includes(`${COOKIE_ADMIN}=1`);
-const servidor = () => false;
+const prefixo = `${COOKIE_AREAS}=`;
+const ler = () => document.cookie.split("; ").find((c) => c.startsWith(prefixo))?.slice(prefixo.length) ?? null;
+const servidor = () => null;
 
-/** Filtro de links: a demonstração mostra tudo, o sistema só o que a pessoa abre. */
+/** Filtro de links: a demonstração mostra tudo, o sistema só as áreas que a pessoa abre. */
 export function useRotaVisivel() {
   const demo = useDemoMode();
-  const admin = React.useSyncExternalStore(semAssinatura, ler, servidor);
-  const tudo = demo || admin;
-  return React.useCallback((href: string) => tudo || !rotaDoAdmin(href), [tudo]);
+  const valor = React.useSyncExternalStore(semAssinatura, ler, servidor);
+  return React.useCallback((href: string) => {
+    if (demo) return true;
+    const area = areaDaRota(href);
+    return !area || !areasDoCookie(valor).includes(area);
+  }, [demo, valor]);
 }
 
 /** Mostra o conteúdo só para quem pode abrir `rota`. */

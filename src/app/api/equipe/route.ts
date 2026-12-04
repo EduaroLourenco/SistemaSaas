@@ -34,6 +34,8 @@ export async function POST(req: Request) {
     membroId?: string;
     conviteId?: string;
     contas?: string[];
+    ocultas?: string[];
+    extras?: string[];
   };
   try {
     corpo = await req.json();
@@ -94,6 +96,27 @@ export async function POST(req: Request) {
       });
       if (error?.code === "PGRST202" || error?.code === "42883") {
         return NextResponse.json({ erro: "Rode db/49_contas_da_expedicao.sql no Supabase." }, { status: 503 });
+      }
+      if (error) {
+        const t = erroDoBanco(error);
+        return NextResponse.json({ erro: t.erro }, { status: t.status });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    case "areas": {
+      const lista = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
+      if (!corpo.membroId || !lista(corpo.ocultas) || (corpo.extras !== undefined && !lista(corpo.extras))) {
+        return NextResponse.json({ erro: "Pedido incompleto." }, { status: 400 });
+      }
+      /* Sem `extras`, o banco não mexe nas áreas fechadas. */
+      const { error } = await sb.rpc("definir_areas_membro", {
+        p_membro: corpo.membroId,
+        p_ocultas: corpo.ocultas,
+        p_extras: corpo.extras ?? null,
+      });
+      if (error?.code === "PGRST202" || error?.code === "42883") {
+        return NextResponse.json({ erro: "Rode db/54_areas_por_pessoa.sql no Supabase." }, { status: 503 });
       }
       if (error) {
         const t = erroDoBanco(error);

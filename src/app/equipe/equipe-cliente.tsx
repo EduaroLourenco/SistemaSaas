@@ -9,6 +9,10 @@ import { PAPEIS, rotuloPapel as rotulo, type Papel } from "@/lib/dados/papeis";
 // Só o tipo vem de `equipe`: ele é `server-only`, e uma importação de valor
 // arrastaria `next/headers` para o navegador.
 import type { Equipe } from "@/lib/dados/equipe";
+import { AREAS_DE_ACESSO, type Area } from "@/lib/acesso-areas";
+
+/* Proprietário vê tudo; Expedição e Acompanhamento já têm a tela deles. */
+const SEM_LISTA = new Set<Papel>(["proprietario", "expedicao", "acompanhamento"]);
 
 const quando = (iso: string) =>
   new Intl.DateTimeFormat("pt-BR", {
@@ -320,6 +324,40 @@ export default function EquipeCliente({ equipe }: { equipe: Equipe }) {
                   )}
                   {!equipe.faltaContasExpedicao && !m.contasExpedicao.length && (
                     <p className="mt-1 text-[12px] text-warn">Sem conta marcada, esta pessoa não vê pedidos.</p>
+                  )}
+                </fieldset>
+              )}
+              {administra && !m.euMesmo && !SEM_LISTA.has(m.papel) && (
+                <fieldset className="mt-3 border-t border-line pt-3">
+                  <legend className="float-left mb-2 w-full text-[12px] font-medium text-ink-2">O que vê</legend>
+                  {equipe.faltaAreas ? (
+                    <p className="clear-both text-[12px] text-warn">Rode db/54_areas_por_pessoa.sql no Supabase.</p>
+                  ) : (
+                    <div className="clear-both flex flex-wrap gap-x-4 gap-y-1">
+                      {AREAS_DE_ACESSO.filter((a) => !a.restrita || equipe.souAdminPlataforma).map((a) => {
+                        const ve = a.restrita ? m.extras.includes(a.area) : !m.ocultas.includes(a.area);
+                        const troca = (l: Area[]) => (l.includes(a.area) ? l.filter((x) => x !== a.area) : [...l, a.area]);
+                        return (
+                          <label key={a.area} className="flex min-h-11 items-center gap-2 text-[13px] text-ink">
+                            <input
+                              type="checkbox"
+                              className="h-5 w-5 accent-[var(--brand)]"
+                              checked={ve}
+                              disabled={ocupado}
+                              onChange={() =>
+                                chamar({
+                                  acao: "areas",
+                                  membroId: m.id,
+                                  ocultas: a.restrita ? m.ocultas : troca(m.ocultas),
+                                  ...(equipe.souAdminPlataforma ? { extras: a.restrita ? troca(m.extras) : m.extras } : {}),
+                                })
+                              }
+                            />
+                            {a.rotulo}
+                          </label>
+                        );
+                      })}
+                    </div>
                   )}
                 </fieldset>
               )}

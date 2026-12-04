@@ -3,6 +3,7 @@ import { clienteServidor } from "@/lib/supabase/servidor";
 import { ORDEM_PAPEL, type Papel } from "./papeis";
 import { operacaoPadrao } from "./operacao";
 import { integracoesDoProvedor } from "@/lib/integracoes/cofre";
+import type { Area } from "@/lib/acesso-areas";
 
 /*
  * Só o TIPO é reexportado. `PAPEIS` fica em `papeis.ts` e a tela importa de
@@ -32,6 +33,10 @@ export type Membro = {
   euMesmo: boolean;
   /** Contas liberadas, para quem é Expedição. */
   contasExpedicao: string[];
+  /** Áreas comuns que não vê (db/54). */
+  ocultas: Area[];
+  /** Áreas fechadas liberadas. Só o admin da plataforma recebe. */
+  extras: Area[];
 };
 
 export type Convite = {
@@ -55,6 +60,9 @@ export type Equipe = {
   /** Contas do Mercado Livre que podem ser liberadas à Expedição. */
   contasMeli: { id: string; nome: string }[];
   faltaContasExpedicao: boolean;
+  /** Quem vê a tela é o admin da plataforma: só ele libera as áreas fechadas. */
+  souAdminPlataforma: boolean;
+  faltaAreas: boolean;
 };
 
 const VAZIA: Equipe = {
@@ -66,6 +74,8 @@ const VAZIA: Equipe = {
   faltaMigracao: null,
   contasMeli: [],
   faltaContasExpedicao: false,
+  souAdminPlataforma: false,
+  faltaAreas: false,
 };
 
 function faltando(code?: string) {
@@ -138,6 +148,21 @@ export async function carregarEquipe(): Promise<Equipe> {
     }
   }
 
+  const areas = new Map<string, { ocultas: Area[]; extras: Area[] }>();
+  let faltaAreas = false;
+  let souAdminPlataforma = false;
+  if (administra) {
+    const [{ data: admin }, { data, error }] = await Promise.all([
+      sb.rpc("eh_admin_plataforma"),
+      sb.rpc("areas_da_empresa", { p_organizacao: organizacaoId }),
+    ]);
+    souAdminPlataforma = admin === true;
+    faltaAreas = error?.code === "PGRST202" || error?.code === "42883" || error?.code === "42P01";
+    for (const l of (error ? [] : (data ?? [])) as { membro_id: string; ocultas: Area[]; extras: Area[] }[]) {
+      areas.set(l.membro_id, { ocultas: l.ocultas ?? [], extras: l.extras ?? [] });
+    }
+  }
+
   const lista: Membro[] = (membros ?? []).map((m) => {
     const u = porUsuario.get(m.usuario_id as string);
     return {
@@ -151,6 +176,8 @@ export async function carregarEquipe(): Promise<Equipe> {
       desde: m.criado_em as string,
       euMesmo: m.usuario_id === eu,
       contasExpedicao: liberadas.get(m.id as string) ?? [],
+      ocultas: areas.get(m.id as string)?.ocultas ?? [],
+      extras: areas.get(m.id as string)?.extras ?? [],
     };
   });
   lista.sort(
@@ -181,5 +208,7 @@ export async function carregarEquipe(): Promise<Equipe> {
     faltaMigracao: eConvites && faltando(eConvites.code) ? "db/20_cadastro_e_convites.sql" : null,
     contasMeli,
     faltaContasExpedicao,
+    souAdminPlataforma,
+    faltaAreas,
   };
 }
