@@ -238,7 +238,7 @@ async function enviosPendentes() {
     depois: conta((n) => n >= 2),
     contasSemResposta: d.falhas,
     primeiros: ordem.slice(0, 30).map((e) => ({
-      pedido: e.pedido, conta: e.conta, limite: e.limite, dias: e.dias, situacao: e.situacao,
+      pedido: e.pedido, conta: e.conta, limite: e.limite, limiteE: e.origem === "entrega" ? "entrega prometida" : "despacho", dias: e.dias, situacao: e.situacao,
       itens: e.itens.map((i) => `${i.quantidade}x ${i.sku ?? i.titulo}`),
     })),
   };

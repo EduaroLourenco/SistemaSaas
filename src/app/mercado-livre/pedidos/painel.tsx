@@ -173,15 +173,17 @@ function Caminho({ e, atrasou, entregaLate }: { e: EnvioMeli; atrasou: boolean; 
   const desp = e.meli?.despachadoEm ? brasilia(e.meli.despachadoEm) : null;
   const fim = e.meli?.entregueEm ? brasilia(e.meli.entregueEm) : null;
   const progresso = entregue ? 1 : e.saiu ? 0.5 + passou(e.meli?.despachadoEm, e.entrega) * 0.45 : passou(e.compra, e.limite) / 2;
+  /* Conta a prazo sem manuseio: o Meli não tem data de despacho, o atraso é na entrega. */
+  const peloEntrega = e.origem === "entrega";
   const etapas = [
     { nome: "Venda", data: ddmm(brasilia(e.compra)), feito: true, alerta: false },
     {
       nome: "Despacho",
-      data: e.saiu ? (desp ? ddmm(desp) : "saiu") : e.limite ? `até ${ddmm(e.limite)}` : "sem prazo",
+      data: e.saiu ? (desp ? ddmm(desp) : "saiu") : e.limite && !peloEntrega ? `até ${ddmm(e.limite)}` : "sem prazo",
       feito: e.saiu,
-      alerta: atrasou,
+      alerta: atrasou && !peloEntrega,
     },
-    { nome: "Entrega", data: entregue ? (fim ? ddmm(fim) : "entregue") : voltou ? "não houve" : e.entrega ? `prev. ${ddmm(e.entrega)}` : "sem previsão", feito: entregue, alerta: entregaLate || voltou },
+    { nome: "Entrega", data: entregue ? (fim ? ddmm(fim) : "entregue") : voltou ? "não houve" : e.entrega ? `prev. ${ddmm(e.entrega)}` : "sem previsão", feito: entregue, alerta: entregaLate || voltou || (atrasou && peloEntrega) },
   ];
   return (
     <div className={cn("caminho", atrasou && "is-atrasado")} role="img"
@@ -313,7 +315,7 @@ export function Painel({ envios, reputacao, status: inicial = SEM_STATUS, contas
     return (
       <div>
         <p className={cn("text-[15px] font-semibold leading-5", late ? "text-down" : e.dias === 0 ? "text-warn" : "text-ink")}>{e.limite ? diaBr(e.limite) : "Sem prazo"}{e.limite && e.origem === "canal" && <span className="font-normal text-ink-3"> · {e.limite.slice(11, 13)}h</span>}</p>
-        <p className={cn("mt-0.5 text-[12px]", late ? "text-down" : "text-ink-3")}>{e.saiu ? "saiu" : e.dias == null ? "" : e.dias < 0 ? `${-e.dias} ${e.dias === -1 ? "dia" : "dias"} atrasado` : e.dias === 0 ? "hoje" : `em ${e.dias} ${e.dias === 1 ? "dia" : "dias"}`}{e.origem === "estimado" && " · estimado"}</p>
+        <p className={cn("mt-0.5 text-[12px]", late ? "text-down" : "text-ink-3")}>{e.saiu ? "saiu" : e.dias == null ? "" : e.dias < 0 ? `${-e.dias} ${e.dias === -1 ? "dia" : "dias"} atrasado` : e.dias === 0 ? "hoje" : `em ${e.dias} ${e.dias === 1 ? "dia" : "dias"}`}{e.origem === "entrega" && " · entrega prometida"}</p>
       </div>
     );
   };

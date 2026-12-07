@@ -426,7 +426,7 @@ export default function EnviosCliente({ dados }: { dados: DadosEnvios }) {
                 </thead>
                 <tbody>{lista.map((e) => <tr key={`${e.conta}-${e.pedido}`} className="group border-b border-line last:border-0">
                   <td className="sticky left-0 z-1 bg-panel px-4 py-4 align-top"><div className="shipping-deadline"><Marcar envio={e} marcados={marcados} alternar={alternar} impedimento={impedimento(e)} /><Dias dias={e.dias} saiu={e.saiu} /></div></td>
-                  <td className="px-4 py-4 align-top font-medium text-ink">{limiteBr(e) ?? <span className="font-normal text-ink-3">Sem prazo</span>}</td>
+                  <td className="px-4 py-4 align-top font-medium text-ink">{limiteBr(e) ?? <span className="font-normal text-ink-3">Sem prazo</span>}{e.origem === "entrega" && <span className="block text-[12px] font-normal text-ink-3">entrega prometida</span>}</td>
                   <td className="px-4 py-4 align-top"><Produtos envio={e} /></td>
                   <td className="px-4 py-4 align-top"><NumeroVenda envio={e} /><p className="mt-1 text-[12px] text-ink-3">Compra {compraBr(e.compra)}</p></td>
                   <td className="px-4 py-4 align-top leading-5 text-ink-2 [overflow-wrap:anywhere]">{e.conta}</td>
@@ -439,7 +439,7 @@ export default function EnviosCliente({ dados }: { dados: DadosEnvios }) {
               {lista.map((e) => <article key={`${e.conta}-${e.pedido}`} aria-label={`Pedido ${e.pedido}`} className="min-w-0 p-4">
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-start gap-1"><Marcar envio={e} marcados={marcados} alternar={alternar} impedimento={impedimento(e)} /><Dias dias={e.dias} saiu={e.saiu} /></div>
-                  <div className="text-right"><p className="text-[12px] leading-[18px] text-ink-3">Enviar até</p><p className="text-[14px] font-semibold leading-5 text-ink">{limiteBr(e) ?? "Sem prazo"}</p></div>
+                  <div className="text-right"><p className="text-[12px] leading-[18px] text-ink-3">{e.origem === "entrega" ? "Entregar até" : "Enviar até"}</p><p className="text-[14px] font-semibold leading-5 text-ink">{limiteBr(e) ?? "Sem prazo"}</p></div>
                 </div>
                 <Produtos envio={e} />
                 <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-3 text-[14px]">

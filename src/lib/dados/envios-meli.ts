@@ -14,8 +14,9 @@ import { lerReputacao, type ReputacaoBruta, type ReputacaoMeli, type StatusManua
  * - **canal** — `/shipments/{id}/sla`. É o limite de despacho que o Meli
  *   calcula para quem envia pelo Mercado Envios (conta de São Paulo).
  * - **prazo** — conta a prazo (envio próprio, sob encomenda): o sla responde
- *   404, e o limite é a data do pagamento + o prazo de produção do anúncio
- *   (`lead_time.estimated_delivery_time.schedule`, em horas).
+ *   404, e o limite é a compra + o manuseio que o Meli recebeu.
+ * - **entrega** — conta a prazo sem manuseio (desde a Intelipost): o Meli não
+ *   tem data de despacho, só a entrega prometida, e atraso é passar dela.
  *
  * Só entram pedidos pagos com envio `ready_to_ship` ou `pending`.
  */
@@ -35,10 +36,10 @@ export type EnvioMeli = {
   saiu?: boolean;
   /** Data da compra, ISO com fuso. */
   compra: string;
-  /** Limite para despachar, ISO com -03:00. Nulo = o canal não informou. */
+  /** Prazo do pedido, ISO com -03:00: para despachar, ou para entregar se origem = entrega. Nulo = o canal não informou. */
   limite: string | null;
-  /** canal = sla do Meli; prazo = manuseio informado; estimado = regra da casa, o canal não mandou. */
-  origem: "canal" | "prazo" | "estimado" | null;
+  /** canal = sla do Meli; prazo = manuseio informado; entrega = o Meli só tem a entrega prometida. */
+  origem: "canal" | "prazo" | "entrega" | null;
   /** Dias de calendário até o limite, em Brasília. Negativo = atrasado. */
   dias: number | null;
   /** O que falta para sair, em palavras do operador. */
@@ -98,23 +99,33 @@ type Ordem = {
 };
 
 /*
- * Prazo de manuseio do envio próprio (conta a prazo).
+ * Prazo do envio próprio (conta a prazo).
  *
  * Até 19/11 o Meli recebia manuseio e transporte separados
- * (`estimated_delivery_time.schedule` = horas de produção). Desde que a
- * Intelipost passou a cotar o frete, chega um prazo único em `shipping` e o
- * `schedule` vem nulo; os anúncios também perderam o MANUFACTURING_TIME.
- * Sem nenhum dos dois, vale a regra da casa — 10 dias corridos da compra —
- * marcada como "estimado" para não se passar por dado do canal.
+ * (`estimated_delivery_time.schedule` = horas de produção) ou o pedido trazia
+ * `manufacturing_days`. Desde que a Intelipost passou a cotar o frete, chega
+ * um prazo único em `shipping`, o manuseio vem zerado e o Meli não tem data de
+ * despacho: o painel dele só diz "despache para que chegue em 28/12". Então o
+ * prazo é a entrega prometida, e atraso é passar dela — nada de data inventada.
  */
-const MANUSEIO_PADRAO_H = 240; // ponytail: regra fixa da conta a prazo; trocar pela Intelipost se ela expuser o manuseio
 const somarHoras = (iso: string, h: number) => brt(Date.parse(iso) + h * 3600_000).slice(0, 19) + "-03:00";
-function limiteProprio(criado: string, schedule: number | null | undefined, o: Ordem, me1: boolean): { limite: string; origem: "prazo" | "estimado" } | null {
+const fimDoDia = (dia: string) => `${dia}T23:59:59-03:00`;
+export function limiteProprio(criado: string, schedule: number | null | undefined, o: Ordem, entregaMe1: string | null): { limite: string; origem: "prazo" | "entrega" } | null {
   if (schedule != null) return { limite: somarHoras(criado, schedule), origem: "prazo" };
   const fab = o.order_items?.find((i) => i.manufacturing_days)?.manufacturing_days;
   if (fab) return { limite: somarHoras(criado, fab * 24), origem: "prazo" };
-  return me1 ? { limite: somarHoras(criado, MANUSEIO_PADRAO_H), origem: "estimado" } : null;
+  return entregaMe1 ? { limite: fimDoDia(entregaMe1), origem: "entrega" } : null;
 }
+
+/* Retrato e histórico gravados até 07/12/2026 trazem o limite de 10 dias que a Gerizo inventava ("estimado").
+   ponytail: some depois de 07/03/2027, quando o histórico de 90 dias tiver virado. */
+export const semEstimado = (e: EnvioMeli): EnvioMeli =>
+  (e.origem as string) !== "estimado" ? e : {
+    ...e,
+    limite: e.entrega ? fimDoDia(e.entrega) : null,
+    origem: e.entrega ? "entrega" : null,
+    ...(e.meli ? { meli: { ...e.meli, atrasou: null } } : {}),
+  };
 
 const SITUACAO: Record<string, string> = {
   invoice_pending: "Falta emitir a nota",
@@ -190,11 +201,12 @@ async function lerDespachado(o: Ordem, contaId: string, conta: string, status: "
     origem = limite ? "canal" : null;
     atrasou = sla?.status ? sla.status === "delayed" : null;
   } else if (sh) {
-    /* Envio próprio: o limite é o fim do manuseio, não a data de entrega
-       (comparar com a entrega fazia nada sair atrasado). */
-    const p = limiteProprio(sh.date_created ?? o.date_created, sh.shipping_option?.estimated_delivery_time?.schedule, o, sh.mode === "me1");
+    /* Envio próprio: saída atrasada só existe contra o manuseio informado.
+       Contra a entrega prometida, quem responde é a data de chegada. */
+    const entregaMe1 = sh.mode === "me1" ? fimDaPrevisao(sh.shipping_option?.estimated_delivery_time) : null;
+    const p = limiteProprio(sh.date_created ?? o.date_created, sh.shipping_option?.estimated_delivery_time?.schedule, o, entregaMe1);
     if (p) ({ limite, origem } = p);
-    if (limite && despachadoEm) atrasou = brt(Date.parse(despachadoEm)).slice(0, 10) > limite.slice(0, 10);
+    if (origem === "prazo" && limite && despachadoEm) atrasou = brt(Date.parse(despachadoEm)).slice(0, 10) > limite.slice(0, 10);
   }
   const passo = SITUACAO_TRANSITO[sh?.substatus ?? ""];
   return {
@@ -283,7 +295,7 @@ async function doConta(contaId: string, nome: string, hoje: string): Promise<{ e
             limite = sla.expected_date;
             origem = "canal";
           } else if (sh) {
-            const p = limiteProprio(sh.date_created ?? o.date_created, sh.lead_time?.estimated_delivery_time?.schedule, o, logistica === "me1");
+            const p = limiteProprio(sh.date_created ?? o.date_created, sh.lead_time?.estimated_delivery_time?.schedule, o, logistica === "me1" ? entrega : null);
             if (p) ({ limite, origem } = p);
           }
         }
@@ -530,7 +542,7 @@ export async function carregarEnvios({ historico = false } = {}): Promise<DadosE
   // O "hoje" e os dias até o limite mudam à meia-noite, mesmo sem retrato novo.
   const hoje = brt(Date.now()).slice(0, 10);
   /* Retrato antigo não traz `saiu`: o substatus guardado responde. */
-  const lista = [...salvo.envios, ...(salvo.enviados ?? [])].map((e) => {
+  const lista = [...salvo.envios, ...(salvo.enviados ?? [])].map(semEstimado).map((e) => {
     const saiu = Boolean(e.saiu) || (e.substatus ?? "") in JA_SAIU;
     return {
       ...e,
@@ -541,13 +553,13 @@ export async function carregarEnvios({ historico = false } = {}): Promise<DadosE
   });
   /* Retrato mais novo ganha, menos quando o histórico já fechou o pedido:
      enquanto um roda depois do outro, o mesmo pedido pode estar nos dois. */
-  const fechados = new Map((hist?.h.itens ?? []).map((e) => [e.pedido, e]));
+  const fechados = new Map((hist?.h.itens ?? []).map((e) => [e.pedido, semEstimado(e)]));
   const aberto = (e: EnvioMeli) => !fechados.has(e.pedido);
   return aplicarRecorte({
     ...salvo,
     hoje,
     ...separar(lista.filter(aberto)),
-    despachados: [...(salvo.despachados ?? []).filter(aberto), ...fechados.values()],
+    despachados: [...(salvo.despachados ?? []).filter(aberto).map(semEstimado), ...fechados.values()],
     ...(hist ? { historicoCompleto: hist.h.completo } : {}),
     status,
   }, recorte);
