@@ -47,6 +47,11 @@ const PUBLICAS = [
   "/termos",
   // Manifesto do "adicionar à tela inicial": o celular o busca sem sessão.
   "/manifest.webmanifest",
+  // Conexão MCP (ChatGPT): cada rota confere o próprio token assinado; o
+  // /oauth/autorizar fica de fora de propósito, porque é ali que se faz login.
+  "/.well-known/",
+  "/api/oauth/",
+  "/api/mcp",
 ];
 
 /**
@@ -148,8 +153,9 @@ export async function proxy(req: NextRequest) {
 
     const url = req.nextUrl.clone();
     url.pathname = "/entrar";
-    // Guarda para onde ele queria ir, e devolve depois do login.
-    url.searchParams.set("destino", caminho);
+    // Guarda para onde ele queria ir, e devolve depois do login. A consulta
+    // vai junto: a autorização do ChatGPT chega com tudo nela.
+    url.searchParams.set("destino", caminho + req.nextUrl.search);
     return NextResponse.redirect(url);
   }
 

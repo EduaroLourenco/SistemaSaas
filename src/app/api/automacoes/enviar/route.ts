@@ -3,7 +3,7 @@ import { aceitarComHistorico } from "@/lib/dados/aceites-promocao";
 import { carregarCanais } from "@/lib/dados/canais";
 import { operacaoPadrao } from "@/lib/dados/operacao";
 import { aceitarEmLote } from "@/lib/meli/promocoes-escrita";
-import { clienteServidor } from "@/lib/supabase/servidor";
+import { clienteServidor, usuarioAtual } from "@/lib/supabase/servidor";
 import type { PedidoDeAceite } from "@/lib/planilhas/corpo-promocao";
 import { conferirPedido, soAtivos, type PromoAoVivo } from "@/lib/planilhas/conferir-pedido";
 import { itensEmLote, meliGet } from "@/lib/meli/cliente";
@@ -58,11 +58,12 @@ export async function POST(req: NextRequest) {
 
   const [sb, op] = await Promise.all([clienteServidor(), operacaoPadrao()]);
   if (!op) return NextResponse.json({ erro: "Sem operação." }, { status: 403 });
-  const [{ data: sessao }, { data: podeEditar, error: erroPermissao }] = await Promise.all([
-    sb.auth.getUser(),
+  /* usuarioAtual e não sb.auth.getUser(): também serve quando quem chama é o MCP, sem cookie. */
+  const [usuario, { data: podeEditar, error: erroPermissao }] = await Promise.all([
+    usuarioAtual(),
     sb.rpc("pode_editar_operacao", { op: op.id }),
   ]);
-  if (erroPermissao || podeEditar !== true || !sessao.user) {
+  if (erroPermissao || podeEditar !== true || !usuario) {
     return NextResponse.json({ erro: "Seu perfil não pode aceitar promoções." }, { status: 403 });
   }
 
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
     sb,
     operacaoId: op.id,
     contaId: conta,
-    usuarioId: sessao.user.id,
+    usuarioId: usuario.id,
     itens,
     enviar: (pedidos) => aceitarEmLote(conta, pedidos),
   });

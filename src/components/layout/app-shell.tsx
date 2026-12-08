@@ -347,6 +347,7 @@ const SEM_MOLDURA = [
   // Configurações ali só oferece porta que a pessoa não pode abrir.
   "/convite/",
   "/manual/",
+  "/oauth/",
 ];
 
 /*
