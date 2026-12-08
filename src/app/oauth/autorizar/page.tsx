@@ -4,7 +4,8 @@ import { Brand } from "@/components/ui/brand";
 import { Button } from "@/components/ui/primitives";
 import { listarOperacoes } from "@/lib/dados/operacao";
 import { assinar, lerPedido, origemDe, resumo } from "@/lib/mcp/oauth";
-import { usuarioAtual } from "@/lib/supabase/servidor";
+import { clienteServidor, usuarioAtual } from "@/lib/supabase/servidor";
+import { contasDeAceite, LIBERAR } from "@/lib/mcp/ferramentas";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,18 @@ export default async function Autorizar({ searchParams }: { searchParams: Promis
   const pedido = lerPedido(campos, origemDe(await headers()));
   if ("devolver" in pedido) redirect(pedido.devolver);
 
-  const [usuario, empresas] = await Promise.all([usuarioAtual(), listarOperacoes().catch(() => [])]);
+  const [usuario, empresas, sessao] = await Promise.all([
+    usuarioAtual(),
+    listarOperacoes().catch(() => []),
+    clienteServidor().then((sb) => sb.auth.getSession()),
+  ]);
+  /* As contas travadas aparecem aqui, antes de conectar, e não no meio de um aceite. */
+  const token = sessao.data.session?.access_token;
+  const bloqueadas = token
+    ? (await contasDeAceite(token, empresas).catch(() => [])).flatMap((e) =>
+        e.contasMercadoLivre.filter((c) => c.aceitePelaGerizo !== "liberado").map((c) => `${c.conta} (${e.empresa})`)
+      )
+    : [];
   const nome = ("cliente" in pedido && pedido.cliente?.n) || "ChatGPT";
 
   return (
@@ -62,6 +74,11 @@ export default async function Autorizar({ searchParams }: { searchParams: Promis
                 <li>Consultar o Mercado Livre ao vivo</li>
                 <li>Aceitar promoções, com sua confirmação a cada vez</li>
               </ul>
+              {bloqueadas.length > 0 && (
+                <p role="note" className="-mt-4 mb-8 rounded-r1 bg-warn-wash px-3 py-2 text-[13px] text-ink">
+                  <b>Aceite bloqueado:</b> {bloqueadas.join(", ")}. Para liberar: {LIBERAR}.
+                </p>
+              )}
               <form action={decidir} className="flex gap-2">
                 {CAMPOS.map((k) => campos[k] && <input key={k} type="hidden" name={k} value={campos[k]} />)}
                 <Button type="submit" name="decisao" value="autorizar" variant="primary" className="h-10 flex-1 justify-center">

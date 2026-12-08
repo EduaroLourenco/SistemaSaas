@@ -103,7 +103,7 @@ const TABELAS: Record<string, string> = {
 const PROPRIAS = [
   {
     name: "listar_empresas",
-    description: "As empresas (operações) que você acessa, com id e número de contas de canal. Use o nome ou o id no parâmetro `operacao` das outras ferramentas.",
+    description: "As empresas (operações) que você acessa e as contas do Mercado Livre de cada uma, dizendo se o aceite de promoção pela Gerizo está liberado ou BLOQUEADO. Use o nome ou o id no parâmetro `operacao` das outras ferramentas.",
     inputSchema: { type: "object", properties: {} },
     annotations: LEITURA,
   },
@@ -164,7 +164,7 @@ const PROPRIAS = [
   {
     name: "aceitar_promocoes",
     description:
-      "ESCREVE no Mercado Livre: põe anúncios em promoções. Só quando o Eduardo pedir aceite pela API com todas as letras — o padrão é devolver a planilha. " +
+      "ESCREVE no Mercado Livre: põe anúncios em promoções. Só funciona nas contas com aceitePelaGerizo = liberado em listar_empresas: numa BLOQUEADA, avise o Eduardo de como liberar e não chame. Só quando o Eduardo pedir aceite pela API com todas as letras — o padrão é devolver a planilha. " +
       "Antes, leia os convites com meli_consultar (/seller-promotions/items/{MLB}?app_version=v2) e confira o preço contra a tabela e o mínimo. " +
       "A Gerizo relê cada item no canal antes de enviar: anúncio pausado, convite que sumiu ou preço que mudou desde a leitura ficam de fora, com o motivo. " +
       "Devolve item a item o que o canal respondeu. Até 100 itens por chamada, uma conta por vez.",
@@ -215,7 +215,7 @@ export async function chamar(uid: string, nome: string, args: Args): Promise<unk
   /* listarOperacoes lê sem estreitar (todasOperacoes), mas o escopo exige uma empresa: vai vazia. */
   const vazia: Operacao = { id: "", nome: "", canais: 0, organizacaoId: "", empresa: "" };
   const ops = await escopoCache.run({ token, operacao: vazia }, listarOperacoes);
-  if (nome === "listar_empresas") return ops.map(({ id, empresa, nome }) => ({ id, empresa, nome }));
+  if (nome === "listar_empresas") return contasDeAceite(token, ops);
   const operacao = escolher(ops, args.operacao);
   return escopoCache.run({ token, operacao }, async () => {
     if (nome === "consultar_tabela") return consultarTabela(args);
@@ -224,6 +224,32 @@ export async function chamar(uid: string, nome: string, args: Args): Promise<unk
     if (FERRAMENTAS.some((f) => f.name === nome)) return { empresa: `${operacao.empresa} / ${operacao.nome}`, dados: await executar(nome, args) };
     throw new Error(`Ferramenta desconhecida: ${nome}`);
   });
+}
+
+/**
+ * Empresas e contas do Mercado Livre, com o aceite pela Gerizo liberado ou não.
+ *
+ * Vai na primeira ferramenta (e na tela de autorização) de propósito: o
+ * agente tem de saber ANTES de propor um aceite que a conta está travada,
+ * e não descobrir depois de o Eduardo já ter dito sim.
+ */
+export const LIBERAR = "Gerizo › Integrações › Canais e contas › Permitir alterações";
+
+export async function contasDeAceite(token: string, ops: Operacao[]) {
+  return Promise.all(
+    ops.map(async (o) => ({
+      id: o.id,
+      empresa: o.empresa,
+      nome: o.nome,
+      contasMercadoLivre: (await escopoCache.run({ token, operacao: o }, carregarCanais)).contas
+        .filter((c) => c.canalCodigo === "mercado_livre")
+        .map((c) => ({
+          conta: c.nome,
+          id: c.id,
+          aceitePelaGerizo: c.escrita?.conectada === true ? "liberado" : `BLOQUEADO — para liberar: ${LIBERAR}`,
+        })),
+    }))
+  );
 }
 
 function escolher(ops: Operacao[], pedido: unknown): Operacao {
@@ -304,6 +330,12 @@ const numero = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number
 /* O mesmo caminho do botão de aceite da tela: permissão, releitura ao vivo, histórico. */
 async function aceitar(a: Args) {
   const conta = await contaMeli(a.conta);
+  if (conta.escrita?.conectada !== true) {
+    throw new Error(
+      `NADA FOI ENVIADO. A conta ${conta.nome} está BLOQUEADA para aceite pela Gerizo. ` +
+        `Para liberar: ${LIBERAR}. Avise o Eduardo e não tente por outro caminho.`
+    );
+  }
   const itens = Array.isArray(a.itens) ? (a.itens as Args[]) : [];
   if (!itens.length || itens.length > 100) throw new Error("Mande de 1 a 100 itens por vez.");
   const pedidos = itens.map((i) => ({

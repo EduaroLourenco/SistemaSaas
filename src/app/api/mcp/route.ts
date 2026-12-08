@@ -18,7 +18,7 @@ const TETO = 150_000;
 const INSTRUCOES =
   "Gerizo: vendas, anúncios, preços, promoções e estoque das empresas de quem conectou. " +
   "Comece por listar_empresas e contexto_operacao; confira `sincronizacoes` antes de concluir sobre dado recente. " +
-  "Para o agora, use meli_consultar. aceitar_promocoes escreve no Mercado Livre: só com pedido explícito de aceite pela API.";
+  "Para o agora, use meli_consultar. aceitar_promocoes escreve no Mercado Livre: só com pedido explícito de aceite pela API, e só nas contas que listar_empresas mostra como liberadas.";
 
 type Mensagem = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 
