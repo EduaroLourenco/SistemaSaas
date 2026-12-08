@@ -92,7 +92,8 @@ export async function proxy(req: NextRequest) {
   const caminho = req.nextUrl.pathname;
   // A demonstração é local e fictícia. Não renova sessão nem consulta dados
   // da operação, inclusive quando quem visita já está logado no produto.
-  if (paginaComercial(caminho) || (caminho === "/api/interesse" && req.method === "POST")) {
+  // A aula aberta (arquivos estáticos em public/aula) também: quem assiste não tem conta, e não há link no menu.
+  if (paginaComercial(caminho) || caminho.startsWith("/aula/") || (caminho === "/api/interesse" && req.method === "POST")) {
     const publica = NextResponse.next({ request: req });
     if (caminhoDemo(caminho) && process.env.NODE_ENV === "production") publica.headers.set("Content-Security-Policy", "connect-src 'none'; form-action 'none'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
     return publica;

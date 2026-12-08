@@ -1,0 +1,78 @@
+/* ==========================================================================
+   TEMA — claro, suave e profissional (canvas 1920×1080)
+   Fundo lilás bem claro, cartões brancos, um violeta de destaque.
+   As telas do Mercado Livre aparecem como são: brancas e amarelas.
+   ========================================================================== */
+:root {
+  --bg: #F7F6FC; --bg2: #FFFFFF;
+  --pn: #FFFFFF; --pn2: #FBFAFF;
+  --ln: #E7E4F3; --ln2: #D6D1EE;
+  --tx: #1E1B3A; --tx2: #56527A; --tx3: #8A86A8;
+  --cy: #5B4BFF; --cyD: #EEEBFF; --cyG: rgba(91, 75, 255, .28);
+  --ok: #12A383; --okD: #E2F6EF;
+  --wa: #C98500; --waD: #FFF4D6;
+  --bd: #E5533D; --bdD: #FFEAE5;
+  --ml: #FFE600; --mlh: #FFF159; --mln: #2D3277; --mlb: #3483FA; --mlg: #00A650;
+  --sh: 0 14px 34px -18px rgba(30, 27, 58, .22);
+  --disp: "Bricolage Grotesque", "Plus Jakarta Sans", Arial, sans-serif;
+  --body: "Plus Jakarta Sans", Arial, sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+  --e: cubic-bezier(.2, .8, .2, 1); --e2: cubic-bezier(.65, 0, .35, 1);
+}
+
+/* ---------- base ---------- */
+.reveal { font-family: var(--body); color: var(--tx); font-size: 30px; }
+/* fundo com manchas suaves na janela toda (sem emenda na borda do slide); no PDF vai no próprio slide */
+.reveal-viewport, html.reveal-print .reveal .slides > section {
+  background: radial-gradient(48% 60% at 96% 4%, #ECE9FF 0%, rgba(236, 233, 255, 0) 100%),
+              radial-gradient(44% 58% at 0% 100%, #E6F3FF 0%, rgba(230, 243, 255, 0) 100%), var(--bg); }
+.reveal .slides { text-align: left; }
+.reveal .slides > section { width: 1920px; height: 1080px; padding: 0 !important; overflow: hidden; }
+.reveal b, .reveal strong { font-weight: 600; }
+.reveal h1, .reveal h2, .reveal h3, .reveal p { margin: 0; }
+.A, .reveal .A { position: absolute; }
+.fragment.mk { display: none !important; }
+.reveal .progress { color: var(--cy); height: 4px; background: rgba(91, 75, 255, .10); }
+.instant, .instant * { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }
+
+/* ---------- rótulo do bloco e número (o motor insere em cada slide) ---------- */
+.hud { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.hud-tag { position: absolute; left: 96px; top: 34px; font: 600 18px var(--body); color: var(--cy); background: var(--cyD);
+  padding: 8px 18px; border-radius: 999px; white-space: nowrap; }
+.hud-n { position: absolute; right: 96px; bottom: 36px; font: 500 18px var(--body); color: var(--tx3); font-variant-numeric: tabular-nums; }
+
+/* ---------- tipografia ---------- */
+.h { font-family: var(--disp); font-size: 62px; font-weight: 600; line-height: 1.06; letter-spacing: -.02em; }
+.hxl { font-family: var(--disp); font-size: 112px; font-weight: 600; line-height: 1.0; letter-spacing: -.03em; }
+.sub { font-size: 28px; color: var(--tx2); font-weight: 400; }
+.kicker, .lb { font: 700 15px var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
+.kicker { color: var(--cy); }
+.big { font-family: var(--disp); font-weight: 600; font-size: 190px; line-height: .9; letter-spacing: -.04em; color: var(--cy); }
+.mono { font-family: var(--body); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.hl { color: var(--cy); } .hlb { color: var(--bd); } .hlo { color: var(--ok); }
+.src { position: absolute; left: 96px; bottom: 36px; font: 400 16px var(--body); color: var(--tx3); max-width: 1400px; }
+.selo { position: absolute; right: 96px; top: 34px; font: 700 14px var(--body); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--wa); background: var(--waD); padding: 8px 16px; border-radius: 999px; }
+.mid { left: 0 !important; width: 1920px; text-align: center; }
+
+/* ---------- passos (o motor põe .vis quando o passo N chega e .gone no offN) ---------- */
+.on1, .on2, .on3, .on4, .on5, .on6, .on7, .on8, .on9 { opacity: 0;
+  transition: opacity .55s var(--e), transform .8s var(--e), filter .8s var(--e), clip-path .9s var(--e2), stroke-dashoffset 1.2s var(--e2); }
+.pop { transform: scale(.92); }
+.rise { transform: translateY(22px); }
+.slideL { transform: translateX(-32px); } .slideR { transform: translateX(32px); }
+.scan { transform: translateY(22px); }
+.reveal .vis { opacity: 1; transform: none; filter: none; clip-path: inset(0 0 0 0); }
+.off1, .off2, .off3, .off4, .off5, .off6 { transition: opacity .5s var(--e), transform .6s var(--e); }
+.reveal .gone { opacity: 0; pointer-events: none; }
+.d1{transition-delay:.1s!important}.d2{transition-delay:.2s!important}.d3{transition-delay:.3s!important}.d4{transition-delay:.4s!important}
+.d5{transition-delay:.5s!important}.d6{transition-delay:.6s!important}.d7{transition-delay:.7s!important}.d8{transition-delay:.8s!important}
+/* linha que se desenha (path com pathLength="1") */
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.reveal .draw.vis { stroke-dashoffset: 0; }
+/* entrada ao abrir o slide */
+.present .enter { animation: enter .9s var(--e) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.present .wipe { animation: wipe 1.1s var(--e2) both; }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+[data-mv] { position: absolute; transition: left 1.1s var(--e2), top 1.1s var(--e2), opacity .5s, transform .8s var(--e); }

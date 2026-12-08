@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do zero à primeira venda no marketplace</title>
+<meta name="claude:search" content="Apresentação de aula ao vivo para quem está começando a vender em marketplace, com 41 slides que se montam sozinhos num visual de painel técnico escuro (linhas finas, ciano, números em mono). Passo a passo objetivo: o que é e-commerce, o ecossistema (canais, ERP, hub, WMS, TMS, pagamento), o que é preciso para vender (CNPJ, fotos, vídeo, embalagem), Mercado Livre com página de anúncio simulada, envio, reputação, formação de preço e promoções.">
+<link rel="stylesheet" href="vendor/reveal/reset.css">
+<link rel="stylesheet" href="vendor/reveal/reveal.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="tema.css">
+<link rel="stylesheet" href="aula.css">
+</head>
+<body>
+
+<!-- desenhos reutilizados: ícones de traço (24×24), produto, emblema -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="shCorpo" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".38"/><stop offset=".16" stop-color="#fff" stop-opacity=".6"/><stop offset=".32" stop-color="#fff" stop-opacity=".08"/><stop offset=".68" stop-color="#000" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
+    <linearGradient id="shTampa" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".04"/><stop offset=".3" stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <symbol id="garrafa" viewBox="0 0 80 200">
+      <rect x="21" y="2" width="38" height="34" rx="7" fill="#262B32"/><rect x="21" y="2" width="38" height="34" rx="7" fill="url(#shTampa)"/>
+      <rect x="17" y="34" width="46" height="9" rx="2" fill="#16191E"/>
+      <path d="M15 50Q15 43 23 43H57Q65 43 65 50V184Q65 198 51 198H29Q15 198 15 184Z" fill="currentColor"/>
+      <path d="M15 50Q15 43 23 43H57Q65 43 65 50V184Q65 198 51 198H29Q15 198 15 184Z" fill="url(#shCorpo)"/>
+      <rect x="15" y="152" width="50" height="2.5" fill="#000" opacity=".12"/>
+    </symbol>
+    <symbol id="ml-emb" viewBox="0 0 100 70">
+      <ellipse cx="50" cy="35" rx="47" ry="32" fill="#fff" stroke="#2D3277" stroke-width="5"/>
+      <g fill="none" stroke="#2D3277" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 31 25 23Q31 20 37 23L49 29"/>
+        <path d="M91 31 75 23Q69 20 63 22L46 33Q41 37 45 41Q49 44 54 40L60 36"/>
+        <path d="M25 23 21 37 35 50Q38 53 41 50"/>
+        <path d="M33 45 43 54Q46 56 48 53"/>
+        <path d="M40 41 51 50Q54 52 56 49"/>
+        <path d="M60 36 67 44Q69 47 66 50L57 50"/>
+        <path d="M75 23 80 37 70 46"/>
+      </g>
+    </symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9h16l-1.5-5h-13z"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+    <symbol id="i-chatx" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 8.5l4 4M14 8.5l-4 4"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M3 10h18M7 15h4"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3 20 7v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/></symbol>
+    <symbol id="i-pack" viewBox="0 0 24 24"><path d="M4 8h16v12H4z"/><path d="M4 8l2-4h12l2 4M10 12h4"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 20h18M5 20V8l7-4 7 4v12"/><path d="M9 20v-5h6v5M9 11h1M14 11h1"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2.5l2 11h11l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></symbol>
+    <symbol id="i-mega" viewBox="0 0 24 24"><path d="M4 10v4h3l8 4V6l-8 4z"/><path d="M18 9a4 4 0 0 1 0 6"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3 2.5 7 2.5s7-1.1 7-2.5"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-warehouse" viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-8h10v8M7 16h10"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10M10 20v-5h4v5"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></symbol>
+    <symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h3"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 9 12 4l9 5"/><path d="M5 9v8M9.5 9v8M14.5 9v8M19 9v8M3 20h18"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 7z"/><path d="M10 13l4-4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="8" rx="1"/><path d="M7 14h10v7H7z"/></symbol>
+    <symbol id="i-weight" viewBox="0 0 24 24"><path d="M6 9h12l2 11H4z"/><circle cx="12" cy="6" r="2.5"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h15v13H4z"/><path d="M4 7l11-3v3M15 13h4"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7h8M8 12h1M11.5 12h1M15 12h1M8 16h1M11.5 16h1M15 16h1"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13l2 2 4-4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2 2M15 8l2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 22 20H2z"/><path d="M12 9v5M12 17v.5"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M3 11l3-3h4l3 2"/><path d="M21 11l-3-3h-3l-5 4 1.5 1.5L15 11l3 3"/><path d="M6 8v7l4 4 2-2M10 15l2 2 2-2"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 21 8l-9 5-9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h10M4 18h13"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="M3 17l5-4 4 3 3-2 6 4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M10 9v6l5-3z"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 21l5-2.5 5 2.5-1.5-7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5"/><path d="M20 10a8 8 0 1 0 0 4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-moto" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M5.5 16.5 9 10h5l4.5 6.5M14 10l-1-4h3"/></symbol>
+    <symbol id="i-factory" viewBox="0 0 24 24"><path d="M3 20V10l5 3V10l5 3V6h8v14z"/><path d="M7 17h2M12 17h2M17 17h2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 19c.8-3.4 3.2-5 6-5s5.2 1.6 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2 .3 3.5 1.8 4 5"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5"/><path d="M5 9v11h14V9M10 13h4"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9 3 7 21M17 3l-2 18M4 8h17M3 16h17"/></symbol>
+    <symbol id="i-percent" viewBox="0 0 24 24"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20h4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
+  </defs>
+</svg>
+
+<div class="reveal"><div class="slides">
+
+<!-- ============ 1 · CAPA ============ -->
+<section id="capa" data-tag="Aula gratuita · Primeiros passos">
+  <h1 class="A hxl enter" style="left:96px;top:232px;width:1100px;animation-delay:.15s">Do zero à<br>primeira venda<br><span class="hl">no marketplace</span></h1>
+  <div class="A wipe" style="left:96px;top:606px;width:980px;height:1px;background:linear-gradient(90deg,var(--cy),transparent);animation-delay:.5s"></div>
+  <p class="A sub enter" style="left:96px;top:636px;width:980px;animation-delay:.35s">O passo a passo de quem está começando: o que é, o que precisa, como anunciar, entregar e cobrar.</p>
+  <div class="A ring enter" data-ring="620" style="left:1176px;top:206px;animation-delay:.2s"><div class="ct"><i data-i="box" style="width:170px;height:170px;color:var(--cy);--sw:.7"></i></div></div>
+  <div class="A on1 rise" style="left:96px;top:820px;display:flex;gap:14px"><span class="tg l">7 blocos</span><span class="tg l">≈ 60 min</span><span class="tg l cy">checklist de 1 página</span></div>
+  <span class="fragment mk"></span>
+  <aside class="notes">[1/32 · 1 min] Do zero à primeira venda no marketplace<br><br>FALA: "Boa noite, pessoal. Hoje é aula prática: o passo a passo para sair do zero e fazer a primeira venda no marketplace. São 7 blocos, uns 60 minutos, e no final todo mundo leva um checklist de uma página."<br><br>PASSOS: Capa escura com o título e um anel de painel com uma caixa. Passo 1: "7 blocos · ≈ 60 min · checklist de 1 página".<br><br>LEMBRAR: Uma frase de boas-vindas, sem apresentação longa · Perguntas: no fim de cada bloco e no final<br><br>MUDE QUANDO: Depois de combinar como vão ser as perguntas.</aside>
+</section>
+
+<!-- ============ 2 · O QUE VAMOS VER ============ -->
+<section id="roteiro" data-tag="Agenda">
+  <h2 class="A h" style="left:96px;top:84px">O que vamos ver hoje</h2>
+  <div class="A row on1 slideL d1" style="left:96px;top:214px;width:820px;height:80px;border-bottom:1px solid var(--ln)"><span class="mono" style="font-size:24px;color:var(--cy);width:56px">01</span><b style="font-size:31px">O que é e-commerce</b></div>
+  <div class="A row on1 slideL d2" style="left:96px;top:304px;width:820px;height:80px;border-bottom:1px solid var(--ln)"><span class="mono" style="font-size:24px;color:var(--cy);width:56px">02</span><b style="font-size:31px">O ecossistema: muito além de vender</b></div>
+  <div class="A row on1 slideL d3" style="left:96px;top:394px;width:820px;height:80px;border-bottom:1px solid var(--ln)"><span class="mono" style="font-size:24px;color:var(--cy);width:56px">03</span><b style="font-size:31px">O que você precisa para vender</b></div>
+  <div class="A row on1 slideL d4" style="left:96px;top:484px;width:820px;height:80px;border-bottom:1px solid var(--ln)"><span class="mono" style="font-size:24px;color:var(--cy);width:56px">04</span><b style="font-size:31px">Mercado Livre, passo a passo</b></div>
+  <div class="A row on1 slideL d5" style="left:96px;top:574px;width:820px;height:80px;border-bottom:1px solid var(--ln)"><span class="mono" style="font-size:24px;color:var(--cy);width:56px">05</span><b style="font-size:31px">Depois da venda: envio e reputação</b></div>
+  <div class="A row on1 slideL d6" style="left:96px;top:664px;width:820px;height:80px;border-bottom:1px solid var(--ln)"><span class="mono" style="font-size:24px;color:var(--cy);width:56px">06</span><b style="font-size:31px">Preço e promoções</b></div>
+  <div class="A row on1 slideL d7" style="left:96px;top:754px;width:820px;height:80px;border-bottom:1px solid var(--ln)"><span class="mono" style="font-size:24px;color:var(--cy);width:56px">07</span><b style="font-size:31px">Tráfego: Ads, seguidores e afiliados</b></div>
+  <div class="A pn cy on2 scan" style="left:1040px;top:250px;width:784px;height:560px;padding:44px 48px">
+    <p class="lb" style="color:var(--cy)">Você sai daqui com</p>
+    <div class="row" style="margin-top:36px"><span class="ib s ok"><i data-i="check"></i></span><b>o mapa do que existe por trás de uma venda online</b></div>
+    <div class="row" style="margin-top:30px"><span class="ib s ok"><i data-i="check"></i></span><b>a lista do que providenciar antes de anunciar</b></div>
+    <div class="row" style="margin-top:30px"><span class="ib s ok"><i data-i="check"></i></span><b>a conta do preço, da promoção e do Ads</b></div>
+    <div class="row" style="margin-top:30px"><span class="ib s ok"><i data-i="check"></i></span><b>um checklist e um plano de 7 dias</b></div>
+  </div>
+  <span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[2/32 · 1 min] O que vamos ver hoje<br><br>FALA: "A ordem é esta: o que é e-commerce, tudo o que existe por trás de uma venda, o que você precisa ter antes de anunciar, o Mercado Livre passo a passo, o que fazer depois da venda, como calcular preço e promoção e, por último, como trazer tráfego: Ads, seguidores e afiliados."<br><br>PASSOS: 1 a trilha com os 7 blocos · 2 quadro "Você sai daqui com": o mapa do ecossistema, a lista do que providenciar, a conta do preço, da promoção e do Ads, o checklist e o plano de 7 dias.<br><br>LEMBRAR: Ler só os títulos dos blocos · Mercado Livre é o exemplo; a lógica vale para os outros canais<br><br>MUDE QUANDO: Quando o quadro da direita aparecer.</aside>
+</section>
+
+<!-- ============ 3 · BLOCO 1 ============ -->
+
+
+<!-- ============ 4 · A LOJA FÍSICA, NA TELA ============ -->
+<section id="loja-online" data-tag="Bloco 1 · E-commerce">
+  <h2 class="A h" style="left:96px;top:84px">E-commerce: a loja física, na tela</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Cada parte da loja virou uma parte do anúncio.</p>
+  <p class="A lb" style="left:96px;top:262px">Loja física</p>
+  <p class="A kicker" style="left:720px;top:262px">Loja online</p>
+  <svg class="A wire" style="left:0;top:0" width="1920" height="1080" aria-hidden="true">
+    <g stroke="#5B4BFF">
+      <path class="draw on1 d3" pathLength="1" d="M592 348H700M690 340l10 8-10 8"/>
+      <path class="draw on2 d3" pathLength="1" d="M592 468H700M690 460l10 8-10 8"/>
+      <path class="draw on3 d3" pathLength="1" d="M592 588H700M690 580l10 8-10 8"/>
+      <path class="draw on4 d3" pathLength="1" d="M592 708H700M690 700l10 8-10 8"/>
+    </g>
+  </svg>
+  <div class="A nd on1 slideL" style="left:96px;top:300px;width:480px;--c:var(--tx3)"><span class="ib"><i data-i="store"></i></span><b>Vitrine</b></div>
+  <div class="A nd on1 slideR d5" style="left:720px;top:300px;width:540px"><span class="ib"><i data-i="camera"></i></span><b>Fotos e vídeo</b></div>
+  <div class="A nd on2 slideL" style="left:96px;top:420px;width:480px;--c:var(--tx3)"><span class="ib"><i data-i="user"></i></span><b>Vendedor</b></div>
+  <div class="A nd on2 slideR d5" style="left:720px;top:420px;width:540px"><span class="ib"><i data-i="chat"></i></span><b>Descrição e perguntas</b></div>
+  <div class="A nd on3 slideL" style="left:96px;top:540px;width:480px;--c:var(--tx3)"><span class="ib"><i data-i="cash"></i></span><b>Caixa</b></div>
+  <div class="A nd on3 slideR d5" style="left:720px;top:540px;width:540px"><span class="ib"><i data-i="card"></i></span><b>Pagamento online</b></div>
+  <div class="A nd on4 slideL" style="left:96px;top:660px;width:480px;--c:var(--tx3)"><span class="ib"><i data-i="bag"></i></span><b>Sacola</b></div>
+  <div class="A nd on4 slideR d5" style="left:720px;top:660px;width:540px"><span class="ib"><i data-i="truck"></i></span><b>Envio até a casa</b></div>
+  <div class="A on5 scan" style="left:1340px;top:290px;width:484px;height:470px;border-left:1px solid var(--ln2);padding-left:40px;box-sizing:border-box">
+    <p class="kicker">E-commerce no Brasil · 2025</p>
+    <p class="big" style="font-size:150px;margin-top:34px"><span data-count="235.5" data-dec="1" data-at="5">0</span></p>
+    <p style="font-size:30px;color:var(--tx2);margin-top:26px;line-height:1.25">bilhões de reais vendidos pela internet</p>
+  </div>
+  <p class="A strip on5 rise d4" style="left:96px;top:850px;width:1728px">Abre 24 horas e vende para o Brasil todo. <span class="hl">Mas o cliente decide só pelo que vê na tela.</span></p>
+  <p class="src">Fonte do número: ABIACOM (antiga ABComm) — faturamento do e-commerce brasileiro em 2025, divulgado em 2026.</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[3/32 · 2 min] E-commerce: a loja física, na tela<br><br>FALA: "E-commerce é vender pela internet. Na loja física o cliente olha a vitrine, conversa com o vendedor, paga no caixa e leva na sacola. Online, a vitrine são as fotos e o vídeo, o vendedor é a descrição e as respostas às perguntas, o caixa é o pagamento online e a sacola é o envio. O tamanho disso: o e-commerce brasileiro vendeu 235 bilhões de reais em 2025."<br><br>PASSOS: 4 pares, um por passo: vitrine → fotos e vídeo · vendedor → descrição e perguntas · caixa → pagamento online · sacola → envio. Passo 5: R$ 235,5 bilhões e a frase "o cliente decide só pelo que vê na tela".<br><br>LEMBRAR: Tudo o que o cliente sabe vem da tela · Funciona 24 h e alcança o Brasil inteiro · R$ 235,5 bi em 2025 (ABIACOM, antiga ABComm)<br><br>FONTE: ABIACOM (antiga ABComm): e-commerce brasileiro faturou R$ 235,5 bi em 2025 (divulgado em 2026; Mundo do Marketing e Gironews). Projeção 2026: R$ 259,8 bi.<br><br>MUDE QUANDO: Depois da frase final.</aside>
+</section>
+
+<!-- ============ 5 · ONDE SE VENDE ONLINE ============ -->
+
+
+<!-- ============ 6 · O QUE O CLIENTE CONFERE ============ -->
+<section id="confianca" data-tag="Bloco 1 · Confiança">
+  <p class="selo">simulação</p>
+  <h2 class="A h" style="left:96px;top:84px">O que o cliente confere antes de comprar</h2>
+  <div class="A on1 rise" style="left:96px;top:216px"><span class="tg ok"><span class="dot"></span>anúncio completo</span></div>
+  <div class="A on1 rise" style="left:1024px;top:216px"><span class="tg bd"><span class="dot"></span>anúncio incompleto</span></div>
+  <div class="A mlr xl on1 slideL" style="left:96px;top:280px;width:800px;height:392px">
+    <div class="ft0 sig" data-cls="||lit" style="background:#fff;box-shadow:inset 0 0 0 1px #EEE"><svg width="116" height="290" viewBox="0 0 80 200"><use href="#garrafa" width="80" height="200" style="color:#B5BFCA"/></svg><span class="ok"><i data-i="check"></i></span></div>
+    <div style="flex:1;min-width:0">
+      <p class="tt sig" data-cls="||lit" style="padding:4px 8px;margin:-4px -8px">Garrafa Térmica Inox 500 ml Parede Dupla Quente e Frio<span class="ok"><i data-i="check"></i></span></p>
+      <p class="st sig" data-cls="|||lit" style="padding:4px 8px;margin:6px -8px 0">4,8 <em>★★★★★</em> (312)<span class="ok"><i data-i="check"></i></span></p>
+      <p class="pr">R$ 79<sup>90</sup></p>
+      <p class="gr">em 6x R$ 13,32 sem juros</p>
+      <p class="gr sig" data-cls="||||lit" style="padding:4px 8px;margin:10px -8px 0"><b>Chega amanhã</b> · Frete grátis<span class="ok"><i data-i="check"></i></span></p>
+      <p class="gy sig" data-cls="||||lit" style="padding:4px 8px;margin:6px -8px 0">Devolução grátis<span class="ok"><i data-i="check"></i></span></p>
+      <p class="gy sig" data-cls="|||lit" style="padding:4px 8px;margin:6px -8px 0;display:flex;align-items:center;gap:12px">Reputação do vendedor <span class="rep v"><i></i><i></i><i></i><i></i><i></i></span><span class="ok"><i data-i="check"></i></span></p>
+    </div>
+  </div>
+  <div class="A mlr xl ruim on1 slideR" style="left:1024px;top:280px;width:800px;height:392px">
+    <div class="ft0" style="background:#C9C9C9"><svg width="116" height="290" viewBox="0 0 80 200" style="filter:blur(4px)"><use href="#garrafa" width="80" height="200" style="color:#7C7C7C"/></svg></div>
+    <div style="flex:1;min-width:0">
+      <p class="tt">garrafa top!!! promoção</p>
+      <p class="st">Sem avaliações</p>
+      <p class="pr">R$ 74<sup>90</sup></p>
+      <p class="gy" style="margin-top:14px">Chega em 12 dias</p>
+      <p class="gy" style="margin-top:12px">Devolução: não informada</p>
+      <p class="gy" style="margin-top:12px;display:flex;align-items:center;gap:12px">Reputação do vendedor <span class="rep"><i></i><i></i><i></i><i></i><i></i></span></p>
+    </div>
+  </div>
+  <div class="A on1 pop d5 mono" style="left:924px;top:440px;width:72px;height:72px;border:1px solid var(--ln2);border-radius:50%;display:grid;place-items:center;font-size:20px;color:var(--tx2);background:var(--bg2)">VS</div>
+  <p class="A strip on4 rise d6" style="left:96px;top:846px;width:1728px">Tudo o que o cliente sabe sobre você <span class="hl">vem do anúncio</span>.</p>
+  <p class="src">Anúncios simulados no estilo do Mercado Livre, valores de exemplo · sinais: foto, título, avaliações, reputação, prazo e devolução</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[4/32 · 2 min] O que o cliente confere antes de comprar<br><br>FALA: "Mesmo produto, dois anúncios. O da esquerda tem foto clara, título completo, avaliações, reputação verde, chega amanhã e tem devolução grátis. O da direita não tem nada disso. Esses seis itens são o que o cliente confere antes de comprar de alguém que ele nunca viu."<br><br>PASSOS: Dois resultados de busca no estilo do Mercado Livre, completo × incompleto. 1 aparecem · 2 foto e título acendem · 3 avaliações e reputação · 4 prazo e devolução + "tudo o que o cliente sabe sobre você vem do anúncio".<br><br>LEMBRAR: Os 6 sinais: foto, título, avaliações, reputação, prazo, devolução · Avaliação e reputação vêm com o tempo; foto, título e prazo dependem de você desde o primeiro dia · Fim do Bloco 1: abrir perguntas<br><br>MUDE QUANDO: Quando a frase final aparecer.</aside>
+</section>
+
+<!-- ============ 7 · A JORNADA DE COMPRA ============ -->
+
+
+<!-- ============ 8 · BLOCO 2 ============ -->
+
+
+<!-- ============ 9 · O MAPA DO ECOSSISTEMA ============ -->
+<section id="ecossistema" data-tag="Bloco 2 · Ecossistema">
+  <h2 class="A h" style="left:96px;top:84px">Tudo o que existe por trás de uma venda</h2>
+  <svg class="A wire" style="left:0;top:0" width="1920" height="1080" aria-hidden="true">
+    <g stroke="#5B4BFF">
+      <path class="draw on1" pathLength="1" d="M960 550 276 326"/><path class="draw on1" pathLength="1" d="M960 550 696 326"/>
+      <path class="draw on1" pathLength="1" d="M960 550 1224 326"/><path class="draw on1" pathLength="1" d="M960 550 1644 326"/>
+    </g>
+    <g stroke="#C98500">
+      <path class="draw on2" pathLength="1" d="M960 550 456 458"/><path class="draw on2" pathLength="1" d="M960 550 456 638"/>
+      <path class="draw on2" pathLength="1" d="M960 550 1464 458"/><path class="draw on2" pathLength="1" d="M960 550 1464 638"/>
+    </g>
+    <g stroke="#12A383">
+      <path class="draw on3" pathLength="1" d="M960 550 276 770"/><path class="draw on3" pathLength="1" d="M960 550 696 770"/>
+      <path class="draw on3" pathLength="1" d="M960 550 1224 770"/><path class="draw on3" pathLength="1" d="M960 550 1644 770"/>
+    </g>
+    <g class="on1 d8" fill="#5B4BFF">
+      <circle r="4"><animateMotion dur="2.6s" repeatCount="indefinite" path="M960 550 276 326"/></circle>
+      <circle r="4"><animateMotion dur="2.6s" begin=".6s" repeatCount="indefinite" path="M960 550 696 326"/></circle>
+      <circle r="4"><animateMotion dur="2.6s" begin="1.2s" repeatCount="indefinite" path="M960 550 1224 326"/></circle>
+      <circle r="4"><animateMotion dur="2.6s" begin="1.8s" repeatCount="indefinite" path="M960 550 1644 326"/></circle>
+    </g>
+    <g class="on2 d8" fill="#C98500">
+      <circle r="4"><animateMotion dur="2.4s" repeatCount="indefinite" path="M456 458 960 550"/></circle>
+      <circle r="4"><animateMotion dur="2.4s" begin=".8s" repeatCount="indefinite" path="M456 638 960 550"/></circle>
+      <circle r="4"><animateMotion dur="2.4s" begin=".4s" repeatCount="indefinite" path="M1464 458 960 550"/></circle>
+      <circle r="4"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite" path="M1464 638 960 550"/></circle>
+    </g>
+    <g class="on3 d8" fill="#12A383">
+      <circle r="4"><animateMotion dur="2.6s" repeatCount="indefinite" path="M960 550 276 770"/></circle>
+      <circle r="4"><animateMotion dur="2.6s" begin=".6s" repeatCount="indefinite" path="M960 550 696 770"/></circle>
+      <circle r="4"><animateMotion dur="2.6s" begin="1.2s" repeatCount="indefinite" path="M960 550 1224 770"/></circle>
+      <circle r="4"><animateMotion dur="2.6s" begin="1.8s" repeatCount="indefinite" path="M960 550 1644 770"/></circle>
+    </g>
+  </svg>
+  <div class="A ring enter" data-ring="300" style="left:810px;top:400px"><div class="ct"><div><p class="mono" style="font-size:19px;letter-spacing:.12em">E-COMMERCE</p><p class="lb" style="margin-top:8px">12 peças</p></div></div></div>
+  <div class="A nd on1 pop" style="left:96px;top:230px;width:360px"><span class="ib"><i data-i="cart"></i></span><div><b>Canais de venda</b><small>marketplaces, site, redes</small></div></div>
+  <div class="A nd on1 pop d1" style="left:516px;top:230px;width:360px"><span class="ib"><i data-i="globe"></i></span><div><b>Plataforma</b><small>o site da loja própria</small></div></div>
+  <div class="A nd on1 pop d2" style="left:1044px;top:230px;width:360px"><span class="ib"><i data-i="mega"></i></span><div><b>Marketing</b><small>anúncio pago, redes, e-mail</small></div></div>
+  <div class="A nd on1 pop d3" style="left:1464px;top:230px;width:360px"><span class="ib"><i data-i="chat"></i></span><div><b>Atendimento</b><small>perguntas, SAC, pós-venda</small></div></div>
+  <div class="A nd on2 pop" style="left:96px;top:410px;width:360px;--c:var(--wa)"><span class="ib"><i data-i="db"></i></span><div><b>ERP</b><small>estoque, nota fiscal, financeiro</small></div></div>
+  <div class="A nd on2 pop d1" style="left:96px;top:590px;width:360px;--c:var(--wa)"><span class="ib"><i data-i="plug"></i></span><div><b>Hub</b><small>liga o ERP a todos os canais</small></div></div>
+  <div class="A nd on2 pop d2" style="left:1464px;top:410px;width:360px;--c:var(--wa)"><span class="ib"><i data-i="card"></i></span><div><b>Pagamento</b><small>gateway, Pix, cartão, antifraude</small></div></div>
+  <div class="A nd on2 pop d3" style="left:1464px;top:590px;width:360px;--c:var(--wa)"><span class="ib"><i data-i="receipt"></i></span><div><b>Contabilidade</b><small>impostos e enquadramento</small></div></div>
+  <div class="A nd on3 pop" style="left:96px;top:770px;width:360px;--c:var(--ok)"><span class="ib"><i data-i="warehouse"></i></span><div><b>Estoque e WMS</b><small>onde cada item está guardado</small></div></div>
+  <div class="A nd on3 pop d1" style="left:516px;top:770px;width:360px;--c:var(--ok)"><span class="ib"><i data-i="pack"></i></span><div><b>Logística</b><small>separar, embalar, coletar</small></div></div>
+  <div class="A nd on3 pop d2" style="left:1044px;top:770px;width:360px;--c:var(--ok)"><span class="ib"><i data-i="route"></i></span><div><b>TMS</b><small>frete, transportadora, rastreio</small></div></div>
+  <div class="A nd on3 pop d3" style="left:1464px;top:770px;width:360px;--c:var(--ok)"><span class="ib"><i data-i="truck"></i></span><div><b>Transporte</b><small>Correios, transportadora, Full</small></div></div>
+  <p class="A lb on1 rise d4" style="left:516px;top:352px;width:888px;text-align:center;color:var(--cy)">Vender</p>
+  <p class="A lb on2 rise d4" style="left:500px;top:516px;width:250px;color:var(--wa)">Gerir</p>
+  <p class="A lb on2 rise d4" style="left:1170px;top:516px;width:250px;text-align:right;color:var(--wa)">Gerir</p>
+  <p class="A lb on3 rise d4" style="left:516px;top:716px;width:888px;text-align:center;color:var(--ok)">Entregar</p>
+  <p class="A strip c on4 rise mid" style="top:900px">12 peças que conversam entre si. <span class="hl">Não é só vender online.</span></p>
+  <p class="src">Uma loja pequena começa com poucas peças — o marketplace cobre várias delas (pagamento, envio, atendimento)</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[5/32 · 3 min] Tudo o que existe por trás de uma venda<br><br>FALA: "Este é o ecossistema. Para vender: os canais de venda, a plataforma da loja própria, o marketing e o atendimento. Para gerir: o ERP, que controla estoque, nota fiscal e financeiro; o hub, que liga o ERP a todos os canais; o pagamento, com gateway e antifraude; e a contabilidade. Para entregar: o estoque com o WMS, que é o sistema do armazém; a logística de separar e embalar; o TMS, que cota o frete e escolhe a transportadora; e o transporte. São doze peças. Ninguém precisa de todas no primeiro dia: o marketplace já cobre várias delas, como pagamento, envio e parte do atendimento."<br><br>PASSOS: "E-commerce" no centro. 1 VENDER: canais de venda, plataforma, marketing, atendimento · 2 GERIR: ERP, hub, pagamento, contabilidade · 3 ENTREGAR: estoque e WMS, logística, TMS, transporte · 4 "12 peças que conversam entre si. Não é só vender online."<br><br>LEMBRAR: ERP = sistema de gestão (estoque, nota, financeiro) · Hub = integrador entre ERP e canais · WMS = sistema do armazém · TMS = sistema de transporte · No começo: marketplace + planilha + emissor de nota já funcionam<br><br>MUDE QUANDO: Quando a frase final aparecer.</aside>
+</section>
+
+<!-- ============ 10 · MARKETPLACE × LOJA PRÓPRIA ============ -->
+<section id="canais" data-tag="Bloco 2 · Canais">
+  <h2 class="A h" style="left:96px;top:84px">Marketplace × loja própria</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Um é o shopping. O outro é a sua loja de rua.</p>
+  <div class="A" style="left:959px;top:270px;width:1px;height:600px;background:var(--ln2)"></div>
+  <div class="A row on1 slideL" style="left:96px;top:276px"><span class="ib l"><i data-i="building"></i></span><div><b style="font-size:44px;font-weight:600">Marketplace</b><small>o shopping</small></div></div>
+  <p class="A lb on2 rise" style="left:96px;top:420px;color:var(--ok)">A favor</p>
+  <p class="A lb on2 rise d3" style="left:580px;top:420px;color:var(--bd)">Contra</p>
+  <div class="A row on2 rise" style="left:96px;top:460px"><span class="ib s ok"><i data-i="plus"></i></span><b style="font-size:27px">muita gente passando</b></div>
+  <div class="A row on2 rise d1" style="left:96px;top:540px"><span class="ib s ok"><i data-i="plus"></i></span><b style="font-size:27px">confiança da plataforma</b></div>
+  <div class="A row on2 rise d2" style="left:96px;top:620px"><span class="ib s ok"><i data-i="plus"></i></span><b style="font-size:27px">pagamento e envio prontos</b></div>
+  <div class="A row on2 rise d3" style="left:580px;top:460px"><span class="ib s bd"><i data-i="minus"></i></span><b style="font-size:27px">paga comissão</b></div>
+  <div class="A row on2 rise d4" style="left:580px;top:540px"><span class="ib s bd"><i data-i="minus"></i></span><b style="font-size:27px">concorrente ao lado</b></div>
+  <div class="A row on2 rise d5" style="left:580px;top:620px"><span class="ib s bd"><i data-i="minus"></i></span><b style="font-size:27px">regras da plataforma</b></div>
+  <div class="A row on3 slideR" style="left:1010px;top:276px"><span class="ib l"><i data-i="store"></i></span><div><b style="font-size:44px;font-weight:600">Loja própria</b><small>a sua loja de rua</small></div></div>
+  <p class="A lb on4 rise" style="left:1010px;top:420px;color:var(--ok)">A favor</p>
+  <p class="A lb on4 rise d3" style="left:1420px;top:420px;color:var(--bd)">Contra</p>
+  <div class="A row on4 rise" style="left:1010px;top:460px"><span class="ib s ok"><i data-i="plus"></i></span><b style="font-size:27px">sua marca</b></div>
+  <div class="A row on4 rise d1" style="left:1010px;top:540px"><span class="ib s ok"><i data-i="plus"></i></span><b style="font-size:27px">sua margem</b></div>
+  <div class="A row on4 rise d2" style="left:1010px;top:620px"><span class="ib s ok"><i data-i="plus"></i></span><b style="font-size:27px">dados do cliente</b></div>
+  <div class="A row on4 rise d3" style="left:1420px;top:460px"><span class="ib s bd"><i data-i="minus"></i></span><b style="font-size:27px">você traz o cliente</b></div>
+  <div class="A row on4 rise d4" style="left:1420px;top:540px"><span class="ib s bd"><i data-i="minus"></i></span><b style="font-size:27px">você cuida de tudo</b></div>
+  <p class="A strip c on5 rise mid" style="top:900px">Os dois juntos = <span class="hl">multicanal</span></p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[6/32 · 1,5 min] Marketplace × loja própria<br><br>FALA: "No marketplace passa muita gente, a plataforma dá confiança e o pagamento e o envio já estão prontos. Em troca você paga comissão, segue as regras e tem concorrente do lado. Na loja própria a marca e a margem são suas e você fica com os dados do cliente, mas é você que traz o cliente e cuida de tudo. Quem vende nos dois é multicanal."<br><br>PASSOS: 1 shopping · 2 prós e contras do marketplace · 3 loja de rua · 4 prós e contras · 5 "os dois juntos = multicanal".<br><br>LEMBRAR: Marketplace: tráfego, confiança, pagamento e envio prontos · Loja própria: marca, margem, dados do cliente · Multicanal pede estoque integrado (ERP + hub) · Fim do Bloco 2: abrir perguntas<br><br>MUDE QUANDO: Depois do selo "multicanal".</aside>
+</section>
+
+<!-- ============ 11 · CADA MARKETPLACE TEM UM PERFIL ============ -->
+
+
+<!-- ============ 12 · LOJA PRÓPRIA: A PLATAFORMA ============ -->
+
+
+<!-- ============ 13 · ERP E HUB ============ -->
+
+
+<!-- ============ 14 · DO ESTOQUE À CASA DO CLIENTE ============ -->
+
+
+<!-- ============ 15 · PAGAMENTO ============ -->
+
+
+<!-- ============ 16 · BLOCO 3 ============ -->
+
+
+<!-- ============ 17 · DOCUMENTOS ============ -->
+<section id="documentos" data-tag="Bloco 3 · 1 de 3">
+  <h2 class="A h" style="left:96px;top:84px">Documentos e formalização</h2>
+  <div class="A row dim" data-cls="|lit" style="left:96px;top:250px"><span class="chk"><i data-i="check"></i></span><div><b style="font-size:38px">CNPJ</b><small style="font-size:24px">o MEI é o caminho mais simples</small></div></div>
+  <div class="A row dim" data-cls="|lit" style="left:980px;top:250px"><span class="chk"><i data-i="check"></i></span><div><b style="font-size:38px">Inscrição estadual</b><small style="font-size:24px">para emitir nota de venda de produto</small></div></div>
+  <div class="A row dim" data-cls="||lit" style="left:96px;top:410px"><span class="chk"><i data-i="check"></i></span><div><b style="font-size:38px">Certificado digital</b><small style="font-size:24px">assina a nota fiscal eletrônica</small></div></div>
+  <div class="A row dim" data-cls="||lit" style="left:980px;top:410px"><span class="chk"><i data-i="check"></i></span><div><b style="font-size:38px">Emissor de nota</b><small style="font-size:24px">pelo ERP ou pelo emissor do estado</small></div></div>
+  <div class="A row dim" data-cls="|||lit" style="left:96px;top:570px"><span class="chk"><i data-i="check"></i></span><div><b style="font-size:38px">Conta bancária PJ</b><small style="font-size:24px">separa o dinheiro da loja do seu</small></div></div>
+  <div class="A row dim" data-cls="|||lit" style="left:980px;top:570px"><span class="chk"><i data-i="check"></i></span><div><b style="font-size:38px">Contador</b><small style="font-size:24px">enquadramento e impostos</small></div></div>
+  <div class="A pn cy on4 scan" style="left:96px;top:770px;width:1728px;height:130px;display:flex;align-items:center;gap:26px;padding:0 36px"><span class="ib"><i data-i="info"></i></span><p style="margin:0;font-size:30px;color:var(--tx)">Alguns marketplaces aceitam CPF para começar; outros só CNPJ. Vai vender com frequência? <span class="hl">Formalize.</span></p></div>
+  <p class="src">Regras de nota e inscrição variam por estado: confirme com um contador</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[7/32 · 2,5 min] Documentos e formalização<br><br>FALA: "Primeiro, o CNPJ: o MEI é o caminho mais simples. Para emitir nota de venda de produto você precisa da inscrição estadual. A nota é eletrônica e é assinada com um certificado digital. Quem emite a nota é o ERP ou o emissor do seu estado. Abra uma conta PJ para não misturar o dinheiro da loja com o seu, e tenha um contador para escolher o enquadramento e calcular os impostos. Dá para começar com CPF em alguns canais, mas quem vai vender com frequência precisa se formalizar."<br><br>PASSOS: Checklist que acende de 2 em 2: CNPJ e inscrição estadual · certificado digital e emissor de nota · conta PJ e contador. Passo 4: "Alguns marketplaces aceitam CPF para começar; outros só CNPJ. Vai vender com frequência? Formalize."<br><br>LEMBRAR: MEI: o mais simples; acima do limite de faturamento, ME no Simples Nacional · Nota fiscal de produto = NF-e · Conta PJ separa o dinheiro · Contador define enquadramento e impostos<br><br>CONFERIR: Quais marketplaces aceitam CPF (o Mercado Livre aceita; Magalu e Casas Bahia costumam exigir CNPJ). Limite anual de faturamento do MEI. Inscrição estadual e certificado variam por estado: em alguns, o MEI emite NF-e sem certificado pelo app Nota Fiscal Fácil.<br><br>MUDE QUANDO: Depois do quadro do CPF.</aside>
+</section>
+
+<!-- ============ 18 · PRODUTO E FORNECEDOR ============ -->
+<section id="produto" data-tag="Bloco 3 · 2 de 3">
+  <h2 class="A h" style="left:96px;top:84px">Produto e fornecedor</h2>
+  <ul class="A say" style="left:96px;top:224px;width:820px">
+    <li data-k="1"><p class="n">01</p><b>Fornecedor com nota fiscal</b><span>prova a origem e o custo do que você vende</span></li>
+    <li data-k="2"><p class="n">02</p><b>Produto permitido</b><span>alguns pedem certificação (ex.: Anatel, Inmetro)</span></li>
+    <li data-k="3"><p class="n">03</p><b>Código de barras (EAN)</b><span>muitos canais pedem; o catálogo usa</span></li>
+    <li data-k="4"><p class="n">04</p><b>Peso e medidas com a embalagem</b><span>são eles que definem o frete</span></li>
+    <li data-k="5"><p class="n">05</p><b>Estoque contado</b><span>só anuncie o que você tem na mão</span></li>
+    <li data-k="6"><p class="n">06</p><b>Custo real por unidade</b><span>produto + frete da compra + embalagem</span></li>
+  </ul>
+  <svg class="A enter" style="left:1150px;top:360px;filter:drop-shadow(0 0 6px rgba(91,75,255,.5))" width="440" height="420" viewBox="0 0 440 420" aria-hidden="true">
+    <g stroke="#5B4BFF" stroke-width="2" stroke-linejoin="round">
+      <path d="M220 40 400 120 220 200 40 120Z" fill="rgba(91,75,255,.08)"/>
+      <path d="M40 120 220 200V370L40 290Z" fill="rgba(91,75,255,.03)"/>
+      <path d="M400 120 220 200V370L400 290Z" fill="rgba(91,75,255,.12)"/>
+      <path d="M130 80 310 160" stroke-opacity=".5"/>
+    </g>
+  </svg>
+  <svg class="A on4" style="left:1150px;top:360px" width="440" height="420" viewBox="0 0 440 420" aria-hidden="true">
+    <g stroke="#C98500" stroke-width="1.5" fill="none">
+      <path d="M14 120V290M6 120h16M6 290h16"/>
+      <path d="M30 316 210 396M26 308l8 16M206 388l8 16"/>
+      <path d="M230 396 410 316M226 388l8 16M406 308l8 16"/>
+    </g>
+  </svg>
+  <div class="A on1 pop" style="left:1000px;top:280px"><span class="tg"><i data-i="receipt"></i>nota de compra</span></div>
+  <div class="A on2 pop" style="left:1440px;top:240px"><span class="tg ok"><i data-i="check"></i>venda permitida</span></div>
+  <div class="A on3 pop" style="left:1630px;top:400px;width:190px;height:150px;background:#fff;border-radius:4px;padding:16px 18px;box-sizing:border-box;text-align:center;box-shadow:0 0 24px rgba(91,75,255,.25)">
+    <svg width="154" height="70" viewBox="0 0 148 70" aria-hidden="true"><g fill="#111"><rect x="0" y="0" width="4" height="70"/><rect x="8" y="0" width="2" height="70"/><rect x="14" y="0" width="6" height="70"/><rect x="24" y="0" width="2" height="70"/><rect x="30" y="0" width="4" height="70"/><rect x="38" y="0" width="2" height="70"/><rect x="44" y="0" width="6" height="70"/><rect x="54" y="0" width="4" height="70"/><rect x="62" y="0" width="2" height="70"/><rect x="68" y="0" width="4" height="70"/><rect x="76" y="0" width="6" height="70"/><rect x="86" y="0" width="2" height="70"/><rect x="92" y="0" width="4" height="70"/><rect x="100" y="0" width="2" height="70"/><rect x="106" y="0" width="6" height="70"/><rect x="116" y="0" width="2" height="70"/><rect x="122" y="0" width="4" height="70"/><rect x="130" y="0" width="2" height="70"/><rect x="136" y="0" width="6" height="70"/><rect x="146" y="0" width="2" height="70"/></g></svg>
+    <p style="font:500 17px var(--mono);color:#111;margin-top:8px;letter-spacing:.12em">EAN-13</p></div>
+  <div class="A on4 pop" style="left:1010px;top:520px"><span class="tg wa">altura</span></div>
+  <div class="A on4 pop d2" style="left:1250px;top:790px"><span class="tg wa">largura × comprimento</span></div>
+  <div class="A on4 pop d3" style="left:1640px;top:640px"><span class="tg wa"><i data-i="weight"></i>peso</span></div>
+  <div class="A on5 pop" style="left:1000px;top:880px"><span class="tg cy"><i data-i="archive"></i>estoque contado</span></div>
+  <div class="A on6 pop" style="left:1440px;top:880px"><span class="tg cy"><i data-i="calc"></i>custo por unidade</span></div>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[8/32 · 2 min] Produto e fornecedor<br><br>FALA: "Sobre o produto: compre de fornecedor com nota fiscal, porque ela prova a origem e o custo. Confira se o produto pode ser vendido; alguns pedem certificação, como Anatel para eletrônicos e Inmetro para brinquedos. Tenha o código de barras, o EAN. Meça e pese o produto já embalado, porque é isso que define o frete. Conte o estoque. E calcule o custo real por unidade: produto, mais o frete da compra, mais a embalagem."<br><br>PASSOS: Lista de 6 passos à esquerda; à direita, uma caixa que ganha etiquetas: 1 nota de compra · 2 venda permitida · 3 código de barras (EAN) · 4 altura, largura × comprimento e peso · 5 estoque contado · 6 custo por unidade.<br><br>LEMBRAR: Sem nota de compra não há como comprovar origem · Peso e medidas errados = frete errado · Custo real entra na conta do preço (Bloco 6)<br><br>CONFERIR: Lista de produtos proibidos ou com restrição no Mercado Livre e quais categorias exigem EAN.<br><br>MUDE QUANDO: Quando a etiqueta de custo aparecer.</aside>
+</section>
+
+<!-- ============ 19 · FOTOS, VÍDEO E TEXTO ============ -->
+<section id="conteudo" data-tag="Bloco 3 · 3 de 3">
+  <h2 class="A h" style="left:96px;top:84px">Fotos, vídeo e texto</h2>
+  <div class="A pf ok on1 pop" style="left:96px;top:236px;width:250px;height:226px"><div class="ph" style="background:#fff"><svg width="58" height="145" viewBox="0 0 80 200"><use href="#garrafa" width="80" height="200" style="color:#B5BFCA"/></svg></div><p>fundo branco</p></div>
+  <div class="A pf on2 pop" style="left:366px;top:236px;width:250px;height:226px"><div class="ph"><svg width="120" height="145" viewBox="0 0 160 200"><use href="#garrafa" x="0" width="80" height="200" style="color:#B5BFCA"/><use href="#garrafa" x="76" y="14" width="74" height="186" style="color:#9AA5B1"/></svg></div><p>outros ângulos</p></div>
+  <div class="A pf on2 pop d1" style="left:636px;top:236px;width:250px;height:226px"><div class="ph"><svg width="150" height="150" viewBox="0 0 150 150"><defs><clipPath id="zoomc"><circle cx="75" cy="75" r="68"/></clipPath></defs><circle cx="75" cy="75" r="68" fill="#fff"/><g clip-path="url(#zoomc)"><use href="#garrafa" x="-45" y="-30" width="240" height="600" style="color:#B5BFCA"/></g><circle cx="75" cy="75" r="68" fill="none" stroke="#5B4BFF" stroke-width="3"/></svg></div><p>detalhes</p></div>
+  <div class="A pf on2 pop d2" style="left:96px;top:486px;width:250px;height:226px"><div class="ph"><svg width="150" height="150" viewBox="0 0 150 150"><use href="#garrafa" x="60" y="6" width="56" height="140" style="color:#B5BFCA"/><path d="M40 8V146M32 8h16M32 146h16" stroke="#E05A2B" stroke-width="2.5" fill="none"/><text x="26" y="82" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" fill="#E05A2B" text-anchor="end" transform="rotate(-90 26 82)">25 cm</text></svg></div><p>medidas</p></div>
+  <div class="A pf on2 pop d3" style="left:366px;top:486px;width:250px;height:226px"><div class="ph" style="background:linear-gradient(180deg,#E6DCCD 0 64%,#B79A78 64%)"><svg width="160" height="150" viewBox="0 0 160 150"><use href="#garrafa" x="36" y="10" width="52" height="130" style="color:#5E7F6C"/><path d="M100 98h34v32a8 8 0 0 1-8 8h-18a8 8 0 0 1-8-8z" fill="#F5F1EA"/><path d="M134 106h8a6 6 0 0 1 0 14h-8" fill="none" stroke="#F5F1EA" stroke-width="4"/></svg></div><p>em uso</p></div>
+  <div class="A pf on2 pop d4" style="left:636px;top:486px;width:250px;height:226px"><div class="ph"><svg width="170" height="150" viewBox="0 0 170 150"><path d="M10 70 60 50 110 70 60 90Z" fill="#E9D3B0"/><path d="M10 70 60 90V146L10 126Z" fill="#D2B68C"/><path d="M110 70 60 90V146L110 126Z" fill="#BE9F73"/><use href="#garrafa" x="112" y="20" width="50" height="125" style="color:#B5BFCA"/></svg></div><p>o que vem na caixa</p></div>
+  <div class="A pn on3 rise" style="left:96px;top:744px;width:790px;height:180px;padding:20px;display:flex;align-items:center;gap:28px">
+    <div style="width:250px;height:140px;border-radius:3px;background:#0F1726;position:relative;flex:none;overflow:hidden">
+      <svg style="position:absolute;left:96px;top:14px" width="44" height="110" viewBox="0 0 80 200"><use href="#garrafa" width="80" height="200" style="color:#8C97A4"/></svg>
+      <span style="position:absolute;left:97px;top:42px;width:56px;height:56px;border-radius:50%;border:1px solid var(--cy);color:var(--cy);display:grid;place-items:center;background:rgba(4,7,13,.6)"><i data-i="play" style="width:26px;height:26px"></i></span>
+      <i style="position:absolute;left:12px;right:12px;bottom:12px;height:3px;background:rgba(255,255,255,.15)"></i><i style="position:absolute;left:12px;width:90px;bottom:12px;height:3px;background:var(--cy)"></i>
+    </div>
+    <div><p class="lb">0:30</p><h3 style="margin-top:6px">Vídeo curto</h3><p>o produto de perto e em uso</p></div>
+  </div>
+  <p class="A lb on4 rise" style="left:980px;top:240px">Texto do anúncio</p>
+  <div class="A nd on4 rise d1" style="left:980px;top:284px;width:844px;height:110px"><span class="ib"><i data-i="search"></i></span><div><b>Título</b><small>as palavras que o cliente digita na busca</small></div></div>
+  <div class="A nd on4 rise d2" style="left:980px;top:410px;width:844px;height:110px"><span class="ib"><i data-i="list"></i></span><div><b>Ficha técnica</b><small>preencha tudo: vira filtro de busca</small></div></div>
+  <div class="A nd on4 rise d3" style="left:980px;top:536px;width:844px;height:110px"><span class="ib"><i data-i="text"></i></span><div><b>Descrição</b><small>uso, medidas, o que vem na caixa, garantia</small></div></div>
+  <div class="A pn wa on5 scan" style="left:980px;top:700px;width:844px;height:150px;display:flex;align-items:center;gap:24px;padding:0 34px"><span class="ib wa"><i data-i="bulb"></i></span><p style="margin:0;font-size:28px;color:var(--tx);line-height:1.3">Celular, luz de janela e fundo branco já resolvem a maioria das fotos.</p></div>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[9/32 · 2 min] Fotos, vídeo e texto<br><br>FALA: "Fotos: a principal com fundo branco, só o produto, sem texto nem logo. Depois, outros ângulos, detalhes, uma foto que mostre as medidas, o produto em uso e o que vem na caixa. Um vídeo curto mostrando o produto de perto ajuda a vender. No texto: título com as palavras que o cliente digita, ficha técnica toda preenchida e descrição com uso, medidas, o que vem e garantia. E não precisa de estúdio: celular, luz de janela e fundo branco resolvem."<br><br>PASSOS: 1 foto principal com fundo branco (contorno verde) · 2 outros ângulos, detalhes, medidas, em uso, o que vem na caixa · 3 vídeo curto · 4 título, ficha técnica e descrição · 5 dica: celular, luz de janela e fundo branco.<br><br>LEMBRAR: Foto principal: fundo branco, sem texto, produto ocupando a maior parte · Ficha técnica vira filtro de busca · Descrição sem telefone ou contato externo · Fim do Bloco 3: abrir perguntas<br><br>CONFERIR: Regras de foto do Mercado Livre (fundo, tamanho mínimo, texto e logo), limite de caracteres do título e se a categoria aceita vídeo.<br><br>MUDE QUANDO: Depois da dica.</aside>
+</section>
+
+<!-- ============ 20 · ESTRUTURA PARA OPERAR ============ -->
+
+
+<!-- ============ 21 · BLOCO 4 ============ -->
+
+
+<!-- ============ 22 · CRIANDO A CONTA ============ -->
+<section id="conta" data-tag="Bloco 4 · Conta">
+  <h2 class="A h" style="left:96px;top:84px">Criando a conta de vendedor</h2>
+  <svg class="A wire" style="left:0;top:0" width="1920" height="1080" aria-hidden="true">
+    <path d="M250 330H1670" stroke="rgba(86,82,122,.18)"/>
+    <path class="draw on2" pathLength="1" d="M290 330H565" stroke="#5B4BFF"/>
+    <path class="draw on3" pathLength="1" d="M645 330H920" stroke="#5B4BFF"/>
+    <path class="draw on4" pathLength="1" d="M1000 330H1275" stroke="#5B4BFF"/>
+    <path class="draw on5" pathLength="1" d="M1355 330H1630" stroke="#12A383"/>
+  </svg>
+  <span class="A nb l on1 pop" style="left:210px;top:290px">01</span>
+  <span class="A nb l on2 pop" style="left:565px;top:290px">02</span>
+  <span class="A nb l on3 pop" style="left:920px;top:290px">03</span>
+  <span class="A nb l on4 pop" style="left:1275px;top:290px">04</span>
+  <span class="A nb l ok on5 pop" style="left:1630px;top:290px">05</span>
+  <div class="A pn on1 rise d2" style="left:90px;top:420px;width:320px;height:320px;text-align:center"><span class="ib l" style="margin:6px auto 0"><i data-i="id"></i></span><h3 style="margin-top:22px">Criar a conta</h3><p>CPF ou CNPJ, e-mail e celular</p></div>
+  <div class="A pn on2 rise d2" style="left:445px;top:420px;width:320px;height:320px;text-align:center"><span class="ib l" style="margin:6px auto 0"><i data-i="receipt"></i></span><h3 style="margin-top:22px">Dados fiscais</h3><p>CNPJ, inscrição estadual e endereço</p></div>
+  <div class="A pn on3 rise d2" style="left:800px;top:420px;width:320px;height:320px;text-align:center"><span class="ib l" style="margin:6px auto 0"><i data-i="bank"></i></span><h3 style="margin-top:22px">Mercado Pago</h3><p>é onde o dinheiro das vendas cai</p></div>
+  <div class="A pn on4 rise d2" style="left:1155px;top:420px;width:320px;height:320px;text-align:center"><span class="ib l" style="margin:6px auto 0"><i data-i="truck"></i></span><h3 style="margin-top:22px">Envios</h3><p>endereço de despacho e forma de envio</p></div>
+  <div class="A pn ok on5 rise d2" style="left:1510px;top:420px;width:320px;height:320px;text-align:center"><span class="ib l ok" style="margin:6px auto 0"><i data-i="send"></i></span><h3 style="margin-top:22px">1º anúncio</h3><p>categoria, fotos, título, preço e estoque</p></div>
+  <p class="A strip c on5 rise d5 mid" style="top:830px">Só publique quando os passos <span class="hl">1 a 4</span> estiverem prontos.</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[10/32 · 2 min] Criando a conta de vendedor<br><br>FALA: "Passo 1: criar a conta com CPF ou CNPJ, e-mail e celular. Passo 2: dados fiscais e endereço. Passo 3: o Mercado Pago, que é onde o dinheiro cai. Passo 4: o endereço de despacho e a forma de envio. Passo 5: o primeiro anúncio, com categoria, fotos, título, preço e estoque. Publique só quando os quatro primeiros estiverem prontos."<br><br>PASSOS: Linha com 5 passos, um por vez: criar a conta · dados fiscais · Mercado Pago · envios · 1º anúncio + "só publique quando os passos 1 a 4 estiverem prontos".<br><br>LEMBRAR: Mercado Pago = conta onde caem as vendas · Envio configurado antes da primeira venda<br><br>CONFERIR: Ordem atual das telas de cadastro (muda com frequência).<br><br>MUDE QUANDO: Depois da frase final.</aside>
+</section>
+
+<!-- ============ 23 · CLÁSSICO OU PREMIUM ============ -->
+<section id="tarifas" data-tag="Bloco 4 · Tarifas">
+  <h2 class="A h" style="left:96px;top:84px">Clássico ou Premium?</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Anunciar é grátis. A tarifa vem quando você vende.</p>
+  <div class="A pn on1 slideL" style="left:96px;top:260px;width:820px;height:350px;padding:30px 40px">
+    <p class="lb">Tipo de anúncio</p><h3 style="font-size:56px;margin:10px 0 22px">Clássico</h3>
+    <div class="spec"><span>Tarifa</span><b>menor</b></div>
+    <div class="spec"><span>Parcela sem juros</span><b class="hlb">não</b></div>
+    <div class="spec"><span>Destaque</span><b>padrão</b></div>
+  </div>
+  <div class="A pn cy on2 slideR" style="left:1004px;top:260px;width:820px;height:350px;padding:30px 40px">
+    <p class="lb" style="color:var(--cy)">Tipo de anúncio</p><h3 style="font-size:56px;margin:10px 0 22px" class="hl">Premium</h3>
+    <div class="spec"><span>Tarifa</span><b>maior</b></div>
+    <div class="spec"><span>Parcela sem juros</span><b class="hlo">sim</b></div>
+    <div class="spec"><span>Destaque</span><b>maior</b></div>
+  </div>
+  <p class="A lb on3 rise" style="left:96px;top:690px">A conta que vem antes do anúncio</p>
+  <div class="A on3 rise d2" style="left:96px;top:736px;display:flex;align-items:center;gap:16px">
+    <span class="tg l cy">Preço</span><span class="mono op">−</span><span class="tg l">Tarifa</span><span class="mono op">−</span><span class="tg l">Envio</span><span class="mono op">−</span><span class="tg l">Imposto</span><span class="mono op">−</span><span class="tg l">Custo</span><span class="mono op">=</span><span class="tg l ok">Sobra</span>
+  </div>
+  <p class="src">A porcentagem de cada tipo varia por categoria e muda com frequência: confira no simulador de custos do Mercado Livre.</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[11/32 · 2 min] Clássico ou Premium?<br><br>FALA: "Anunciar não custa nada; você paga quando vende. No Clássico a tarifa é menor; no Premium é maior, mas o cliente parcela sem juros e o anúncio aparece mais. Antes de anunciar, faça esta conta: preço menos tarifa, menos envio, menos imposto, menos custo. O que sobra é o seu lucro. O simulador de custos do Mercado Livre faz essa conta por categoria."<br><br>PASSOS: 1 Clássico: tarifa menor, sem parcelamento sem juros · 2 Premium: tarifa maior, parcela sem juros, mais destaque · 3 a conta: preço − tarifa − envio − imposto − custo = sobra.<br><br>LEMBRAR: Abrir o simulador de custos ao vivo, se der · A tarifa varia por categoria · Produto barato tem um custo extra por unidade<br><br>CONFERIR: Percentuais: o briefing traz Clássico 10% a 14% e Premium 15% a 19% conforme a categoria (Premium 15–19% confirmado por fontes de 2026). Custo extra por unidade abaixo de R$ 79: as fontes divergem (desde março de 2026 por peso e faixa de preço, ou só no Flex/envio próprio). Só fale número depois de checar.<br><br>MUDE QUANDO: Depois de mostrar a conta.</aside>
+</section>
+
+<!-- ============ 24 · A ANATOMIA DE UM BOM ANÚNCIO ============ -->
+<section id="anuncio" data-tag="Bloco 4 · Anúncio">
+  <p class="selo">simulação</p>
+  <h2 class="A h" style="left:96px;top:84px">A anatomia de um bom anúncio</h2>
+  <ul class="A say" style="left:96px;top:226px;width:620px">
+    <li data-k="1"><p class="n">01</p><b>Título</b><span>o que é + marca + modelo + diferencial</span></li>
+    <li data-k="2"><p class="n">02</p><b>Fotos</b><span>fundo branco na principal; várias</span></li>
+    <li data-k="3"><p class="n">03</p><b>Ficha técnica</b><span>preencha tudo: vira filtro de busca</span></li>
+    <li data-k="4"><p class="n">04</p><b>Variações</b><span>cores e tamanhos no mesmo anúncio</span></li>
+    <li data-k="5"><p class="n">05</p><b>Descrição</b><span>benefícios, medidas, garantia</span></li>
+    <li data-k="6"><p class="n">06</p><b>Preço, estoque e envio</b><span>estoque real e Mercado Envios</span></li>
+  </ul>
+  <div class="A tour" style="left:760px;top:206px;width:1064px;height:790px"
+       data-cam="0,0,1600,1100|830,170,740,180|20,150,800,620|20,780,780,310|830,480,740,130|800,780,790,310|830,360,740,400|0,0,1600,1100">
+    <div class="stage" data-w="1600" data-h="1100">
+      <svg width="1600" height="1100" viewBox="0 0 1600 1100" aria-hidden="true" font-family="Plus Jakarta Sans, Arial">
+        <rect width="1600" height="1100" fill="#EDEDED"/>
+        <rect width="1600" height="100" fill="#FFF159"/>
+        <use href="#ml-emb" x="40" y="24" width="74" height="52"/>
+        <text x="124" y="48" font-size="23" font-weight="800" fill="#2D3277">mercado</text><text x="124" y="73" font-size="23" font-weight="800" fill="#2D3277">livre</text>
+        <rect x="300" y="26" width="760" height="48" rx="3" fill="#fff"/>
+        <text x="322" y="58" font-size="20" fill="#9A9A9A">garrafa térmica 500ml</text>
+        <g fill="none" stroke="#666" stroke-width="2.5"><circle cx="1026" cy="48" r="9"/><path d="M1033 55l8 8"/></g>
+        <path d="M1062 30v40" stroke="#E6E6E6" stroke-width="2"/>
+        <text x="1120" y="56" font-size="17" fill="#333">Crie a sua conta</text><text x="1290" y="56" font-size="17" fill="#333">Entre</text><text x="1370" y="56" font-size="17" fill="#333">Compras</text>
+        <g fill="none" stroke="#333" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1494 38h6l5 22h22l5-16h-30"/><circle cx="1510" cy="66" r="2.6"/><circle cx="1526" cy="66" r="2.6"/></g>
+        <text x="40" y="132" font-size="16" fill="#3483FA">Casa, Móveis e Decoração  ›  Cozinha  ›  Garrafas Térmicas</text>
+        <rect x="20" y="150" width="1560" height="620" rx="6" fill="#fff"/>
+        <g fill="#fff" stroke="#E2E2E2" stroke-width="1.5">
+          <rect x="40" y="172" width="70" height="70" rx="4" stroke="#3483FA" stroke-width="2.5"/><rect x="40" y="254" width="70" height="70" rx="4"/><rect x="40" y="336" width="70" height="70" rx="4"/>
+          <rect x="40" y="418" width="70" height="70" rx="4"/><rect x="40" y="500" width="70" height="70" rx="4"/><rect x="40" y="582" width="70" height="70" rx="4"/>
+        </g>
+        <use href="#garrafa" x="63" y="180" width="24" height="56" style="color:#B5BFCA"/><use href="#garrafa" x="63" y="262" width="24" height="56" style="color:#9AA5B1"/>
+        <use href="#garrafa" x="63" y="344" width="24" height="56" style="color:#3B4048"/><use href="#garrafa" x="63" y="426" width="24" height="56" style="color:#5E7F6C"/>
+        <use href="#garrafa" x="63" y="508" width="24" height="56" style="color:#B5BFCA"/><use href="#garrafa" x="63" y="590" width="24" height="56" style="color:#B5BFCA"/>
+        <use href="#garrafa" x="372" y="200" width="200" height="500" style="color:#B5BFCA"/>
+        <text x="850" y="196" font-size="16" fill="#999">Novo  |  150 vendidos</text>
+        <text x="850" y="246" font-size="32" font-weight="600" fill="#333">Garrafa Térmica Inox 500 ml Parede</text>
+        <text x="850" y="286" font-size="32" font-weight="600" fill="#333">Dupla Quente e Frio</text>
+        <text x="850" y="328" font-size="18" fill="#666">4,8</text><text x="884" y="329" font-size="20" fill="#3483FA" letter-spacing="2">★★★★★</text><text x="1010" y="328" font-size="18" fill="#666">(312)</text>
+        <text x="850" y="412" font-size="58" fill="#333">R$ 79</text><text x="1028" y="384" font-size="26" fill="#333">90</text>
+        <text x="850" y="450" font-size="20" fill="#00A650">em 6x R$ 13,32 sem juros</text>
+        <text x="850" y="480" font-size="16" fill="#3483FA">Ver os meios de pagamento</text>
+        <text x="850" y="522" font-size="18" fill="#333">Cor: <tspan font-weight="700">Inox</tspan></text>
+        <rect x="850" y="536" width="54" height="54" rx="5" fill="#fff" stroke="#3483FA" stroke-width="2.5"/><use href="#garrafa" x="866" y="540" width="22" height="46" style="color:#B5BFCA"/>
+        <rect x="914" y="536" width="54" height="54" rx="5" fill="#fff" stroke="#DDD" stroke-width="1.5"/><use href="#garrafa" x="930" y="540" width="22" height="46" style="color:#3B4048"/>
+        <rect x="978" y="536" width="54" height="54" rx="5" fill="#fff" stroke="#DDD" stroke-width="1.5"/><use href="#garrafa" x="994" y="540" width="22" height="46" style="color:#5E7F6C"/>
+        <text x="1150" y="522" font-size="18" fill="#333">Capacidade: <tspan font-weight="700">500 ml</tspan></text>
+        <rect x="1150" y="536" width="120" height="54" rx="5" fill="#fff" stroke="#3483FA" stroke-width="2.5"/><text x="1210" y="570" text-anchor="middle" font-size="19" fill="#333">500 ml</text>
+        <rect x="1282" y="536" width="120" height="54" rx="5" fill="#fff" stroke="#DDD" stroke-width="1.5"/><text x="1342" y="570" text-anchor="middle" font-size="19" fill="#333">750 ml</text>
+        <text x="850" y="630" font-size="20" font-weight="700" fill="#00A650">Frete grátis</text><text x="976" y="630" font-size="20" fill="#00A650">· Chega amanhã</text>
+        <text x="850" y="660" font-size="18" font-weight="700" fill="#333">Estoque disponível</text>
+        <text x="1032" y="660" font-size="17" fill="#666">Quantidade: 1 unidade (10 disponíveis)</text>
+        <rect x="850" y="686" width="330" height="54" rx="6" fill="#3483FA"/><text x="1015" y="720" text-anchor="middle" font-size="20" font-weight="600" fill="#fff">Comprar agora</text>
+        <rect x="1196" y="686" width="330" height="54" rx="6" fill="#E3EDFB"/><text x="1361" y="720" text-anchor="middle" font-size="20" font-weight="600" fill="#3483FA">Adicionar ao carrinho</text>
+        <rect x="20" y="790" width="770" height="290" rx="6" fill="#fff"/>
+        <text x="50" y="842" font-size="24" font-weight="600" fill="#333">Características do produto</text>
+        <g font-size="19"><rect x="50" y="864" width="710" height="46" fill="#F5F5F5"/><text x="70" y="894" font-weight="600" fill="#333">Marca</text><text x="360" y="894" fill="#333">a sua marca</text>
+          <text x="70" y="940" font-weight="600" fill="#333">Material</text><text x="360" y="940" fill="#333">Aço inox</text>
+          <rect x="50" y="956" width="710" height="46" fill="#F5F5F5"/><text x="70" y="986" font-weight="600" fill="#333">Capacidade</text><text x="360" y="986" fill="#333">500 ml</text>
+          <text x="70" y="1032" font-weight="600" fill="#333">Parede</text><text x="360" y="1032" fill="#333">Dupla</text></g>
+        <rect x="810" y="790" width="770" height="290" rx="6" fill="#fff"/>
+        <text x="840" y="842" font-size="24" font-weight="600" fill="#333">Descrição</text>
+        <g font-size="19" fill="#666"><text x="840" y="888">Garrafa de aço inox com parede dupla.</text><text x="840" y="922">Mantém a bebida quente ou gelada.</text>
+          <text x="840" y="956">Medidas: 25 × 7 cm. Vem: 1 garrafa.</text><text x="840" y="990">Garantia de 90 dias.</text></g>
+        <rect x="840" y="1014" width="520" height="10" rx="5" fill="#EEE"/><rect x="840" y="1036" width="380" height="10" rx="5" fill="#EEE"/>
+      </svg>
+    </div>
+    <div class="spot" data-spot="-|840,212,720,92|30,160,780,600|30,800,750,270|840,500,700,100|820,800,750,270|840,368,720,384|-"></div>
+  </div>
+  <p class="src">Página simulada no estilo do Mercado Livre, valores de exemplo</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[12/32 · 2,5 min] A anatomia de um bom anúncio<br><br>FALA: "Título: o que é, marca, modelo e o diferencial, do jeito que o cliente pesquisa. Fotos: a principal com fundo branco, e várias. Ficha técnica completa, porque vira filtro de busca. Variações: cores e tamanhos no mesmo anúncio. Descrição com benefícios, medidas e garantia. E preço, estoque real e Mercado Envios."<br><br>PASSOS: Página de produto simulada no estilo do Mercado Livre; a câmera dá zoom em cada parte e a lista à esquerda acumula: 1 título · 2 fotos · 3 ficha técnica · 4 variações · 5 descrição · 6 preço, estoque e envio · 7 volta à tela inteira.<br><br>LEMBRAR: Título sem "promoção", "oferta" ou sinais · Exemplo: Garrafa Térmica Inox 500 ml Parede Dupla Quente e Frio · Descrição sem telefone ou contato de fora · Fim do Bloco 4: abrir perguntas<br><br>CONFERIR: Limite atual de caracteres do título e se a categoria usa catálogo.<br><br>MUDE QUANDO: Quando a câmera voltar para a tela inteira.</aside>
+</section>
+
+<!-- ============ CLIPS ============ -->
+<section id="clips" data-tag="Bloco 4 · Vídeo">
+  <p class="selo">simulação</p>
+  <h2 class="A h" style="left:96px;top:84px">Clips: vídeo curto no anúncio</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Vídeo em pé que mostra o produto de verdade: tamanho, uso e detalhe.</p>
+  <div class="A fone enter" style="left:150px;top:250px;width:340px;height:650px;animation-delay:.2s">
+    <div class="tela">
+      <i class="prog"></i>
+      <p class="lb" style="position:absolute;left:24px;top:34px;color:#fff">Clips</p>
+      <svg style="position:absolute;left:98px;top:120px" width="120" height="300" viewBox="0 0 80 200"><use href="#garrafa" width="80" height="200" style="color:#B5BFCA"/></svg>
+      <div style="position:absolute;right:18px;top:250px;display:flex;flex-direction:column;gap:26px;color:#fff"><i data-i="star" style="width:30px;height:30px"></i><i data-i="send" style="width:30px;height:30px"></i><i data-i="cart" style="width:30px;height:30px"></i></div>
+      <div style="position:absolute;left:14px;right:14px;bottom:26px;background:#fff;border-radius:8px;padding:12px 16px;color:#333">
+        <p style="font-size:16px;line-height:1.25">Garrafa Térmica Inox 500 ml</p><p style="font-size:24px;margin-top:2px">R$ 79<sup style="font-size:12px">90</sup></p>
+      </div>
+    </div>
+  </div>
+  <div class="A pn on1 rise" style="left:600px;top:250px;width:1224px;height:180px;display:flex;align-items:center;gap:36px">
+    <div class="hd" style="width:330px;flex:none"><span class="ib"><i data-i="grid"></i></span><h3>Onde aparece</h3></div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px"><span class="tg l">feed do app</span><span class="tg l">página do anúncio</span><span class="tg l">aba Clips</span><span class="tg l">Mercado Play</span></div>
+  </div>
+  <div class="A pn on2 rise" style="left:600px;top:460px;width:1224px;height:180px;display:flex;align-items:center;gap:36px">
+    <div class="hd" style="width:330px;flex:none"><span class="ib"><i data-i="play"></i></span><h3>Como gravar</h3></div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px"><span class="tg l">em pé (9:16)</span><span class="tg l">curto</span><span class="tg l">produto em uso</span><span class="tg l">celular serve</span></div>
+  </div>
+  <div class="A pn cy on3 rise" style="left:600px;top:670px;width:1224px;height:180px;display:flex;align-items:center;gap:36px">
+    <div class="hd" style="width:330px;flex:none"><span class="ib"><i data-i="bolt"></i></span><h3>Por que vende mais</h3></div>
+    <p style="margin:0;font-size:27px;color:var(--tx)">Aparece em mais lugares e tira a dúvida que a foto deixa: <span class="hl">mais visitas e mais vendas.</span></p>
+  </div>
+  <p class="src">Formato, duração e onde o clip aparece: conferir no app do Mercado Livre</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[13/32 · 1,5 min] Clips: vídeo curto no anúncio<br><br>FALA: "Além das fotos, o Mercado Livre aceita o Clip: um vídeo curto, em pé, do produto. Ele aparece no feed do aplicativo, na página do anúncio, numa aba só de Clips e no Mercado Play. Grave com o celular, em pé, mostrando o produto em uso, o tamanho na mão e os detalhes. O vídeo tira a dúvida que a foto deixa e o anúncio aparece em mais lugares: mais visitas e mais vendas."<br><br>PASSOS: Celular com um clip da garrafa. 1 onde aparece: feed do app, página do anúncio, aba Clips, Mercado Play · 2 como gravar: em pé (9:16), curto, produto em uso, celular serve · 3 por que vende mais: mais visitas e mais vendas.<br><br>LEMBRAR: Em pé, curto, produto em uso, sem contato externo · Grave primeiro os mais vendidos · Fale "vende mais" sem número, a não ser que confirme a fonte<br><br>CONFERIR: Formato e duração aceitos (guias citam até 60 s, 9:16) e onde o clip aparece. O número "3 a 4 vezes mais vendas" não tem fonte oficial: blogs citam 2× vendas e 5× visitas (Ecommerce na Prática), e o Mercado Ads diz que anúncios em vídeo geram até 2× mais vendas (Meio &amp; Mensagem). Sem confirmação, fale sem número.<br><br>MUDE QUANDO: Depois do painel "por que vende mais".</aside>
+</section>
+
+<!-- ============ 25 · ANÚNCIO COMPLETO APARECE MAIS ============ -->
+
+
+<!-- ============ 26 · RESUMO DO BLOCO 4 ============ -->
+
+
+<!-- ============ 27 · BLOCO 5 · DEPOIS DA VENDA ============ -->
+
+
+<!-- ============ 28 · O CAMINHO DE UM PEDIDO ============ -->
+<section id="fluxo" data-tag="Bloco 5 · Pedido">
+  <h2 class="A h" style="left:96px;top:84px">O caminho de um pedido</h2>
+  <div class="A on2 rise d3" style="left:96px;top:192px"><span class="tg ok"><span class="dot"></span>de 1 a 5: depende de você</span></div>
+  <div class="A pn on1 rise" style="left:96px;top:246px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--cy)">01</span><span class="ib s"><i data-i="card"></i></span></div><h3 style="font-size:28px;margin-top:16px">Venda aprovada</h3><p style="font-size:20px">pagamento confirmado</p></div>
+  <div class="A pn on1 rise d2" style="left:446px;top:246px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--cy)">02</span><span class="ib s"><i data-i="receipt"></i></span></div><h3 style="font-size:28px;margin-top:16px">Nota fiscal</h3><p style="font-size:20px">emitida pelo ERP ou emissor</p></div>
+  <div class="A pn on1 rise d4" style="left:796px;top:246px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--cy)">03</span><span class="ib s"><i data-i="tag"></i></span></div><h3 style="font-size:28px;margin-top:16px">Etiqueta</h3><p style="font-size:20px">gerada pelo marketplace</p></div>
+  <div class="A pn on2 rise" style="left:1146px;top:246px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--cy)">04</span><span class="ib s"><i data-i="pack"></i></span></div><h3 style="font-size:28px;margin-top:16px">Embalar</h3><p style="font-size:20px">protegido e bem fechado</p></div>
+  <div class="A pn on2 rise d2" style="left:1496px;top:246px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--cy)">05</span><span class="ib s"><i data-i="clock"></i></span></div><h3 style="font-size:28px;margin-top:16px">Despachar</h3><p style="font-size:20px">antes do horário de corte</p></div>
+  <div class="A on4 rise d3" style="left:96px;top:500px"><span class="tg cy"><span class="dot"></span>de 6 a 9: você acompanha</span></div>
+  <div class="A pn mute on3 rise" style="left:96px;top:554px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--tx3)">06</span><span class="ib s"><i data-i="truck"></i></span></div><h3 style="font-size:28px;margin-top:16px">Em trânsito</h3><p style="font-size:20px">acompanhe o rastreio</p></div>
+  <div class="A pn mute on3 rise d2" style="left:446px;top:554px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--tx3)">07</span><span class="ib s"><i data-i="home"></i></span></div><h3 style="font-size:28px;margin-top:16px">Entregue</h3><p style="font-size:20px">o cliente recebe</p></div>
+  <div class="A pn mute on4 rise" style="left:796px;top:554px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--tx3)">08</span><span class="ib s"><i data-i="wallet"></i></span></div><h3 style="font-size:28px;margin-top:16px">Dinheiro liberado</h3><p style="font-size:20px">cai na conta do canal</p></div>
+  <div class="A pn mute on4 rise d2" style="left:1146px;top:554px;width:320px;height:214px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;color:var(--tx3)">09</span><span class="ib s"><i data-i="star"></i></span></div><h3 style="font-size:28px;margin-top:16px">Avaliação</h3><p style="font-size:20px">nota do produto e sua</p></div>
+  <p class="A strip c on5 rise mid" style="top:850px">De 1 a 5 é com você: <span class="hlb">é ali que a reputação se ganha ou se perde.</span></p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[14/32 · 2 min] O caminho de um pedido<br><br>FALA: "Todo pedido passa por nove etapas. Venda aprovada, nota fiscal, etiqueta, embalar e despachar antes do horário de corte: essas cinco são com você. Depois vêm em trânsito, entregue, dinheiro liberado e avaliação: essas você acompanha. É nas cinco primeiras que a reputação se ganha ou se perde."<br><br>PASSOS: 1 venda aprovada, nota fiscal, etiqueta · 2 embalar, despachar + "de 1 a 5: depende de você" · 3 em trânsito, entregue · 4 dinheiro liberado, avaliação + "de 6 a 9: você acompanha" · 5 frase final.<br><br>LEMBRAR: A etiqueta é gerada pelo marketplace · Horário de corte = limite do dia para despachar · Acompanhar o rastreio e responder o cliente<br><br>CONFERIR: Em que momento a nota precisa ser emitida em cada forma de envio (no Full, regras próprias).<br><br>MUDE QUANDO: Quando a frase final aparecer.</aside>
+</section>
+
+<!-- ============ 29 · FORMAS DE ENVIO ============ -->
+<section id="modalidades" data-tag="Bloco 5 · Envio">
+  <h2 class="A h" style="left:96px;top:84px">Formas de envio no Mercado Livre</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Você escolhe quem guarda e quem entrega.</p>
+  <div class="A pn on1 scan" style="left:96px;top:256px;width:400px;height:540px"><span class="ib l"><i data-i="pin"></i></span><h3 style="font-size:42px;margin-top:24px">Agência</h3><p>Você embala e leva até um ponto de despacho (ou aos Correios).</p>
+    <div class="ft"><div class="spec"><span>Guarda</span><b>você</b></div><div class="spec"><span>Despacho</span><b>você leva</b></div></div></div>
+  <div class="A pn on2 scan" style="left:538px;top:256px;width:400px;height:540px"><span class="ib l"><i data-i="truck"></i></span><h3 style="font-size:42px;margin-top:24px">Coleta</h3><p>O Mercado Livre busca na sua porta, em horário combinado.</p>
+    <div class="ft"><div class="spec"><span>Guarda</span><b>você</b></div><div class="spec"><span>Despacho</span><b class="hl">eles buscam</b></div></div></div>
+  <div class="A pn on3 scan" style="left:980px;top:256px;width:400px;height:540px"><span class="ib l"><i data-i="moto"></i></span><h3 style="font-size:42px;margin-top:24px">Flex</h3><p>Você ou um motoboy entrega no mesmo dia ou no seguinte, na sua região.</p>
+    <div class="ft"><div class="spec"><span>Guarda</span><b>você</b></div><div class="spec"><span>Entrega</span><b class="hlo">rápido na região</b></div></div></div>
+  <div class="A pn cy on4 scan" style="left:1422px;top:256px;width:400px;height:540px"><span class="ib l"><i data-i="factory"></i></span><h3 style="font-size:42px;margin-top:24px">Full</h3><p>Seu estoque fica no centro do Mercado Livre: ele separa, embala e entrega.</p>
+    <div class="ft"><div class="spec"><span>Guarda</span><b class="hl">eles guardam</b></div><div class="spec"><span>Entrega</span><b class="hl">eles entregam</b></div></div></div>
+  <p class="A strip c on4 rise d6 mid" style="top:870px">Comece com agência ou coleta. <span class="hl">Flex e Full quando houver volume.</span></p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[15/32 · 2 min] Formas de envio no Mercado Livre<br><br>FALA: "Na agência, você embala e leva até um ponto de despacho. Na coleta, o Mercado Livre busca na sua porta. No Flex, você ou um motoboy entrega no mesmo dia na sua região. No Full, seu estoque fica no centro de distribuição deles, que separam, embalam e entregam. Quanto mais rápido o envio, mais o anúncio aparece. Comece com agência ou coleta."<br><br>PASSOS: 4 painéis, um por passo, com quem guarda e quem entrega: agência · coleta · Flex · Full + "comece com agência ou coleta".<br><br>LEMBRAR: Envio rápido = mais exposição e mais venda · Flex e Full quando houver volume<br><br>CONFERIR: Requisitos de cada forma (volume mínimo da coleta, região do Flex, regras do Full).<br><br>MUDE QUANDO: Depois da frase final.</aside>
+</section>
+
+<!-- ============ FULL ============ -->
+<section id="full" data-tag="Bloco 5 · Full">
+  <h2 class="A h" style="left:96px;top:84px">Full: por que o Mercado Livre prioriza</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Você manda o estoque. O Mercado Livre guarda, embala e entrega.</p>
+  <svg class="A wire" style="left:0;top:0" width="1920" height="1080" aria-hidden="true">
+    <path class="draw on1 d1" pathLength="1" d="M426 310H562" stroke="#5B4BFF"/>
+    <path class="draw on1 d3" pathLength="1" d="M892 310H1028" stroke="#5B4BFF"/>
+    <path class="draw on1 d5" pathLength="1" d="M1358 310H1494" stroke="#5B4BFF"/>
+  </svg>
+  <div class="A pn on1 rise" style="left:96px;top:250px;width:330px;height:120px;display:flex;align-items:center;gap:18px;padding:0 24px"><span class="ib"><i data-i="box"></i></span><h3 style="font-size:26px">Seu estoque</h3></div>
+  <div class="A pn on1 rise d2" style="left:562px;top:250px;width:330px;height:120px;display:flex;align-items:center;gap:18px;padding:0 24px"><span class="ib"><i data-i="warehouse"></i></span><h3 style="font-size:26px">Centro do Mercado Livre</h3></div>
+  <div class="A pn on1 rise d4" style="left:1028px;top:250px;width:330px;height:120px;display:flex;align-items:center;gap:18px;padding:0 24px"><span class="ib"><i data-i="pack"></i></span><h3 style="font-size:26px">Separa e embala</h3></div>
+  <div class="A pn cy on1 rise d6" style="left:1494px;top:250px;width:330px;height:120px;display:flex;align-items:center;gap:18px;padding:0 24px"><span class="ib"><i data-i="home"></i></span><h3 style="font-size:26px">Entrega rápida</h3></div>
+  <p class="A lb on2 rise" style="left:96px;top:404px;color:var(--cy)">Por que vende mais</p>
+  <div class="A pn on2 rise " style="left:96px;top:440px;width:408px;height:230px"><span class="ib"><i data-i="tag"></i></span><h3 style="font-size:28px;margin-top:18px">Selo Full</h3><p>na busca e no anúncio: o cliente reconhece</p></div>
+  <div class="A pn on2 rise d2" style="left:536px;top:440px;width:408px;height:230px"><span class="ib"><i data-i="bolt"></i></span><h3 style="font-size:28px;margin-top:18px">Entrega mais rápida</h3><p>e o Mercado Livre favorece quem entrega rápido</p></div>
+  <div class="A pn on2 rise d4" style="left:976px;top:440px;width:408px;height:230px"><span class="ib"><i data-i="search"></i></span><h3 style="font-size:28px;margin-top:18px">Filtro Full</h3><p>o cliente filtra só o que chega rápido</p></div>
+  <div class="A pn on2 rise d6" style="left:1416px;top:440px;width:408px;height:230px"><span class="ib"><i data-i="shield"></i></span><h3 style="font-size:28px;margin-top:18px">Entrega por conta deles</h3><p>menos risco de atraso pesar na sua reputação</p></div>
+  <div class="A pn wa on3 rise" style="left:96px;top:706px;width:1728px;height:120px;display:flex;align-items:center;gap:30px;padding:0 30px">
+    <div class="hd" style="width:330px;flex:none"><span class="ib wa"><i data-i="calc"></i></span><h3 style="font-size:28px">O que custa</h3></div>
+    <span class="tg wa l">armazenagem</span><span class="tg wa l">envio até o centro</span><span class="tg wa l">estoque parado custa mais</span>
+  </div>
+  <p class="A strip on3 rise d4" style="left:96px;top:866px;width:1728px">Full vale para o que gira: <span class="hl">comece pelos mais vendidos.</span></p>
+  <p class="src">Custos do Full e quais atrasos contam na reputação: conferir na Central de Vendedores</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[16/32 · 2 min] Full: por que o Mercado Livre prioriza<br><br>FALA: "No Full você manda uma parte do estoque para o centro de distribuição do Mercado Livre. Quando vende, eles separam, embalam e entregam, muitas vezes no mesmo dia ou no seguinte. Por isso o Full vende mais: o anúncio ganha o selo Full, o cliente pode filtrar só o que chega rápido e o Mercado Livre favorece quem entrega rápido. E a entrega fica por conta deles. Mas tem custo: armazenagem, o envio até o centro, e produto parado lá fica caro. Comece pelos mais vendidos."<br><br>PASSOS: 1 o caminho: seu estoque → centro do Mercado Livre → separa e embala → entrega rápida · 2 por que vende mais: selo Full, entrega mais rápida, filtro Full, entrega por conta do Mercado Livre · 3 o que custa (armazenagem, envio até o centro, estoque parado) + "Full vale para o que gira".<br><br>LEMBRAR: Selo Full + filtro + entrega rápida = mais exposição e mais conversão · Mande só o que gira · Estoque parado no Full custa mais com o tempo<br><br>CONFERIR: Tarifas de armazenagem e de estoque antigo, requisitos para entrar no Full e se atrasos e cancelamentos do Full contam na sua reputação.<br><br>MUDE QUANDO: Depois da frase "Full vale para o que gira".</aside>
+</section>
+
+<!-- ============ 30 · DESPACHAR NO PRAZO ============ -->
+<section id="prazo" data-tag="Bloco 5 · Prazo">
+  <h2 class="A h" style="left:96px;top:84px">Despachar no prazo</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Perder o prazo é atraso, mesmo que o pacote chegue.</p>
+  <svg class="A enter" style="left:110px;top:280px;filter:drop-shadow(0 0 6px rgba(91,75,255,.4))" width="380" height="380" viewBox="0 0 380 380" aria-hidden="true">
+    <circle cx="190" cy="190" r="176" fill="rgba(255,255,255,.96)" stroke="rgba(86,82,122,.3)" stroke-width="1.5"/>
+    <circle cx="190" cy="190" r="150" fill="none" stroke="rgba(86,82,122,.12)" stroke-width="14"/>
+    <path d="M190 40A150 150 0 1 1 40 190" fill="none" stroke="#5B4BFF" stroke-width="14"/>
+    <path d="M40 190A150 150 0 0 1 190 40" fill="none" stroke="#E5533D" stroke-width="14" stroke-opacity=".85"/>
+    <g class="gira"><path d="M190 190 190 62" stroke="#1E1B3A" stroke-width="3" stroke-linecap="round"/></g>
+    <circle cx="190" cy="190" r="7" fill="#1E1B3A"/>
+    <text x="190" y="252" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="18" letter-spacing="4" fill="#56527A">PRAZO</text>
+  </svg>
+  <p class="A enter" style="left:90px;top:686px;width:420px;text-align:center;font-size:26px;line-height:1.3">prazo para despachar<br><span style="color:var(--tx2);font-size:22px">cada venda tem o seu</span></p>
+  <div class="A pn on1 rise" style="left:560px;top:280px;width:290px;height:230px"><p class="lb">Passo 1</p><span class="ib" style="margin-top:14px"><i data-i="printer"></i></span><h3 style="font-size:26px;margin-top:14px">Imprimir a etiqueta</h3></div>
+  <div class="A pn on2 rise" style="left:872px;top:280px;width:290px;height:230px"><p class="lb">Passo 2</p><span class="ib" style="margin-top:14px"><i data-i="pack"></i></span><h3 style="font-size:26px;margin-top:14px">Separar e embalar bem</h3></div>
+  <div class="A pn on3 rise" style="left:1184px;top:280px;width:290px;height:230px"><p class="lb">Passo 3</p><span class="ib" style="margin-top:14px"><i data-i="clock"></i></span><h3 style="font-size:26px;margin-top:14px">Despachar antes do corte</h3></div>
+  <div class="A pn ok on4 rise" style="left:1496px;top:280px;width:290px;height:230px"><p class="lb" style="color:var(--ok)">Passo 4</p><span class="ib ok" style="margin-top:14px"><i data-i="check"></i></span><h3 style="font-size:26px;margin-top:14px">Status: a caminho</h3></div>
+  <div data-mv="540 548 h|540 548|852 548|1164 548|1476 548|1476 548" style="width:330px;text-align:center;z-index:5">
+    <span class="ib" style="margin:0 auto;background:var(--bg2)"><i data-i="box"></i></span>
+    <div style="margin-top:12px"><span class="tg cy" data-cls="|wa|wa|wa|ok">Pedido · <b data-txt="Novo|Etiqueta pronta|Embalado|Despachado|A caminho" style="font-weight:500">Novo</b></span></div>
+  </div>
+  <p class="A lb on5 rise" style="left:560px;top:724px;color:var(--bd)">O que dá errado</p>
+  <div class="A pn bd on5 rise d2" style="left:560px;top:766px;width:600px;height:120px;display:flex;align-items:center;gap:20px"><span class="ib bd"><i data-i="xc"></i></span><h3 style="font-size:28px">Estoque desatualizado → cancelamento</h3></div>
+  <div class="A pn bd on5 rise d4" style="left:1186px;top:766px;width:600px;height:120px;display:flex;align-items:center;gap:20px"><span class="ib bd"><i data-i="chatx"></i></span><h3 style="font-size:28px">Embalagem ruim → reclamação</h3></div>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[17/32 · 1,5 min] Despachar no prazo<br><br>FALA: "A rotina: imprime a etiqueta, separa e embala bem, despacha antes do horário de corte, e o status vira a caminho. Tenha um horário fixo, por exemplo tudo separado até o meio-dia. Se o produto não fica pronto na hora, configure o prazo de disponibilidade no anúncio. O que mais dá errado: estoque desatualizado, que vira cancelamento, e embalagem ruim, que vira reclamação."<br><br>PASSOS: Relógio girando. 1 imprimir etiqueta · 2 separar e embalar · 3 despachar antes do horário de corte · 4 status "a caminho" (a caixa anda junto) · 5 o que dá errado: estoque desatualizado → cancelamento; embalagem ruim → reclamação.<br><br>LEMBRAR: Rotina diária fixa · Estoque sempre atualizado · Configurar o prazo de disponibilidade quando precisar<br><br>CONFERIR: Nomes atuais dos campos de prazo (disponibilidade/manuseio).<br><br>MUDE QUANDO: Depois da linha do que dá errado.</aside>
+</section>
+
+<!-- ============ 31 · O TERMÔMETRO DA REPUTAÇÃO ============ -->
+<section id="termometro" data-tag="Bloco 5 · Reputação">
+  <p class="selo">ilustração</p>
+  <h2 class="A h" style="left:96px;top:84px">Reputação: o termômetro de 5 cores</h2>
+  <p class="A lb" style="left:96px;top:248px">Reputação do vendedor</p>
+  <div class="A termo" style="left:96px;top:290px;width:1000px">
+    <i class="on1 scan" style="background:#E5533D"></i><i class="on1 scan d2" style="background:#FF8A4C"></i><i class="on1 scan d3" style="background:#FFD34D"></i><i class="on1 scan d4" style="background:#9BE06A"></i><i class="on1 scan d5" style="background:#12A383;box-shadow:0 0 22px rgba(18,163,131,.5)"></i>
+  </div>
+  <p class="A lb on1 rise d5" style="left:96px;top:362px">vermelho</p>
+  <p class="A lb on1 rise d5" style="left:896px;top:362px;width:200px;text-align:right">verde</p>
+  <div class="A on2 rise d3" style="left:430px;top:400px"><span class="tg"><span class="dot" style="color:var(--tx3)"></span>conta nova: ainda sem cor</span></div>
+  <div class="A pn bd on3 slideR" style="left:96px;top:500px;width:480px;height:180px"><div class="hd"><span class="ib bd"><i data-i="alert"></i></span><h3 style="font-size:36px">Vermelho</h3></div><p style="margin-top:16px">menos exposição e restrições</p></div>
+  <div class="A pn ok on3 slideR d4" style="left:616px;top:500px;width:480px;height:180px"><div class="hd"><span class="ib ok"><i data-i="shield"></i></span><h3 style="font-size:36px">Verde</h3></div><p style="margin-top:16px">mais visibilidade e mais confiança</p></div>
+  <div class="A pn on2 rise d5" style="left:1180px;top:290px;width:644px;height:390px">
+    <p class="lb">Como funciona</p>
+    <div class="row" style="margin-top:30px"><span class="ib"><i data-i="hash"></i></span><b style="font-size:27px">a cor aparece depois das primeiras vendas</b></div>
+    <div class="row" style="margin-top:24px"><span class="ib"><i data-i="cal"></i></span><b style="font-size:27px">conta as vendas mais recentes</b></div>
+    <div class="row" style="margin-top:24px"><span class="ib"><i data-i="refresh"></i></span><b style="font-size:27px">é recalculada todo dia: sobe ou cai rápido</b></div>
+  </div>
+  <p class="src">Termômetro ilustrado · nº de vendas para ativar e período do cálculo: conferir na Central de Vendedores</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[18/32 · 1,5 min] Reputação: o termômetro de 5 cores<br><br>FALA: "A reputação é um termômetro de cinco cores, do vermelho ao verde. Conta nova começa sem cor: ela aparece depois das primeiras vendas. O cálculo usa as vendas mais recentes e é refeito todo dia, então dá para subir rápido, e cair rápido também. No verde você aparece mais; no vermelho, menos, e ainda sofre restrições."<br><br>PASSOS: 1 a barra de 5 cores acende do vermelho ao verde · 2 "conta nova: ainda sem cor" + como funciona · 3 verde = mais visibilidade; vermelho = menos exposição e restrições.<br><br>LEMBRAR: A cor aparece depois das primeiras vendas concluídas · Calculada sobre as vendas recentes, todo dia<br><br>CONFERIR: Número de vendas para a cor aparecer (o briefing diz "em geral, 10") e o período do cálculo (fontes falam em 60 dias, ou 365 para contas com poucas vendas).<br><br>MUDE QUANDO: Depois dos cartões verde e vermelho.</aside>
+</section>
+
+<!-- ============ 32 · AS 3 MÉTRICAS ============ -->
+<section id="metricas" data-tag="Bloco 5 · Reputação">
+  <h2 class="A h" style="left:96px;top:84px">As 3 métricas da reputação</h2>
+  <div class="A pn on1 rise" style="left:96px;top:236px;width:540px;height:680px">
+    <span class="ib l bd"><i data-i="chatx"></i></span><h3 style="font-size:40px;margin-top:24px">Reclamações</h3><p>de compradores insatisfeitos</p>
+    <div class="meter" style="margin-top:42px"><b style="left:8%"></b></div>
+    <div class="lb" style="display:flex;justify-content:space-between;margin-top:14px"><span>verde</span><span>vermelho</span></div>
+    <p class="lb" style="margin-top:36px">Para ficar no verde</p><p style="font-size:50px;font-weight:600;color:var(--ok);margin-top:6px;letter-spacing:-.02em">pouquíssimas</p>
+    <div class="row" style="margin-top:30px;gap:14px;align-items:flex-start"><span class="ib s wa"><i data-i="bulb"></i></span><p style="margin:0;font-size:21px">resolver rápido pesa menos do que deixar virar mediação</p></div>
+  </div>
+  <div class="A pn on2 rise" style="left:690px;top:236px;width:540px;height:680px">
+    <span class="ib l bd"><i data-i="xc"></i></span><h3 style="font-size:40px;margin-top:24px">Cancelamentos</h3><p>feitos por você, vendedor</p>
+    <div class="meter" style="margin-top:42px"><b style="left:6%"></b></div>
+    <div class="lb" style="display:flex;justify-content:space-between;margin-top:14px"><span>verde</span><span>vermelho</span></div>
+    <p class="lb" style="margin-top:36px">Para ficar no verde</p><p style="font-size:50px;font-weight:600;color:var(--ok);margin-top:6px;letter-spacing:-.02em">quase nenhum</p>
+    <div class="row" style="margin-top:30px;gap:14px;align-items:flex-start"><span class="ib s wa"><i data-i="bulb"></i></span><p style="margin:0;font-size:21px">acabou o estoque e cancelou? Conta contra você</p></div>
+  </div>
+  <div class="A pn on3 rise" style="left:1284px;top:236px;width:540px;height:680px">
+    <span class="ib l bd"><i data-i="clock"></i></span><h3 style="font-size:40px;margin-top:24px">Envios com atraso</h3><p>despachados depois do prazo</p>
+    <div class="meter" style="margin-top:42px"><b style="left:12%"></b></div>
+    <div class="lb" style="display:flex;justify-content:space-between;margin-top:14px"><span>verde</span><span>vermelho</span></div>
+    <p class="lb" style="margin-top:36px">Para ficar no verde</p><p style="font-size:50px;font-weight:600;color:var(--ok);margin-top:6px;letter-spacing:-.02em">poucos</p>
+    <div class="row" style="margin-top:30px;gap:14px;align-items:flex-start"><span class="ib s wa"><i data-i="bulb"></i></span><p style="margin:0;font-size:21px">despachou um dia depois? Já é atraso</p></div>
+  </div>
+  <p class="src">Limites exatos de cada cor: conferir na Central de Vendedores (mudam com frequência)</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[19/32 · 2 min] As 3 métricas da reputação<br><br>FALA: "Três métricas mandam na cor. Reclamações: resolver rápido pesa menos do que deixar virar mediação. Cancelamentos: acabou o estoque e você cancelou? Conta contra você. Atrasos: despachou um dia depois do prazo? Já é atraso. Repare como a zona verde é estreita."<br><br>PASSOS: 3 medidores, um por passo, cada um com a zona verde estreita: reclamações (pouquíssimas), cancelamentos (quase nenhum), atrasos (poucos).<br><br>LEMBRAR: Cada métrica é uma porcentagem das vendas · Limites baixos · Um exemplo de cada<br><br>CONFERIR: Limites de cada cor. Fontes divergem: reclamações 2% ou 3%; cancelamentos 1,5% ou 0,5%; atrasos 10%. Se não confirmar na Central de Vendedores, fale só "pouquíssimas, quase nenhum, poucos".<br><br>MUDE QUANDO: Quando os três medidores estiverem na tela.</aside>
+</section>
+
+<!-- ============ 33 · MERCADOLÍDER (opcional) ============ -->
+
+
+<!-- ============ 34 · RECLAMAÇÃO ============ -->
+<section id="reclamacao" data-tag="Bloco 5 · Reclamação">
+  <h2 class="A h" style="left:96px;top:84px">Reclamação: resolva antes da mediação</h2>
+  <svg class="A wire" style="left:0;top:0" width="1920" height="1080" aria-hidden="true">
+    <path class="draw on2" pathLength="1" d="M576 505C760 505 760 365 940 365" stroke="#12A383"/>
+    <path class="draw on3" pathLength="1" d="M576 535C760 535 760 695 940 695" stroke="#E5533D"/>
+  </svg>
+  <div class="A pn bd on1 rise" style="left:96px;top:420px;width:480px;height:200px"><div class="hd"><span class="ib bd"><i data-i="alert"></i></span><p class="lb" style="color:var(--bd)">Reclamação aberta</p></div><p style="font-size:30px;color:var(--tx);margin-top:22px">“O produto chegou com defeito.”</p></div>
+  <div class="A on2 rise d2" style="left:560px;top:216px"><span class="tg ok"><i data-i="check"></i>respondeu rápido e ofereceu troca</span></div>
+  <div class="A on3 rise d2" style="left:640px;top:740px"><span class="tg bd"><i data-i="clock"></i>ignorou por dias</span></div>
+  <div class="A pn ok on2 pop d5" style="left:940px;top:270px;width:700px;height:190px;display:flex;align-items:center;gap:26px"><span class="ib l ok"><i data-i="check"></i></span><div><h3 style="font-size:38px">Resolvido</h3><p>cliente atendido, reputação protegida</p></div></div>
+  <div class="A pn bd on3 pop d6" style="left:940px;top:600px;width:700px;height:190px;display:flex;align-items:center;gap:26px"><span class="ib l bd"><i data-i="alert"></i></span><div><h3 style="font-size:38px">Mediação</h3><p>o Mercado Livre entra no meio — e pesa na reputação</p></div></div>
+  <div class="A strip on4 rise d2" style="left:96px;top:870px;width:1728px"><span class="lb">Resumo do bloco 5</span>Reputação = <span class="hl">despachar no prazo, não cancelar e resolver rápido.</span></div>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[20/32 · 1,5 min] Reclamação: resolva antes da mediação<br><br>FALA: "Chegou reclamação: o produto veio com defeito. Responda rápido, com educação, e proponha a solução: troca ou devolução. Assim se resolve. Se você ignora, vira mediação: o Mercado Livre entra no meio e isso pesa na reputação. Nunca leve a conversa para fora da plataforma. Resumo do bloco: despachar no prazo, não cancelar e resolver rápido. Perguntas?"<br><br>PASSOS: 1 o comprador reclama · 2 caminho verde: respondeu em minutos e ofereceu troca → resolvido · 3 caminho vermelho: ignorou → mediação · 4 resumo do bloco.<br><br>LEMBRAR: Propor solução antes de o Mercado Livre intervir · Nunca levar a conversa para fora da plataforma · Abrir perguntas do bloco<br><br>MUDE QUANDO: Depois das perguntas do bloco.</aside>
+</section>
+
+<!-- ============ 35 · BLOCO 6 ============ -->
+
+
+<!-- ============ 36 · COMO FORMAR O PREÇO ============ -->
+<section id="preco" data-tag="Bloco 6 · Preço">
+  <p class="selo">exemplo de cálculo</p>
+  <h2 class="A h" style="left:96px;top:84px">Como formar o preço</h2>
+  <p class="A enter mono" style="left:96px;top:172px;font-size:28px;color:var(--cy)">Preço = custos em R$ ÷ (1 − custos em %)</p>
+  <div class="A seg on1 rise" style="left:96px;top:712px;width:380px;height:228px;border-color:rgba(91,75,255,.6);background:rgba(91,75,255,.14)"></div>
+  <div class="A seg on1 rise d2" style="left:96px;top:680px;width:380px;height:26px;border-color:rgba(91,75,255,.6);background:rgba(91,75,255,.24)"></div>
+  <div class="A seg on1 rise d4" style="left:96px;top:628px;width:380px;height:46px;border-color:rgba(91,75,255,.6);background:rgba(91,75,255,.34)"></div>
+  <div class="A seg on2 rise" style="left:96px;top:566px;width:380px;height:56px;border-color:rgba(229,83,61,.7);background:rgba(229,83,61,.2)"></div>
+  <div class="A seg on2 rise d2" style="left:96px;top:530px;width:380px;height:30px;border-color:rgba(201,133,0,.7);background:rgba(201,133,0,.2)"></div>
+  <div class="A seg on2 rise d4" style="left:96px;top:431px;width:380px;height:93px;border-color:rgba(18,163,131,.7);background:rgba(18,163,131,.2);box-shadow:0 0 24px rgba(18,163,131,.2)"></div>
+  <p class="A on1 rise d2" style="left:500px;top:808px;font-size:24px;color:var(--tx2)"><b class="mono" style="color:var(--tx)">R$ 30</b> · produto</p>
+  <p class="A on1 rise d3" style="left:500px;top:676px;font-size:24px;color:var(--tx2)"><b class="mono" style="color:var(--tx)">R$ 2</b> · embalagem</p>
+  <p class="A on1 rise d5" style="left:500px;top:634px;font-size:24px;color:var(--tx2)"><b class="mono" style="color:var(--tx)">R$ 6</b> · envio pago por você</p>
+  <p class="A on2 rise d2" style="left:500px;top:576px;font-size:24px;color:var(--bd)" data-txt="tarifa 12%|tarifa 12%|tarifa 12%|tarifa 12%|<b class='mono'>R$ 7,35</b> · tarifa 12%">tarifa 12%</p>
+  <p class="A on2 rise d3" style="left:500px;top:530px;font-size:24px;color:var(--wa)" data-txt="imposto 6%|imposto 6%|imposto 6%|imposto 6%|<b class='mono'>R$ 3,68</b> · imposto 6%">imposto 6%</p>
+  <p class="A on2 rise d5" style="left:500px;top:460px;font-size:24px;color:var(--ok)" data-txt="margem 20%|margem 20%|margem 20%|margem 20%|<b class='mono'>R$ 12,26</b> · margem 20%">margem 20%</p>
+  <div class="A on4 pop" style="left:96px;top:290px;width:380px;text-align:center"><p class="lb">Preço de venda</p><p class="mono" style="font-size:76px;color:var(--cy);line-height:1.15;text-shadow:0 0 30px rgba(91,75,255,.4)">R$ 61,29</p></div>
+  <div class="A pn on1 rise d6" style="left:980px;top:270px;width:844px;height:150px;padding:24px 34px"><p class="lb">Custos em reais</p><p class="mono" style="font-size:44px;margin-top:12px">30 + 2 + 6 = R$ 38</p></div>
+  <div class="A pn on2 rise d6" style="left:980px;top:445px;width:844px;height:150px;padding:24px 34px"><p class="lb">Custos em % do preço</p><p class="mono" style="font-size:44px;margin-top:12px">12% + 6% + 20% = 38%</p></div>
+  <div class="A pn cy on3 rise" style="left:980px;top:620px;width:844px;height:150px;padding:24px 34px;display:flex;align-items:center;justify-content:space-between"><div><p class="lb" style="color:var(--cy)">A conta · 1 − 0,38 = 0,62</p><p class="mono" style="font-size:44px;margin-top:12px">38 ÷ 0,62</p></div><p class="on4 pop mono" style="margin:0;font-size:52px;color:var(--cy)">= R$ 61,29</p></div>
+  <div class="A pn bd on5 rise" style="left:980px;top:795px;width:844px;height:150px;padding:22px 34px"><p class="lb" style="color:var(--bd)">Erro comum: somar 38% em cima do custo</p><p style="font-size:29px;margin-top:14px">R$ 38 + 38% = R$ 52,44 → sobram só <span class="hlb mono">R$ 5,00 (9,5%)</span></p></div>
+  <p class="src">Exemplo de cálculo · tarifa e imposto variam por categoria e regime: use os seus números e o simulador de custos do Mercado Livre</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[21/32 · 3 min] Como formar o preço<br><br>FALA: "A fórmula é esta: preço igual aos custos em reais divididos por um menos os custos em porcentagem. No exemplo, os custos em reais são 30 do produto, 2 da embalagem e 6 do envio: 38. Os custos em porcentagem são 12 de tarifa, 6 de imposto e 20 de margem: 38%. Então 38 dividido por 0,62: 61,29. Confere: 12% de 61,29 dá 7,35, 6% dá 3,68, 20% dá 12,26; somando com os 38, fecha nos 61,29. O erro mais comum é somar 38% em cima do custo: dá 52,44, e aí a sua margem cai para 5 reais, 9,5% em vez de 20."<br><br>PASSOS: Fórmula no topo. A barra do preço se monta em partes: 1 custos em R$ (produto 30, embalagem 2, envio 6 = R$ 38) · 2 custos em % (tarifa 12%, imposto 6%, margem 20% = 38%) · 3 a conta 38 ÷ 0,62 · 4 preço R$ 61,29 e cada % vira reais (7,35 · 3,68 · 12,26) · 5 erro comum: R$ 38 + 38% = R$ 52,44, que deixa só R$ 5,00. Selo "exemplo de cálculo".<br><br>LEMBRAR: Tarifa e imposto incidem sobre o preço, não sobre o custo · Tarifa e imposto do exemplo são ilustrativos: MEI paga valor fixo por mês (DAS); no Simples a alíquota depende do faturamento · Mostre o simulador do Mercado Livre e uma planilha simples<br><br>CONFERIR: Regra atual do custo extra por unidade abaixo de R$ 79 (entraria nos custos em R$).<br><br>MUDE QUANDO: Depois do erro comum.</aside>
+</section>
+
+<!-- ============ 37 · PESQUISAR A CONCORRÊNCIA ============ -->
+<section id="concorrencia" data-tag="Bloco 6 · Concorrência">
+  <h2 class="A h" style="left:96px;top:84px">Pesquise a concorrência</h2>
+  <p class="A sub enter" style="left:96px;top:168px">O cliente compara preço, frete, prazo e reputação lado a lado.</p>
+  <ul class="A say" style="left:96px;top:262px;width:800px">
+    <li data-k="1"><p class="n">01</p><b>Busque como o cliente busca</b><span>o nome do produto, do jeito que ele digita</span></li>
+    <li data-k="2"><p class="n">02</p><b>Abra os 10 primeiros</b><span>são os que o cliente vê</span></li>
+    <li data-k="3"><p class="n">03</p><b>Anote 5 coisas</b><span>preço, frete, prazo, reputação e vendas</span></li>
+    <li data-k="4"><p class="n">04</p><b>Compare com o seu mínimo</b><span>o preço que saiu da sua conta</span></li>
+    <li data-k="5"><p class="n">05</p><b>Decida onde competir</b><span>no preço, ou no envio, na foto, no kit e no atendimento</span></li>
+  </ul>
+  <div class="A on1 rise" style="left:960px;top:262px;width:864px;height:74px;background:var(--mlh);border-radius:4px;display:flex;align-items:center;gap:18px;padding:0 18px;box-sizing:border-box">
+    <svg width="64" height="45" viewBox="0 0 100 70"><use href="#ml-emb" width="100" height="70"/></svg>
+    <div style="flex:1;height:46px;background:#fff;border-radius:3px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:21px;color:#999;box-shadow:0 1px 2px rgba(0,0,0,.15)">nome do produto<i data-i="search" style="width:22px;height:22px;color:#666"></i></div>
+  </div>
+  <div class="A tab on2 rise" style="left:960px;top:360px;width:864px">
+    <span class="th">#</span><span class="th">Preço</span><span class="th">Frete</span><span class="th">Prazo</span><span class="th">Reput.</span><span class="th">Vendas</span>
+    <span class="nn">1</span><span><i style="width:60%"></i></span><span><i style="width:45%"></i></span><span><i style="width:70%"></i></span><span><i style="width:55%"></i></span><span><i style="width:80%"></i></span>
+    <span class="nn">2</span><span><i style="width:75%"></i></span><span><i style="width:30%"></i></span><span><i style="width:50%"></i></span><span><i style="width:65%"></i></span><span><i style="width:40%"></i></span>
+    <span class="nn">3</span><span><i style="width:50%"></i></span><span><i style="width:60%"></i></span><span><i style="width:80%"></i></span><span><i style="width:45%"></i></span><span><i style="width:70%"></i></span>
+    <span class="nn">4</span><span><i style="width:65%"></i></span><span><i style="width:40%"></i></span><span><i style="width:35%"></i></span><span><i style="width:75%"></i></span><span><i style="width:55%"></i></span>
+    <span class="nn">…</span><span><i style="width:55%"></i></span><span><i style="width:50%"></i></span><span><i style="width:60%"></i></span><span><i style="width:50%"></i></span><span><i style="width:35%"></i></span>
+  </div>
+  <div class="A on4" style="left:1115px;top:414px;width:2px;height:292px;background:var(--ok);box-shadow:0 0 10px var(--ok)"></div>
+  <div class="A on4 pop" style="left:960px;top:730px"><span class="tg ok"><i data-i="calc"></i>seu mínimo = o preço da sua conta</span></div>
+  <div class="A pn bd on5 rise" style="left:960px;top:806px;width:420px;height:180px;padding:20px 26px"><h3 style="font-size:28px">Todos abaixo do mínimo?</h3><p style="font-size:21px">não entre em guerra de preço: reveja custo ou produto</p></div>
+  <div class="A pn ok on5 rise d3" style="left:1404px;top:806px;width:420px;height:180px;padding:20px 26px"><h3 style="font-size:28px">Preço parecido?</h3><p style="font-size:21px">ganhe no envio rápido, na foto, no kit e no atendimento</p></div>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[22/32 · 2 min] Pesquise a concorrência<br><br>FALA: "Pesquisa de concorrência em cinco passos. Busque o produto do jeito que o cliente digita. Abra os dez primeiros, que são os que ele vê. Anote preço, frete, prazo, reputação e quantas vendas cada um tem. Compare com o seu preço mínimo, o que saiu da conta do slide anterior. Se todo mundo está abaixo do seu mínimo, não entre em guerra de preço: reveja o custo ou o produto. Se o preço é parecido, ganhe no envio rápido, na foto, no kit e no atendimento."<br><br>PASSOS: Lista de 5 passos à esquerda; à direita, a busca e uma tabela que se preenche: 1 busque como o cliente · 2 os 10 primeiros · 3 anote preço, frete, prazo, reputação e vendas · 4 compare com o seu mínimo · 5 todos abaixo do mínimo? não entre em guerra de preço / preço parecido? ganhe no envio, na foto, no kit e no atendimento.<br><br>LEMBRAR: O cliente compara o total: preço + frete + prazo + reputação · Guerra de preço sem margem quebra a loja · Kit (2 unidades ou produto + acessório) aumenta o pedido<br><br>MUDE QUANDO: Depois dos dois cartões finais.</aside>
+</section>
+
+<!-- ============ 38 · OS TIPOS DE PROMOÇÃO ============ -->
+<section id="promocoes" data-tag="Bloco 6 · Promoções">
+  <h2 class="A h" style="left:96px;top:84px">Promoções: do relâmpago à data dupla</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Cada uma tem uma duração e um objetivo.</p>
+  <div class="A wipe" style="left:96px;top:282px;width:1728px;height:1px;background:linear-gradient(90deg,var(--cy),rgba(91,75,255,.12))"></div>
+  <p class="A lb on1 rise" style="left:96px;top:240px;width:320px;text-align:center;color:var(--cy)">horas</p><i class="A on1 pop" style="left:250px;top:277px;width:11px;height:11px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy)"></i><p class="A lb on2 rise" style="left:448px;top:240px;width:320px;text-align:center;color:var(--cy)">1 dia</p><i class="A on2 pop" style="left:602px;top:277px;width:11px;height:11px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy)"></i><p class="A lb on3 rise" style="left:800px;top:240px;width:320px;text-align:center;color:var(--cy)">você escolhe</p><i class="A on3 pop" style="left:954px;top:277px;width:11px;height:11px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy)"></i><p class="A lb on4 rise" style="left:1152px;top:240px;width:320px;text-align:center;color:var(--cy)">o mês todo</p><i class="A on4 pop" style="left:1306px;top:277px;width:11px;height:11px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy)"></i><p class="A lb on5 rise" style="left:1504px;top:240px;width:320px;text-align:center;color:var(--cy)">datas do calendário</p><i class="A on5 pop" style="left:1658px;top:277px;width:11px;height:11px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy)"></i>
+  <div class="A pn  on1 scan" style="left:96px;top:310px;width:320px;height:350px"><span class="ib "><i data-i="bolt"></i></span><h3 style="font-size:28px;margin-top:18px">Relâmpago</h3><p style="font-size:21px">poucas horas, com cronômetro no anúncio</p><div class="ft"><span class="lb">Objetivo</span><b>girar estoque e ganhar destaque</b></div></div>
+  <div class="A pn  on2 scan" style="left:448px;top:310px;width:320px;height:350px"><span class="ib "><i data-i="cal"></i></span><h3 style="font-size:28px;margin-top:18px">Oferta do dia</h3><p style="font-size:21px">24 horas, combinada com o Mercado Livre</p><div class="ft"><span class="lb">Objetivo</span><b>muitas vendas num dia só</b></div></div>
+  <div class="A pn  on3 scan" style="left:800px;top:310px;width:320px;height:350px"><span class="ib "><i data-i="tag"></i></span><h3 style="font-size:28px;margin-top:18px">Desconto do vendedor</h3><p style="font-size:21px">você escolhe o preço e as datas</p><div class="ft"><span class="lb">Objetivo</span><b>vender mais no dia a dia</b></div></div>
+  <div class="A pn ok on4 scan" style="left:1152px;top:310px;width:320px;height:350px"><span class="ib ok"><i data-i="hand"></i></span><h3 style="font-size:28px;margin-top:18px">Campanha do mês</h3><p style="font-size:21px">o mês todo, por convite; muitas são cofinanciadas</p><div class="ft"><span class="lb">Objetivo</span><b class="ok">volume com margem melhor</b></div></div>
+  <div class="A pn cy on5 scan" style="left:1504px;top:310px;width:320px;height:350px"><span class="ib "><i data-i="star"></i></span><h3 style="font-size:28px;margin-top:18px">Datas duplas e Black Friday</h3><p style="font-size:21px">11.11, 12.12 e Black Friday</p><div class="ft"><span class="lb">Objetivo</span><b>aproveitar o pico de tráfego</b></div></div>
+  <div class="A pn cy on6 rise" style="left:96px;top:700px;width:1728px;height:150px;display:flex;align-items:center;gap:36px;padding:0 34px">
+    <div class="hd" style="width:470px;flex:none"><span class="ib"><i data-i="sun"></i></span><h3 style="font-size:29px">Por que a data dupla importa</h3></div>
+    <p style="margin:0;font-size:25px;color:var(--tx)">O marketplace investe em mídia e cupons e o tráfego sobe. <span class="hl">Quem já tem preço calculado e estoque aparece.</span></p>
+  </div>
+  <p class="src">Tipos, duração, requisitos e calendário das campanhas: conferir na Central de Promoções</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[23/32 · 2,5 min] Promoções: do relâmpago à data dupla<br><br>FALA: "As promoções vão das mais curtas às mais longas. Relâmpago: poucas horas, com cronômetro, para girar estoque. Oferta do dia: vinte e quatro horas, combinada com o Mercado Livre. Desconto do vendedor: você escolhe o preço e as datas. Campanha do mês: dura o mês todo, vem por convite, e muitas são cofinanciadas, com o Mercado Livre bancando parte do desconto ou reduzindo a tarifa. E as datas duplas, como 11.11 e 12.12, e a Black Friday: o marketplace investe em mídia e cupons, o tráfego sobe, e quem já está com preço calculado e estoque aparece."<br><br>PASSOS: Linha do tempo com 5 painéis, um por passo: relâmpago (horas) · oferta do dia (1 dia) · desconto do vendedor (você escolhe) · campanha do mês (o mês todo, muitas cofinanciadas) · datas duplas e Black Friday. Passo 6: por que a data dupla importa.<br><br>LEMBRAR: Central de Promoções no painel do vendedor · Cofinanciada = melhor para a margem · Data dupla: preparar estoque e preço antes e se inscrever na campanha<br><br>CONFERIR: Tipos disponíveis, duração, requisitos de reputação e calendário das campanhas do mês e das datas duplas.<br><br>MUDE QUANDO: Depois do painel da data dupla.</aside>
+</section>
+
+<!-- ============ CUPONS E COMBOS ============ -->
+<section id="cupons" data-tag="Bloco 6 · Cupons">
+  <h2 class="A h" style="left:96px;top:84px">Cupons e combos: cada um com um alvo</h2>
+  <p class="A lb on1 rise" style="left:96px;top:196px;color:var(--cy)">Aumentar o pedido</p>
+  <div class="A pn on1 rise" style="left:96px;top:236px;width:846px;height:200px;display:flex;align-items:center;gap:26px"><span class="ib l"><i data-i="layers"></i></span><div><h3>Leve 3, pague 2</h3><p>desconto por quantidade: o pedido cresce e o frete se dilui</p></div></div>
+  <div class="A pn on2 rise" style="left:978px;top:236px;width:846px;height:200px;display:flex;align-items:center;gap:26px"><span class="ib l"><i data-i="pack"></i></span><div><h3>Combo ou kit</h3><p>2 unidades ou produto + acessório: pedido maior e menos comparação de preço</p></div></div>
+  <p class="A lb on3 rise" style="left:96px;top:472px;color:var(--cy)">Cupons</p>
+  <div class="A pn  on3 rise" style="left:96px;top:512px;width:554px;height:246px"><div class="hd"><span class="ib"><i data-i="ticket"></i></span><h3 style="font-size:29px">Para todos</h3></div><p style="margin-top:14px">convence quem está em dúvida</p><span class="tg " style="position:absolute;left:30px;bottom:22px">atrair</span></div>
+  <div class="A pn cy on4 rise" style="left:683px;top:512px;width:554px;height:246px"><div class="hd"><span class="ib"><i data-i="users"></i></span><h3 style="font-size:29px">Novos seguidores</h3></div><p style="margin-top:14px">desconto na 1ª compra de quem segue a loja: ele volta e compra de novo</p><span class="tg cy" style="position:absolute;left:30px;bottom:22px">aumenta o LTV</span></div>
+  <div class="A pn  on5 rise" style="left:1270px;top:512px;width:554px;height:246px"><div class="hd"><span class="ib"><i data-i="cart"></i></span><h3 style="font-size:29px">Carrinho abandonado</h3></div><p style="margin-top:14px">para quem colocou no carrinho e não comprou</p><span class="tg " style="position:absolute;left:30px;bottom:22px">recuperar</span></div>
+  <div class="A pn on6 rise" style="left:96px;top:796px;width:1728px;height:140px;display:flex;align-items:center;gap:48px;padding:0 34px">
+    <div style="width:560px;flex:none">
+      <div style="display:flex;align-items:center;gap:18px"><span class="mono" style="width:70px;font-size:22px;color:var(--cy)">LTV</span><i class="bx" style="width:440px;background:var(--cy);box-shadow:0 0 12px rgba(91,75,255,.5)"></i></div>
+      <div style="display:flex;align-items:center;gap:18px;margin-top:18px"><span class="mono" style="width:70px;font-size:22px;color:var(--wa)">CAC</span><i class="bx" style="width:150px;background:var(--wa);transition-delay:.8s"></i></div>
+    </div>
+    <p style="margin:0;font-size:24px;color:var(--tx);line-height:1.4">LTV: quanto o cliente deixa na loja ao longo do tempo. CAC: quanto custou trazê-lo. <span class="hl">LTV maior que CAC = loja saudável.</span></p>
+  </div>
+  <p class="src">Tipos de cupom e desconto variam por canal e conta: conferir na Central de Promoções</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[24/32 · 2,5 min] Cupons e combos: cada um com um alvo<br><br>FALA: "Duas formas de aumentar o pedido: leve 3, pague 2, que é o desconto por quantidade, e o combo ou kit, com duas unidades ou o produto com um acessório. O pedido fica maior, o frete se dilui e o kit foge da comparação direta de preço. Os cupons têm alvo: o cupom para todos convence quem está em dúvida; o cupom para novos seguidores dá desconto na primeira compra de quem segue a loja, e esse cliente volta; o de carrinho abandonado recupera quem quase comprou. Aqui entra o LTV: quanto o cliente deixa na loja ao longo do tempo, comparado com o CAC, quanto custou trazer esse cliente. LTV maior que CAC é loja saudável."<br><br>PASSOS: 1 leve 3, pague 2 · 2 combo ou kit · 3 cupom para todos · 4 cupom para novos seguidores (aumenta o LTV) · 5 cupom de carrinho abandonado · 6 barras LTV × CAC: LTV maior que CAC = loja saudável.<br><br>LEMBRAR: LTV = valor do cliente ao longo do tempo · CAC = custo para trazê-lo · Seguidor recebe os avisos da loja e volta sem novo clique pago · Cupom também sai da margem: faça a conta<br><br>CONFERIR: No Mercado Livre o cupom do vendedor fica na Central de Promoções (para todos ou com código); o cupom para novos seguidores aparece em fontes de 2026 ligado ao Follow Ads. Cupom de carrinho abandonado: não achei função oficial do vendedor no Mercado Livre (em outros canais e na loja própria existe). Confirme o que a sua conta oferece e se desconto por quantidade e kit estão disponíveis na categoria.<br><br>MUDE QUANDO: Depois do quadro LTV × CAC.</aside>
+</section>
+
+<!-- ============ 39 · ENTRAR OU NÃO ============ -->
+<section id="entrar" data-tag="Bloco 6 · Promoção">
+  <p class="selo">exemplo de cálculo</p>
+  <h2 class="A h" style="left:96px;top:84px">Entrar ou não na promoção?</h2>
+  <svg class="A" style="left:96px;top:226px" width="780" height="540" viewBox="0 0 780 540" aria-hidden="true">
+    <text x="40" y="40" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" letter-spacing="3" fill="#8A86A8">SOBRA POR VENDA (R$)</text>
+    <path d="M40 420H760" stroke="rgba(86,82,122,.45)" stroke-width="1.5"/>
+    <text x="30" y="426" text-anchor="end" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" fill="#8A86A8">0</text>
+    <rect class="enter" x="90" y="120" width="150" height="300" fill="rgba(86,82,122,.14)" stroke="rgba(86,82,122,.55)" stroke-width="1.5"/>
+    <text x="165" y="104" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="26" fill="#1E1B3A">12,26</text>
+    <text x="165" y="470" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" letter-spacing="2" fill="#56527A">SEM PROMOÇÃO</text>
+    <rect class="on1 bar" x="320" y="243" width="150" height="177" fill="rgba(18,163,131,.2)" stroke="#12A383" stroke-width="1.5"/>
+    <text class="on1 rise d4" x="395" y="227" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="26" fill="#12A383">7,23</text>
+    <text class="on1 rise d2" x="395" y="470" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" letter-spacing="2" fill="#56527A">−10%</text>
+    <rect class="on2 bar neg" x="550" y="420" width="150" height="8" fill="rgba(229,83,61,.4)" stroke="#E5533D" stroke-width="1.5"/>
+    <text class="on2 rise d4" x="625" y="404" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="26" fill="#E5533D">−0,31</text>
+    <text class="on2 rise d2" x="625" y="470" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" letter-spacing="2" fill="#56527A">−25%</text>
+  </svg>
+  <div class="A pn mute enter" style="left:924px;top:250px;width:900px;height:130px;display:flex;align-items:center;justify-content:space-between;padding:0 34px"><h3 style="font-size:30px">Sem promoção · R$ 61,29</h3><p class="mono" style="margin:0;font-size:38px;color:var(--tx)">sobra R$ 12,26</p></div>
+  <div class="A pn ok on1 rise" style="left:924px;top:410px;width:900px;height:130px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 34px"><h3 style="font-size:30px">−10% · R$ 55,16</h3><p class="mono" style="margin:0;font-size:38px;color:var(--ok)">sobra R$ 7,23</p><span class="tg ok"><i data-i="check"></i>participar</span></div>
+  <div class="A pn bd on2 rise" style="left:924px;top:570px;width:900px;height:130px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 34px"><h3 style="font-size:30px">−25% · R$ 45,97</h3><p class="mono" style="margin:0;font-size:38px;color:var(--bd)">sobra −R$ 0,31</p><span class="tg bd"><i data-i="x"></i>não participar</span></div>
+  <p class="A on2 rise d4" style="left:924px;top:726px;width:900px;font-size:22px;color:var(--tx2);line-height:1.35">Tarifa (12%) e imposto (6%) recalculados sobre o preço com desconto; custos de R$ 38 continuam.</p>
+  <div class="A strip on3 rise d2" style="left:96px;top:850px;width:1728px"><span class="lb">Regra</span>Preço calculado, promoção escolhida, <span class="hl">margem protegida</span>.</div>
+  <p class="src">Mesmo exemplo do slide de preço, sem redução de tarifa · campanhas que reduzem a tarifa mudam a conta: refaça antes de entrar</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[25/32 · 1,5 min] Entrar ou não na promoção?<br><br>FALA: "Mesmo produto de 61,29, que deixa 12,26. Com 10% de desconto, o preço vai para 55,16; a tarifa e o imposto caem junto, os 38 de custo continuam, e sobram 7,23: vale. Com 25%, o preço vai para 45,97 e sobra 31 centavos negativos: você paga para vender. Regras: nunca suba o preço para dar desconto depois, tenha estoque para aguentar a promoção e refaça a conta quando a campanha reduz a tarifa. Regra: preço calculado, promoção escolhida, margem protegida."<br><br>PASSOS: Gráfico de barras do que sobra por venda. Sem promoção, R$ 61,29, sobra R$ 12,26 · 1 −10% (R$ 55,16): sobra R$ 7,23, participar · 2 −25% (R$ 45,97): sobra −R$ 0,31, não participar + nota do recálculo · 3 regra: preço calculado, promoção escolhida, margem protegida.<br><br>LEMBRAR: Conta: preço com desconto − tarifa − imposto − R$ 38 de custos · Campanha com redução de tarifa muda a conta · Nunca subir o preço antes do desconto<br><br>CONFERIR: Regra de histórico de preço para promoções.<br><br>MUDE QUANDO: Depois da regra.</aside>
+</section>
+
+<!-- ============ PREÇO DE × POR ============ -->
+<section id="ativacoes" data-tag="Bloco 6 · Preço de × por">
+  <p class="selo">exemplo de cálculo</p>
+  <h2 class="A h" style="left:96px;top:84px">Preço de × preço por: some tudo</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Promoção, cupom e Ads saem da mesma margem.</p>
+  <div class="A enter" style="left:96px;top:250px;width:660px;height:300px;background:#fff;border-radius:6px;padding:34px 38px;box-sizing:border-box;color:#333;box-shadow:0 24px 60px -24px rgba(30,27,58,.25)">
+    <p style="font-size:20px;color:#666">Garrafa Térmica Inox 500 ml</p>
+    <p class="on1 rise" style="font-size:22px;color:#999;text-decoration:line-through;margin-top:16px">R$ 61,29</p>
+    <div style="display:flex;align-items:baseline;gap:16px;margin-top:2px"><p style="font-size:56px;letter-spacing:-.01em" data-txt="R$ 61,29|R$ 55,16">R$ 61,29</p><span class="on1 rise d2" style="font-size:22px;color:#00A650">10% OFF</span></div>
+    <span class="on2 rise" style="display:inline-block;margin-top:14px;border:1.5px solid #00A650;color:#00A650;border-radius:4px;padding:4px 12px;font-size:18px">Cupom 5% OFF · no carrinho R$ 52,40</span>
+  </div>
+  <div class="A row on1 rise" style="left:96px;top:590px;gap:18px"><span class="tg cy">promoção −10%</span><span class="mono" style="font-size:24px">preço por R$ 55,16</span></div>
+  <div class="A row on2 rise" style="left:96px;top:650px;gap:18px"><span class="tg cy">cupom −5%</span><span class="mono" style="font-size:24px">cliente paga R$ 52,40</span></div>
+  <div class="A row on3 rise" style="left:96px;top:710px;gap:18px"><span class="tg wa">Ads 8% do preço</span><span class="mono" style="font-size:24px">−R$ 4,19 por venda</span></div>
+  <svg class="A" style="left:830px;top:226px" width="994" height="560" viewBox="0 0 994 560" aria-hidden="true">
+    <text x="40" y="40" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" letter-spacing="3" fill="#8A86A8">SOBRA POR VENDA (R$)</text>
+    <path d="M40 460H970" stroke="rgba(86,82,122,.45)" stroke-width="1.5"/>
+    <rect class="enter" x="80" y="160" width="170" height="300" fill="rgba(86,82,122,.14)" stroke="rgba(86,82,122,.55)" stroke-width="1.5"/>
+    <text x="165" y="144" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="26" fill="#1E1B3A">12,26</text>
+    <text x="165" y="500" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" letter-spacing="2" fill="#56527A">PREÇO DE</text>
+    <rect class="on1 bar" x="300" y="283" width="170" height="177" fill="rgba(91,75,255,.16)" stroke="#5B4BFF" stroke-width="1.5"/>
+    <text class="on1 rise d4" x="385" y="267" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="26" fill="#5B4BFF">7,23</text>
+    <text class="on1 rise d2" x="385" y="500" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" letter-spacing="2" fill="#56527A">−10% PROMOÇÃO</text>
+    <rect class="on2 bar" x="520" y="338" width="170" height="122" fill="rgba(91,75,255,.12)" stroke="#5B4BFF" stroke-width="1.5"/>
+    <text class="on2 rise d4" x="605" y="322" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="26" fill="#5B4BFF">4,97</text>
+    <text class="on2 rise d2" x="605" y="500" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" letter-spacing="2" fill="#56527A">+ CUPOM 5%</text>
+    <rect class="on3 bar" x="740" y="441" width="170" height="19" fill="rgba(201,133,0,.25)" stroke="#C98500" stroke-width="1.5"/>
+    <text class="on3 rise d4" x="825" y="425" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="26" fill="#C98500">0,78</text>
+    <text class="on3 rise d6" x="825" y="392" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="16" letter-spacing="2" fill="#C98500">QUASE ZERO</text>
+    <text class="on3 rise d2" x="825" y="500" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="600" font-size="15" letter-spacing="2" fill="#56527A">+ ADS 8%</text>
+  </svg>
+  <div class="A strip on4 rise d2" style="left:96px;top:846px;width:1728px"><span class="lb">Resumo do bloco 6</span>Calcule o preço "por" com tudo somado: <span class="hl">margem protegida.</span></div>
+  <p class="src">Exemplo do slide de preço · cupom e Ads sobre o valor pago · o preço "de" precisa ser real: conferir histórico de preço</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[26/32 · 2 min] Preço de × preço por: some tudo<br><br>FALA: "Preço de é o preço cheio, riscado; preço por é o que o cliente vê com desconto. O erro é calcular cada ativação sozinha. Mesma garrafa: sem nada, sobram 12,26. Com a promoção de 10%, sobram 7,23. Se a loja também dá um cupom de 5%, o cliente paga 52,40 e sobram 4,97. E se essa venda veio do Ads, com 8% de ACOS, sobram 78 centavos. Cada ativação parece pequena; juntas, quase zeram a margem. E o preço de tem que ser real: nunca suba o preço antes para dar desconto depois. Resumo do bloco: preço por calculado com tudo somado, margem protegida. Perguntas?"<br><br>PASSOS: Preço no estilo do Mercado Livre e gráfico do que sobra por venda: preço de R$ 61,29, sobra R$ 12,26 · 1 promoção −10% (R$ 55,16): sobra R$ 7,23 · 2 cupom −5% (cliente paga R$ 52,40): sobra R$ 4,97 · 3 Ads 8%: sobra R$ 0,78 · 4 resumo do bloco.<br><br>LEMBRAR: Some promoção + cupom + Ads + tarifa + imposto antes de ativar · Preço "de" real, sem subir antes · Abrir perguntas do bloco<br><br>CONFERIR: Se a tarifa do Mercado Livre incide sobre o preço com o cupom do vendedor, se cupom e promoção acumulam no mesmo anúncio e a regra de histórico de preço para mostrar o preço riscado.<br><br>MUDE QUANDO: Depois das perguntas do bloco.</aside>
+</section>
+
+<!-- ============ ADS ============ -->
+<section id="ads" data-tag="Bloco 7 · Ads">
+  <p class="selo">simulação</p>
+  <h2 class="A h" style="left:96px;top:84px">Mercado Ads: pague para aparecer na frente</h2>
+  <div class="A enter" style="left:96px;top:236px;width:820px;border-radius:4px;overflow:hidden;box-shadow:0 24px 60px -24px rgba(30,27,58,.25)">
+    <div style="height:74px;background:var(--mlh);display:flex;align-items:center;gap:18px;padding:0 18px">
+      <svg width="64" height="45" viewBox="0 0 100 70"><use href="#ml-emb" width="100" height="70"/></svg>
+      <div style="flex:1;height:46px;background:#fff;border-radius:3px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:21px;color:#666;box-shadow:0 1px 2px rgba(0,0,0,.15)">garrafa térmica<i data-i="search" style="width:22px;height:22px;color:#666"></i></div>
+    </div>
+    <div style="background:#fff">
+      <div style="display:flex;gap:24px;padding:22px 24px;border-bottom:1px solid #EEE;height:170px;box-sizing:border-box"><div style="width:110px;height:126px;background:#F7F7F7;border-radius:4px;display:grid;place-items:center;flex:none"><svg width="44" height="110" viewBox="0 0 80 200"><use href="#garrafa" width="80" height="200" style="color:#B5BFCA"/></svg></div><div><p style="font-size:15px;color:#999">Patrocinado</p><p style="font-size:21px;color:#333;line-height:1.25">Garrafa Térmica Inox 500 ml Parede Dupla</p><p style="font-size:30px;color:#333;margin-top:6px">R$ 79<sup style="font-size:14px">90</sup></p><p style="font-size:17px;color:#00A650;margin-top:2px">Chega amanhã</p></div></div>
+      <div style="display:flex;gap:24px;padding:22px 24px;border-bottom:1px solid #EEE;height:170px;box-sizing:border-box"><div style="width:110px;height:126px;background:#F7F7F7;border-radius:4px;display:grid;place-items:center;flex:none"><svg width="44" height="110" viewBox="0 0 80 200"><use href="#garrafa" width="80" height="200" style="color:#B5BFCA"/></svg></div><div><p style="font-size:21px;color:#333;line-height:1.25">Garrafa Térmica 500 ml Aço Inox Quente e Frio</p><p style="font-size:30px;color:#333;margin-top:6px">R$ 84<sup style="font-size:14px">90</sup></p><p style="font-size:17px;color:#00A650;margin-top:2px">Chega amanhã</p></div></div>
+      <div style="display:flex;gap:24px;padding:22px 24px;border-bottom:1px solid #EEE;height:170px;box-sizing:border-box"><div style="width:110px;height:126px;background:#F7F7F7;border-radius:4px;display:grid;place-items:center;flex:none"><svg width="44" height="110" viewBox="0 0 80 200"><use href="#garrafa" width="80" height="200" style="color:#B5BFCA"/></svg></div><div><p style="font-size:21px;color:#333;line-height:1.25">Garrafa Térmica Inox 750 ml</p><p style="font-size:30px;color:#333;margin-top:6px">R$ 99<sup style="font-size:14px">90</sup></p><p style="font-size:17px;color:#00A650;margin-top:2px">Chega amanhã</p></div></div>
+    </div>
+  </div>
+  <div class="A on3 pop" style="left:90px;top:304px;width:832px;height:182px;border:2px solid var(--cy);border-radius:4px;box-shadow:0 0 24px rgba(91,75,255,.45);pointer-events:none"></div>
+  <ul class="A say" style="left:980px;top:236px;width:844px">
+    <li data-k="1"><p class="n">01</p><b>Escolha os anúncios</b><span>os que já vendem e têm margem</span></li>
+    <li data-k="2"><p class="n">02</p><b>Defina o orçamento</b><span>quanto gastar por dia e o ACOS objetivo</span></li>
+    <li data-k="3"><p class="n">03</p><b>Aparece como "Patrocinado"</b><span>na busca e nas páginas de produto</span></li>
+    <li data-k="4"><p class="n">04</p><b>Paga por clique (CPC)</b><span>quando clicam, não quando compram</span></li>
+  </ul>
+  <div class="A pn mute on5 rise" style="left:980px;top:640px;width:406px;height:200px"><h3 style="font-size:29px">Orgânico</h3><p>posição conquistada: vendas, reputação, envio e anúncio completo</p></div>
+  <div class="A pn cy on5 rise d2" style="left:1418px;top:640px;width:406px;height:200px"><h3 style="font-size:29px">Pago (Ads)</h3><p>posição comprada por clique, enquanto houver orçamento</p></div>
+  <p class="A strip on5 rise d4" style="left:96px;top:892px;width:1728px">Ads acelera anúncio bom. <span class="hl">Não conserta anúncio ruim.</span></p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[27/32 · 2 min] Mercado Ads: pague para aparecer na frente<br><br>FALA: "Tráfego é gente vendo o seu produto. O orgânico vem sozinho: é a posição que você conquista com vendas, reputação, envio rápido e anúncio completo. O pago é o Ads: você escolhe os anúncios, de preferência os que já vendem e têm margem, define quanto quer gastar por dia e o ACOS objetivo, e o anúncio aparece como patrocinado na busca e na página de outros produtos. Você paga por clique, não por venda. Ads acelera anúncio bom, mas não conserta anúncio ruim: se ninguém compra quando clica, você só paga mais."<br><br>PASSOS: Busca simulada do Mercado Livre com o 1º resultado "Patrocinado". Lista: 1 escolha os anúncios · 2 orçamento por dia e ACOS objetivo · 3 aparece como Patrocinado (o resultado acende) · 4 paga por clique (CPC) · 5 orgânico × pago + "Ads acelera anúncio bom; não conserta anúncio ruim".<br><br>LEMBRAR: CPC = custo por clique · Comece com orçamento pequeno nos anúncios que já vendem · Venda que vem do Ads também ajuda o anúncio no orgânico<br><br>CONFERIR: Nomes e opções atuais das campanhas do Mercado Ads (ACOS objetivo, orçamento diário, Product Ads, Follow Ads).<br><br>MUDE QUANDO: Depois da frase final.</aside>
+</section>
+
+<!-- ============ ACOS / ROAS / TACOS ============ -->
+<section id="acos" data-tag="Bloco 7 · Métricas">
+  <p class="selo">exemplo de cálculo</p>
+  <h2 class="A h" style="left:96px;top:84px">ACOS, ROAS e TACOS: as contas do Ads</h2>
+  <div class="A enter" style="left:96px;top:196px;display:flex;gap:14px"><span class="tg l wa">Investiu R$ 100</span><span class="tg l cy">Vendas vindas do Ads R$ 1.000</span><span class="tg l">Vendas totais da loja R$ 2.500</span></div>
+  <div class="A pn on1 rise" style="left:96px;top:300px;width:554px;height:470px"><p class="big" style="font-size:88px;color:var(--cy);line-height:.9;margin:0">ACOS</p><p class="lb" style="margin-top:10px">Advertising cost of sales</p><p class="fx">investimento ÷ vendas do Ads</p><p class="fx2">100 ÷ 1.000 = <span class="hl">10%</span></p><p style="margin-top:22px;font-size:24px">quanto das vendas do Ads foi gasto com Ads. <span class="hl">Menor é melhor.</span></p></div>
+  <div class="A pn on2 rise" style="left:683px;top:300px;width:554px;height:470px"><p class="big" style="font-size:88px;color:var(--cy);line-height:.9;margin:0">ROAS</p><p class="lb" style="margin-top:10px">Return on ad spend</p><p class="fx">vendas do Ads ÷ investimento</p><p class="fx2">1.000 ÷ 100 = <span class="hl">10</span></p><p style="margin-top:22px;font-size:24px">cada R$ 1 voltou R$ 10. É o inverso do ACOS. <span class="hl">Maior é melhor.</span></p></div>
+  <div class="A pn on3 rise" style="left:1270px;top:300px;width:554px;height:470px"><p class="big" style="font-size:88px;color:var(--cy);line-height:.9;margin:0">TACOS</p><p class="lb" style="margin-top:10px">Total ACOS</p><p class="fx">investimento ÷ vendas totais</p><p class="fx2">100 ÷ 2.500 = <span class="hl">4%</span></p><p style="margin-top:22px;font-size:24px">peso do Ads na loja toda. <span class="hl">Caindo = orgânico crescendo.</span></p></div>
+  <p class="A strip on4 rise d2" style="left:96px;top:830px;width:1728px;border-left-color:var(--bd)">Regra: <span class="hlb">ACOS acima da sua margem = prejuízo.</span> Na garrafa, a margem é 20%.</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[28/32 · 2,5 min] ACOS, ROAS e TACOS: as contas do Ads<br><br>FALA: "Exemplo: investi 100 reais em Ads, o Ads trouxe mil reais em vendas e a loja inteira vendeu 2.500. ACOS é o investimento dividido pelas vendas do Ads: 100 por mil, 10%. Quanto menor, melhor. ROAS é o contrário: vendas do Ads divididas pelo investimento, 10; cada real voltou dez. TACOS é o investimento dividido pelas vendas totais da loja: 4%. Se o TACOS cai com o tempo, as vendas orgânicas estão crescendo. A regra: ACOS acima da sua margem é prejuízo. Na garrafa a margem é 20%: acima de 20% de ACOS, cada venda do Ads dá prejuízo."<br><br>PASSOS: Exemplo no topo: investiu R$ 100, vendas do Ads R$ 1.000, vendas totais R$ 2.500. 1 ACOS = investimento ÷ vendas do Ads = 10% · 2 ROAS = vendas do Ads ÷ investimento = 10 · 3 TACOS = investimento ÷ vendas totais = 4% · 4 regra: ACOS acima da margem = prejuízo (garrafa: margem de 20%).<br><br>LEMBRAR: ACOS = investimento ÷ vendas do Ads (menor é melhor) · ROAS = vendas do Ads ÷ investimento = 1 ÷ ACOS · TACOS = investimento ÷ vendas totais (caindo = orgânico crescendo) · ACOS máximo = margem antes do Ads<br><br>MUDE QUANDO: Depois da regra.</aside>
+</section>
+
+<!-- ============ SEGUIDORES E TRANSMISSÃO ============ -->
+<section id="transmissao" data-tag="Bloco 7 · Seguidores">
+  <p class="selo">simulação</p>
+  <h2 class="A h" style="left:96px;top:84px">Seguidores e canal de transmissão</h2>
+  <p class="A sub enter" style="left:96px;top:168px">Seguidor é cliente que volta sem você pagar outro clique.</p>
+  <p class="A lb on1 rise" style="left:96px;top:250px;color:var(--cy)">Como ganhar seguidores</p>
+  <div class="A pn on1 rise " style="left:96px;top:290px;width:900px;height:86px;display:flex;align-items:center;gap:20px;padding:0 24px"><span class="ib s"><i data-i="users"></i></span><b style="font-size:27px;font-weight:500">Botão Seguir na sua página e nos anúncios</b></div>
+  <div class="A pn on1 rise d2" style="left:96px;top:392px;width:900px;height:86px;display:flex;align-items:center;gap:20px;padding:0 24px"><span class="ib s"><i data-i="ticket"></i></span><b style="font-size:27px;font-weight:500">Cupom para novos seguidores</b></div>
+  <div class="A pn on1 rise d4" style="left:96px;top:494px;width:900px;height:86px;display:flex;align-items:center;gap:20px;padding:0 24px"><span class="ib s"><i data-i="mega"></i></span><b style="font-size:27px;font-weight:500">Follow Ads: campanha para ganhar seguidores</b></div>
+  <div class="A pn on4 rise d4" style="left:96px;top:640px;width:900px;height:200px">
+    <div class="hd"><span class="ib"><i data-i="cal"></i></span><h3 style="font-size:29px">Quando usar o canal</h3></div>
+    <div style="display:flex;gap:12px;margin-top:24px"><span class="tg l">lançamento</span><span class="tg l">data dupla</span><span class="tg l">estoque parado</span></div>
+  </div>
+  <div class="A fone enter" style="left:1240px;top:210px;width:420px;height:730px;animation-delay:.2s">
+    <div class="tela" style="background:#EDEDED">
+      <div style="height:96px;background:var(--mlh);display:flex;align-items:flex-end;gap:12px;padding:0 18px 14px"><svg width="46" height="32" viewBox="0 0 100 70"><use href="#ml-emb" width="100" height="70"/></svg><p style="font-size:19px;font-weight:600;color:#333">Lojas que sigo</p></div>
+      <div style="display:flex;flex-direction:column;gap:12px;padding:16px 14px">
+        <div class="ntf on2 rise"><span class="ic0"><i data-i="bell"></i></span><div><b>Lançamento</b><small>Garrafa Térmica 750 ml chegou na loja</small></div></div>
+        <div class="ntf on3 rise"><span class="ic0"><i data-i="ticket"></i></span><div><b>Cupom para seguidores</b><small>10% OFF na loja até domingo</small></div></div>
+        <div class="ntf on4 rise"><span class="ic0"><i data-i="tag"></i></span><div><b>Produto em promoção</b><small>Garrafa 500 ml com 15% OFF</small></div></div>
+      </div>
+    </div>
+  </div>
+  <p class="src">Canal de transmissão: requisitos e modelos de mensagem: conferir na Central de Vendedores</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[29/32 · 1,5 min] Seguidores e canal de transmissão<br><br>FALA: "Quem segue a sua loja passa a receber os seus avisos. Para ganhar seguidores: o botão Seguir na sua página e nos anúncios, o cupom para novos seguidores e o Follow Ads, que é uma campanha do Mercado Ads só para ganhar seguidores. Com eles, você usa o canal de transmissão: avisa um lançamento, manda um cupom ou mostra um produto em promoção, e o aviso chega em Lojas que sigo. Use em lançamento, em data dupla e para girar estoque parado. É cliente voltando sem você pagar outro clique."<br><br>PASSOS: 1 como ganhar seguidores: botão Seguir, cupom para novos seguidores, Follow Ads · 2 a 4 os avisos chegam no celular do seguidor, em "Lojas que sigo": lançamento, cupom, produto em promoção · 4 quando usar: lançamento, data dupla, estoque parado.<br><br>LEMBRAR: Seguidor = público próprio dentro do marketplace · Três tipos de aviso: lançamento, cupom, promoção · Não exagerar na frequência<br><br>CONFERIR: Requisitos do canal de transmissão (uma fonte cita reputação amarela ou melhor, ao menos 1 seguidor e página ativa) e os modelos de mensagem atuais; Follow Ads e o cupom automático para quem segue.<br><br>MUDE QUANDO: Depois do quadro "quando usar".</aside>
+</section>
+
+<!-- ============ AFILIADOS ============ -->
+<section id="afiliados" data-tag="Bloco 7 · Afiliados">
+  <h2 class="A h" style="left:96px;top:84px">Afiliados: outras pessoas vendem por você</h2>
+  <svg class="A wire" style="left:0;top:0" width="1920" height="1080" aria-hidden="true">
+    <path class="draw on1 d2" pathLength="1" d="M616 260H700" stroke="#5B4BFF"/>
+    <path class="draw on1 d4" pathLength="1" d="M1220 260H1304" stroke="#5B4BFF"/>
+  </svg>
+  <div class="A pn on1 rise " style="left:96px;top:210px;width:520px;height:100px;display:flex;align-items:center;gap:20px;padding:0 24px"><span class="ib"><i data-i="users"></i></span><b style="font-size:26px;font-weight:500">O criador divulga com o link dele</b></div>
+  <div class="A pn on1 rise d2" style="left:700px;top:210px;width:520px;height:100px;display:flex;align-items:center;gap:20px;padding:0 24px"><span class="ib"><i data-i="cart"></i></span><b style="font-size:26px;font-weight:500">O cliente clica e compra no prazo</b></div>
+  <div class="A pn on1 rise d4" style="left:1304px;top:210px;width:520px;height:100px;display:flex;align-items:center;gap:20px;padding:0 24px"><span class="ib"><i data-i="cash"></i></span><b style="font-size:26px;font-weight:500">Comissão só se vender</b></div>
+  <div class="A pn on2 rise" style="left:96px;top:360px;width:554px;height:470px"><span class="mlb s"><svg viewBox="0 0 100 70"><use href="#ml-emb" width="100" height="70"/></svg><span>mercado<br>livre</span></span><div style="margin-top:20px"><div class="kv"><span>Comissão</span><b>o Mercado Livre define, por categoria</b></div><div class="kv"><span>Atribuição</span><b>curta: horas*</b></div><div class="kv"><span>Onde divulga</span><b>links e listas nas redes</b></div></div></div>
+  <div class="A pn on3 rise" style="left:683px;top:360px;width:554px;height:470px"><h3 style="display:flex;align-items:center;gap:14px;height:44px"><i style="width:12px;height:12px;border-radius:50%;background:#EE4D2D"></i>Shopee</h3><div style="margin-top:20px"><div class="kv"><span>Comissão</span><b>a da Shopee + a extra que você oferece</b></div><div class="kv"><span>Atribuição</span><b>7 dias, último clique</b></div><div class="kv"><span>Onde divulga</span><b>links, vídeos e lives</b></div></div></div>
+  <div class="A pn on4 rise" style="left:1270px;top:360px;width:554px;height:470px"><h3 style="display:flex;align-items:center;gap:14px;height:44px"><i style="width:12px;height:12px;border-radius:50%;background:#25F4EE"></i>TikTok Shop</h3><div style="margin-top:20px"><div class="kv"><span>Comissão</span><b>você define: plano aberto ou direcionado</b></div><div class="kv"><span>Atribuição</span><b>14 dias, último clique</b></div><div class="kv"><span>Onde divulga</span><b>vídeos e lives no app</b></div></div></div>
+  <p class="A strip on5 rise d2" style="left:96px;top:870px;width:1728px">Custo: <span class="hl">só paga quando vende.</span> Ganho: alcance fora do marketplace e a confiança do criador.</p>
+  <p class="src">Comissões e prazos mudam por programa: conferir em cada canal · *Mercado Livre: as fontes divergem (24 a 48 h)</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[30/32 · 2,5 min] Afiliados: outras pessoas vendem por você<br><br>FALA: "Afiliado é uma pessoa, normalmente criador de conteúdo, que divulga o seu produto com um link dele. Se alguém clica e compra dentro do prazo, ele ganha comissão. No Mercado Livre a comissão é definida pelo próprio Mercado Livre, por categoria, e o prazo é curto. Na Shopee existe a comissão da Shopee e você pode oferecer uma comissão extra para atrair afiliados; o prazo é de 7 dias depois do clique e vale o último link clicado. No TikTok Shop você define a comissão: plano aberto para qualquer criador ou direcionado para criadores escolhidos, e a venda conta até 14 dias depois do clique. A vantagem: você só paga quando vende, e o produto chega a quem nunca entraria no marketplace."<br><br>PASSOS: 1 o caminho: o criador divulga com o link → o cliente compra no prazo → comissão só se vender · 2 Mercado Livre: comissão definida pelo Mercado Livre por categoria, atribuição curta · 3 Shopee: comissão da Shopee + extra que você oferece, 7 dias, último clique · 4 TikTok Shop: você define (plano aberto ou direcionado), 14 dias, último clique · 5 custo: só paga quando vende.<br><br>LEMBRAR: Custo por venda (CPA), não por clique · Último clique leva a comissão · Mande amostra para criadores do seu nicho<br><br>CONFERIR: Mercado Livre: quem paga a comissão e o prazo do cookie (fontes falam em 24 a 48 h; uma fala em 3 a 7 dias); comissões de até 16% conforme a categoria. Shopee: 7 dias de atribuição (ajuda oficial da Shopee Singapura; confirmar no Brasil) e a comissão extra do vendedor. TikTok Shop: 14 dias e último clique (documento oficial de criativos de afiliados); comissão mínima e planos no Seller Center.<br><br>FONTE: TikTok (Affiliate Creatives for Ads Overview: 14 dias, último clique); Shopee Help Center (7 dias); Hotmart e Divulga Ninja (afiliados do Mercado Livre).<br><br>MUDE QUANDO: Depois da frase do custo.</aside>
+</section>
+
+<!-- ============ 40 · SEUS PRIMEIROS 7 DIAS ============ -->
+<section id="sete-dias" data-tag="Plano · 7 dias">
+  <h2 class="A h" style="left:96px;top:84px">Seus primeiros 7 dias</h2>
+  <svg class="A wire" style="left:0;top:0" width="1920" height="1080" aria-hidden="true">
+    <path d="M210 340H1710" stroke="rgba(86,82,122,.18)"/>
+    <path class="draw on2" pathLength="1" d="M250 340H420" stroke="#5B4BFF"/><path class="draw on3" pathLength="1" d="M500 340H670" stroke="#5B4BFF"/>
+    <path class="draw on4" pathLength="1" d="M750 340H920" stroke="#5B4BFF"/><path class="draw on5" pathLength="1" d="M1000 340H1170" stroke="#5B4BFF"/>
+    <path class="draw on6" pathLength="1" d="M1250 340H1420" stroke="#5B4BFF"/><path class="draw on7" pathLength="1" d="M1500 340H1670" stroke="#12A383"/>
+  </svg>
+  <span class="A nb l on1 pop" style="left:170px;top:300px">D1</span><span class="A nb l on2 pop" style="left:420px;top:300px">D2</span><span class="A nb l on3 pop" style="left:670px;top:300px">D3</span>
+  <span class="A nb l on4 pop" style="left:920px;top:300px">D4</span><span class="A nb l on5 pop" style="left:1170px;top:300px">D5</span><span class="A nb l on6 pop" style="left:1420px;top:300px">D6</span><span class="A nb l ok on7 pop" style="left:1670px;top:300px">D7</span>
+  <div class="A pn on1 rise d2" style="left:100px;top:420px;width:220px;height:300px;padding:24px 20px;text-align:center"><span class="ib" style="margin:0 auto"><i data-i="id"></i></span><p style="color:var(--tx);font-size:23px;margin-top:18px">CNPJ, conta de vendedor e Mercado Pago</p></div>
+  <div class="A pn on2 rise d2" style="left:350px;top:420px;width:220px;height:300px;padding:24px 20px;text-align:center"><span class="ib" style="margin:0 auto"><i data-i="calc"></i></span><p style="color:var(--tx);font-size:23px;margin-top:18px">Escolher 3 produtos e calcular o preço</p></div>
+  <div class="A pn on3 rise d2" style="left:600px;top:420px;width:220px;height:300px;padding:24px 20px;text-align:center"><span class="ib" style="margin:0 auto"><i data-i="camera"></i></span><p style="color:var(--tx);font-size:23px;margin-top:18px">Fotos e vídeo</p></div>
+  <div class="A pn on4 rise d2" style="left:850px;top:420px;width:220px;height:300px;padding:24px 20px;text-align:center"><span class="ib" style="margin:0 auto"><i data-i="file"></i></span><p style="color:var(--tx);font-size:23px;margin-top:18px">Criar os anúncios</p></div>
+  <div class="A pn on5 rise d2" style="left:1100px;top:420px;width:220px;height:300px;padding:24px 20px;text-align:center"><span class="ib" style="margin:0 auto"><i data-i="pack"></i></span><p style="color:var(--tx);font-size:23px;margin-top:18px">Envio e embalagens</p></div>
+  <div class="A pn on6 rise d2" style="left:1350px;top:420px;width:220px;height:300px;padding:24px 20px;text-align:center"><span class="ib" style="margin:0 auto"><i data-i="chat"></i></span><p style="color:var(--tx);font-size:23px;margin-top:18px">Responder perguntas e ajustar</p></div>
+  <div class="A pn ok on7 rise d2" style="left:1600px;top:420px;width:220px;height:300px;padding:24px 20px;text-align:center"><span class="ib ok" style="margin:0 auto"><i data-i="tag"></i></span><p style="color:var(--tx);font-size:23px;margin-top:18px">1ª promoção, se a margem fechar</p></div>
+  <p class="A strip c on7 rise d5 mid" style="top:800px">Comece pequeno e cuide da reputação <span class="hl">desde a primeira venda</span>.</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[31/32 · 1,5 min] Seus primeiros 7 dias<br><br>FALA: "O plano da primeira semana. Dia 1: CNPJ, conta de vendedor e Mercado Pago. Dia 2: escolham 3 produtos que conhecem bem e calculem o preço. Dia 3: fotos e vídeo. Dia 4: anúncios. Dia 5: envio e embalagens. Dia 6: respondam perguntas e ajustem. Dia 7: se a margem fechar, a primeira promoção."<br><br>PASSOS: Linha do tempo D1 a D7, um dia por passo: CNPJ, conta e Mercado Pago · 3 produtos e preço · fotos e vídeo · anúncios · envio e embalagens · perguntas e ajustes · 1ª promoção (se a margem fechar).<br><br>LEMBRAR: Começar pequeno, com produtos que conhece · O checklist de 1 página vai para todos<br><br>MUDE QUANDO: Quando o Dia 7 e a frase aparecerem.</aside>
+</section>
+
+<!-- ============ 41 · PERGUNTAS ============ -->
+<section id="fim" data-tag="Encerramento">
+  <div class="A ring enter" data-ring="560" style="left:680px;top:420px;--o:.35"></div>
+  <p class="A lb off1 mid" style="top:520px;color:var(--cy);transition:opacity .4s">Recapitulando</p>
+  <div data-mv="200 200|885 300 h" style="width:150px;text-align:center;transition:left 1s var(--e2),top 1s var(--e2),opacity .3s .8s"><span class="ib l" style="margin:0 auto;background:var(--bg2)"><i data-i="monitor"></i></span><p class="lb" style="margin-top:12px;color:var(--tx2)">e-commerce</p></div>
+  <div data-mv="1570 200|885 300 h" style="width:150px;text-align:center;transition:left 1s var(--e2),top 1s var(--e2),opacity .3s .8s"><span class="ib l" style="margin:0 auto;background:var(--bg2)"><i data-i="grid"></i></span><p class="lb" style="margin-top:12px;color:var(--tx2)">ecossistema</p></div>
+  <div data-mv="160 640|885 300 h" style="width:150px;text-align:center;transition:left 1s var(--e2),top 1s var(--e2),opacity .3s .8s"><span class="ib l" style="margin:0 auto;background:var(--bg2)"><i data-i="clip"></i></span><p class="lb" style="margin-top:12px;color:var(--tx2)">o que precisa</p></div>
+  <div data-mv="1610 640|885 300 h" style="width:150px;text-align:center;transition:left 1s var(--e2),top 1s var(--e2),opacity .3s .8s"><span class="ib l" style="margin:0 auto;background:var(--bg2)"><i data-i="file"></i></span><p class="lb" style="margin-top:12px;color:var(--tx2)">anúncio</p></div>
+  <div data-mv="500 820|885 300 h" style="width:150px;text-align:center;transition:left 1s var(--e2),top 1s var(--e2),opacity .3s .8s"><span class="ib l" style="margin:0 auto;background:var(--bg2)"><i data-i="truck"></i></span><p class="lb" style="margin-top:12px;color:var(--tx2)">envio</p></div>
+  <div data-mv="885 820|885 300 h" style="width:150px;text-align:center;transition:left 1s var(--e2),top 1s var(--e2),opacity .3s .8s"><span class="ib l" style="margin:0 auto;background:var(--bg2)"><i data-i="calc"></i></span><p class="lb" style="margin-top:12px;color:var(--tx2)">preço</p></div>
+  <div data-mv="1270 820|885 300 h" style="width:150px;text-align:center;transition:left 1s var(--e2),top 1s var(--e2),opacity .3s .8s"><span class="ib l" style="margin:0 auto;background:var(--bg2)"><i data-i="mega"></i></span><p class="lb" style="margin-top:12px;color:var(--tx2)">tráfego</p></div>
+  <div class="A pn cy on1 pop d6" style="left:690px;top:140px;width:540px;height:250px;padding:34px 40px">
+    <p class="lb" style="color:var(--cy)">Para levar</p>
+    <div class="row" style="margin-top:28px"><span class="ib s ok"><i data-i="check"></i></span><b style="font-size:32px">Checklist de 1 página</b></div>
+    <div class="row" style="margin-top:22px"><span class="ib s ok"><i data-i="check"></i></span><b style="font-size:32px">Plano de 7 dias</b></div>
+  </div>
+  <h2 class="A hxl on2 rise mid" style="top:590px;font-size:140px">Perguntas?</h2>
+  <p class="A on2 rise d3 mid" style="top:800px;font-size:28px;color:var(--tx2)">Comece pelo Dia 1. Regras e tarifas mudam: confira sempre na Central de Vendedores.</p>
+  <span class="fragment mk"></span><span class="fragment mk"></span>
+  <aside class="notes">[32/32 · 1 min] Perguntas<br><br>FALA: "Recapitulando: o que é e-commerce, o ecossistema, o que você precisa, o anúncio, o envio, o preço e o tráfego. Vocês levam o checklist e o plano de 7 dias. Comecem pelo Dia 1. Vamos às perguntas."<br><br>PASSOS: Escuro. "Recapitulando" com 7 ícones dos blocos · 1 os ícones voam para o centro e vira o quadro "Para levar: checklist de 1 página, plano de 7 dias" · 2 "Perguntas?" e "Comece pelo Dia 1".<br><br>LEMBRAR: Compartilhar o checklist · Fica parado neste slide durante as perguntas<br><br>MUDE QUANDO: Fica até o fim das perguntas.</aside>
+</section>
+
+</div></div>
+<script src="vendor/reveal/reveal.js"></script>
+<script src="vendor/reveal/plugin/notes/notes.js"></script>
+<script src="motor.js"></script>
+</body>
+</html>
