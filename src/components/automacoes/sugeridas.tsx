@@ -839,48 +839,52 @@ const SECOES: { titulo: string; regras: CodigoRegra[] }[] = [
   { titulo: "Só avisos", regras: ["meli_paga", "concorrente"] },
 ];
 
-const ONDE_CURTO = { tabela: "sobre a tabela", custo: "sobre o custo", ambas: "nas duas" } as const;
+const ONDE_CURTO = { tabela: "regra da tabela", custo: "regra de custo", ambas: "vale sempre" } as const;
 const pctBr = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const BASES_ROBO: { value: Parametros["baseMinimo"]; label: string }[] = [
   { value: "preco", label: "Tabela de preço" },
   { value: "margem", label: "Custo e margem" },
   { value: "duas", label: "O maior dos dois" },
 ];
-const NOME_CURTO: Partial<Record<CodigoRegra, string>> = {
-  tolerancia: "Tolerância", parado: "Parado: mais desconto", margem: "Margem mínima", parado_custo: "Parado: margem menor",
-  aumento: "Aumentar mínimos", meta: "Convite com preço nosso", baixar: "Baixar campanha no ar", reescrever: "Corrigir agendada",
-  estoque_curto: "Segurar estoque acabando", relampago: "Unidades no relâmpago", pre_acordo: "Pré-acordo fora",
-  lista_fora: "Lista de fora", abaixo_minimo: "Parar se já está abaixo", meli_paga: "Marcar quando o Meli paga", concorrente: "Avisar concorrente",
-};
-
-/** Cada regra do robô na raia em que mexe. A margem, na base de tabela, é trava: fica acesa mesmo fora da raia. */
+/** Cada regra do robô numa frase, com o número dentro. A margem, na base de tabela, é trava: fica acesa mesmo fora da raia. */
 function mapaRobo(p: Parametros, setP: (p: Parametros) => void, cob: ReturnType<typeof cobertura>): RegraNoMapa[] {
   const liga = (c: CodigoRegra) => !p.regrasDesligadas.includes(c);
   const tol = p.baseMinimo !== "margem" && liga("tolerancia") ? p.toleranciaPct : 0;
-  const ate = (c: RegraDePreco) => (p.ateTolerancia.includes(c) && tol > 0 ? `até −${pctBr(tol)}` : "até o mínimo");
-  const valor: Partial<Record<CodigoRegra, string | undefined>> = {
-    tolerancia: p.toleranciaPct > 0 ? `−${pctBr(p.toleranciaPct)}` : "0%", parado: `−${pctBr(p.toleranciaParadoPct)}`,
-    margem: p.margemMinimaPct == null ? "sem margem" : pctBr(p.margemMinimaPct),
-    parado_custo: p.margemParadoPct == null ? "sem margem" : pctBr(p.margemParadoPct),
-    aumento: p.aumentoMinimoPct > 0 ? `+${pctBr(p.aumentoMinimoPct)}` : undefined,
-    meta: ate("meta"), baixar: ate("baixar"), reescrever: ate("reescrever"),
-    estoque_curto: `< ${p.coberturaBaixaDias} dias`, relampago: pctBr(p.unidadesRelampagoPct),
-    lista_fora: p.listaFora.length ? `${p.listaFora.length} SKUs` : "vazia",
+  const ate = (c: RegraDePreco) => (p.ateTolerancia.includes(c) && tol > 0 ? `mínimo −${pctBr(tol)}` : "mínimo");
+  const m = p.margemMinimaPct;
+  const daTabela = p.baseMinimo === "preco";
+  /* [ligada, desligada] */
+  const frase: Record<CodigoRegra, [string, string]> = {
+    tolerancia: [p.toleranciaPct > 0 ? `Aceita oferta do Meli até ${pctBr(p.toleranciaPct)} abaixo da tabela` : "Tolerância de 0%: só aceita oferta que paga a tabela inteira", "Só aceita oferta que paga a tabela inteira"],
+    parado: [`Produto parado há ${p.diasParado} dias ou com estoque sobrando aceita mais ${pctBr(p.toleranciaParadoPct)} de desconto`, "Produto parado tem a mesma tolerância dos outros"],
+    margem: daTabela
+      ? [m == null ? "Margem mínima não definida: a margem não conta" : `Nunca aceita menos de ${pctBr(m)} de margem, mesmo dentro da tolerância`, "A margem não conta: vale só a tabela"]
+      : [m == null ? "Margem mínima não definida" : `O mínimo é o preço que deixa ${pctBr(m)} de margem`, ""],
+    parado_custo: [p.margemParadoPct == null ? "Produto parado: margem menor ainda não definida" : `Produto parado aceita ${pctBr(p.margemParadoPct)} de margem no lugar da mínima`, "Produto parado segue a margem mínima"],
+    aumento: [`Sobe todos os mínimos em ${pctBr(p.aumentoMinimoPct)}, para sobrar cupom`, "Mínimos sem acréscimo"],
+    meta: [`Convite em que você escolhe o preço: entra no ${ate("meta")}`, "Não entra em convite em que você escolhe o preço"],
+    baixar: [`Campanha já no ar e mais cara: baixa até o ${ate("baixar")}`, "Não mexe em campanha que já está no ar"],
+    reescrever: [`Campanha agendada: acerta o preço para o ${ate("reescrever")} antes de começar`, "Não mexe em campanha agendada"],
+    estoque_curto: [`Estoque para menos de ${p.coberturaBaixaDias} dias: vem desmarcado e fica fora do relâmpago`, "Estoque acabando é tratado como os outros"],
+    relampago: [`No relâmpago, oferece só ${pctBr(p.unidadesRelampagoPct)} do estoque`, "No relâmpago, oferece todo o estoque que o Meli aceita"],
+    pre_acordo: ["Pré-acordo com o comercial do Meli fica de fora", "Pré-acordo entra como as outras"],
+    lista_fora: [p.listaFora.length ? `${p.listaFora.length} SKUs nunca são sugeridos` : "Lista de SKUs que nunca entram: vazia", "Lista de SKUs que nunca entram: ignorada"],
+    abaixo_minimo: ["Já vende abaixo do mínimo: só avisa, não sugere", "Sugere mesmo já vendendo abaixo do mínimo"],
+    meli_paga: ["Marca quando o Meli paga parte do desconto", "Não marca quando o Meli paga parte"],
+    concorrente: ["Avisa quando o concorrente do catálogo está mais barato", "Sem aviso de concorrente mais barato"],
   };
-  const trava = p.baseMinimo === "preco" && liga("margem") && p.margemMinimaPct != null;
+  const trava = daTabela && liga("margem") && m != null;
   return REGRAS_DO_ROBO.map((r): RegraNoMapa => {
     const est = estadoDaRegra(r, p, cob);
-    const fixa = r.codigo === "margem" && p.baseMinimo !== "preco";
+    const fixa = r.codigo === "margem" && !daTabela;
     const desligada = est.motivo === "desligada" || (r.codigo === "aumento" && !(p.aumentoMinimoPct > 0));
     /* Base que não usa a raia já aparece na raia apagada; aqui só a falta de dado apaga a regra. */
     const semDado = !desligada && (est.motivo?.startsWith("0 de") ?? false);
-    const travando = r.codigo === "margem" && trava && !semDado;
     return {
-      id: r.codigo, onde: r.base, nome: NOME_CURTO[r.codigo] ?? r.nome,
-      valor: desligada ? undefined : valor[r.codigo],
+      id: r.codigo, onde: r.base, texto: frase[r.codigo][desligada ? 1 : 0],
       ligada: !desligada && !semDado,
-      vale: travando,
-      nota: semDado ? est.motivo ?? undefined : travando ? "trava a tabela" : undefined,
+      vale: r.codigo === "margem" && trava && !semDado,
+      nota: semDado ? `sem efeito: ${est.motivo}` : undefined,
       onVirar: fixa ? undefined : () => setP(virarRegra(p, r.codigo)),
     };
   });
@@ -919,12 +923,13 @@ function cenasRobo(p: Parametros): CenaExemplo[] {
   const faixa = piso < m - 0.005 ? { de: piso, ate: m, rotulo: "tolerância" } : null;
   const alto = r2(Math.max(m, piso) * 1.12), baixo = r2(piso * 0.95);
   const meli = (valor: number) => ({ valor, rotulo: "Meli pede" });
-  const cenas: CenaExemplo[] = [{ id: "acima", titulo: "Meli pede mais", pede: meli(alto), marcas, faixa, sai: alto, resultado: "Aceita o preço do Meli" }];
+  const ondeTrava = travou(piso, tol) && p.margemMinimaPct != null ? `, onde a margem de ${pctBr(p.margemMinimaPct)} segura` : ", o menor preço que você aceita";
+  const cenas: CenaExemplo[] = [{ id: "acima", titulo: "Meli pede mais", pede: meli(alto), marcas, faixa, sai: alto, conta: `O Meli pediu ${money(alto)}, acima do seu mínimo de ${money(m)}.`, resultado: "Aceita o preço do Meli" }];
   if (faixa) {
     const v = r2((piso + m) / 2);
-    cenas.push({ id: "meio", titulo: "Pede na tolerância", pede: meli(v), marcas, faixa, sai: v, resultado: "Aceita: está na tolerância" });
+    cenas.push({ id: "meio", titulo: "Pede na tolerância", pede: meli(v), marcas, faixa, sai: v, conta: `O Meli pediu ${money(v)}: abaixo do mínimo de ${money(m)}, mas dentro da tolerância (até ${money(piso)}).`, resultado: "Aceita o preço do Meli" });
   }
-  cenas.push({ id: "abaixo", titulo: "Pede menos", pede: meli(baixo), marcas, faixa, sai: null, resultado: `Fica fora: abaixo de ${money(piso)}` });
+  cenas.push({ id: "abaixo", titulo: "Pede menos", pede: meli(baixo), marcas, faixa, sai: null, conta: `O Meli pediu ${money(baixo)}: abaixo de ${money(piso)}${ondeTrava}.`, resultado: "Fica fora" });
   const sp = sugerir(itemExemplo(hoje, true), p, {}, hoje);
   if (sp.minimoEfetivo != null && sp.minimoEfetivo < piso - 0.005) {
     const pp = sp.minimoEfetivo;
@@ -933,12 +938,13 @@ function cenasRobo(p: Parametros): CenaExemplo[] {
     cenas.push({
       id: "parado", titulo: "Item parado", pede: meli(v), faixa: { de: pp, ate: m, rotulo: "parado" }, sai: v,
       marcas: [...marcas, { valor: pp, rotulo: trava ? nomeMargem : "Parado", trava }],
-      resultado: `Parado há 40 dias: aceita até ${money(pp)}`,
+      conta: `Produto sem venda há 40 dias. O Meli pediu ${money(v)}: com o desconto de parado, aceita até ${money(pp)}${trava ? " (aí a margem segura)" : ""}.`,
+      resultado: "Aceita o preço do Meli",
     });
   }
   if (liga("meta")) {
     const alvo = p.ateTolerancia.includes("meta") ? s.pisoSemGiro ?? m : m;
-    cenas.push({ id: "nosso", titulo: "Convite, preço nosso", pede: { valor: alto, rotulo: "Preço de hoje" }, marcas, faixa, sai: alvo, resultado: `Entra a ${money(alvo)}` });
+    cenas.push({ id: "nosso", titulo: "Convite, preço nosso", pede: { valor: alto, rotulo: "Preço de hoje" }, marcas, faixa, sai: alvo, conta: `Convite em que você escolhe o preço. Hoje o anúncio está a ${money(alto)}.`, resultado: `Entra a ${money(alvo)}` });
   }
   return cenas;
 }
@@ -971,7 +977,7 @@ function PainelDoRobo({ params, itens, onAplicar }: {
       base={<Segmented options={BASES_ROBO} value={p.baseMinimo} onChange={(b) => mexer({ ...p, baseMinimo: b })} />}
       usa={{ tabela: p.baseMinimo !== "margem", custo: p.baseMinimo !== "preco" }}
       regras={mapaRobo(p, mexer, cob)}
-      exemplo={<ExemploAnimado cenas={cenasRobo(p)} topo={<div className="prg-ex-topo"><b>Exemplo</b><span>tabela R$ 100,00 · custo R$ 53,80 com frete</span></div>} />}
+      exemplo={<ExemploAnimado cenas={cenasRobo(p)} topo={<div className="prg-ex-topo"><b>Exemplo</b><span>produto com tabela de R$ 100,00 e custo de R$ 53,80 (com frete)</span></div>} />}
       mudou={JSON.stringify(p) !== JSON.stringify(params)}
       salvando={salvando}
       situacao={situacao}

@@ -10,22 +10,22 @@ export type Onde = "tabela" | "custo" | "ambas";
 
 export type RegraNoMapa = {
   id: string;
-  nome: string;
-  valor?: string;
+  /** A regra numa frase, com o número dentro: "Aceita oferta do Meli até 5% abaixo da tabela". */
+  texto: string;
   onde: Onde;
   ligada: boolean;
   /** Segue valendo mesmo com a raia fora da base (a margem que trava a tabela). */
   vale?: boolean;
-  /** Três ou quatro palavras: "trava a tabela", "sem custo". */
+  /** Por que não vale, em poucas palavras: "falta custo". */
   nota?: string;
   /** Sem isto, a regra não tem liga e desliga: só mostra o valor. */
   onVirar?: () => void;
 };
 
 const RAIAS: { onde: Onde; titulo: string }[] = [
-  { onde: "tabela", titulo: "Sobre a tabela de preço" },
-  { onde: "custo", titulo: "Sobre custo e margem" },
-  { onde: "ambas", titulo: "Nas duas" },
+  { onde: "tabela", titulo: "Regras da tabela de preço" },
+  { onde: "custo", titulo: "Regras de custo e margem" },
+  { onde: "ambas", titulo: "Valem sempre" },
 ];
 
 /**
@@ -72,17 +72,19 @@ export function PainelRegras({ id, titulo, escopo, base, usa, regras, exemplo, m
       <p className="prg-escopo">{escopo}</p>
       <div className="prg-topo">
         <div className="prg-mapa">
-          <div className="prg-base"><span>Mínimo vem de</span>{base}</div>
+          <div className="prg-base"><span>Seu preço mínimo vem de onde?</span>{base}</div>
           <div className="prg-raias">
             {RAIAS.map(({ onde, titulo: t }) => {
               const lista = regras.filter((r) => r.onde === onde);
               if (!lista.length) return null;
               const fora = onde !== "ambas" && !usa[onde];
-              const ligadas = lista.filter((r) => r.ligada && (!fora || r.vale)).length;
+              const trava = fora && lista.some((r) => r.ligada && r.vale);
+              const porque = onde === "tabela" ? "o mínimo vem do custo" : "o mínimo vem da tabela";
               return (
                 <section key={onde} className={`prg-raia ${onde}${fora ? " fora" : ""}`} aria-label={t}>
-                  <h3>{t}<span>{fora ? (ligadas ? "só a trava" : "fora da base") : `${ligadas} de ${lista.length} ligadas`}</span></h3>
-                  <div className="prg-chips">{lista.map((r) => <Chip key={r.id} r={r} apagada={fora && !r.vale} />)}</div>
+                  <h3>{t}</h3>
+                  {fora && <p className="prg-raia-sit">{trava ? `Só a margem vale agora, como trava: ${porque}` : `Não valem agora: ${porque}`}</p>}
+                  <div className="prg-linhas">{lista.map((r) => <Linha key={r.id} r={r} apagada={fora && !r.vale} />)}</div>
                 </section>
               );
             })}
@@ -102,14 +104,13 @@ export function PainelRegras({ id, titulo, escopo, base, usa, regras, exemplo, m
   );
 }
 
-function Chip({ r, apagada }: { r: RegraNoMapa; apagada: boolean }) {
-  const cls = `prg-chip${r.ligada ? " on" : ""}${apagada ? " apagada" : ""}${r.onVirar ? "" : " fixa"}`;
+/** Uma regra por linha: a chave à esquerda e a frase, que já diz o que acontece. */
+function Linha({ r, apagada }: { r: RegraNoMapa; apagada: boolean }) {
+  const cls = `prg-linha${r.ligada ? " on" : ""}${apagada ? " apagada" : ""}${r.onVirar ? "" : " fixa"}`;
   const miolo = (
     <>
-      {r.onVirar && <span className="luz" aria-hidden="true" />}
-      <span className="nm">{r.nome}</span>
-      {r.valor && <b>{r.valor}</b>}
-      {r.nota && <span className="nota">{r.nota}</span>}
+      {r.onVirar ? <span className="chave" aria-hidden="true" /> : <span className="ponto" aria-hidden="true" />}
+      <span className="tx">{r.texto}{r.nota && <em> · {r.nota}</em>}</span>
     </>
   );
   return r.onVirar
@@ -128,6 +129,8 @@ export type CenaExemplo = {
   faixa?: { de: number; ate: number; rotulo: string } | null;
   /** Nulo: fica fora. */
   sai: number | null;
+  /** O que aconteceu, em uma frase com os números: "O Meli pediu R$ 118,00, acima do seu mínimo de R$ 100,00." */
+  conta: string;
   resultado: string;
 };
 
@@ -142,7 +145,7 @@ export function ExemploAnimado({ cenas, topo }: { cenas: CenaExemplo[]; topo?: R
   const k = n ? Math.min(i, n - 1) : 0;
   React.useEffect(() => {
     if (preso || n < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setTimeout(() => setI((k + 1) % n), 6000);
+    const t = window.setTimeout(() => setI((k + 1) % n), 9000);
     return () => window.clearTimeout(t);
   }, [k, n, preso]);
   if (!n) return null;
@@ -157,6 +160,14 @@ export function ExemploAnimado({ cenas, topo }: { cenas: CenaExemplo[]; topo?: R
   return (
     <figure className="prg-ex">
       {topo}
+      {n > 1 && (
+        <div className="prg-cenas" role="group" aria-label="Cenas do exemplo">
+          {cenas.map((cc, j) => (
+            <button key={cc.id} type="button" aria-pressed={j === k} onClick={() => { setI(j); setPreso(true); }}>{cc.titulo}</button>
+          ))}
+        </div>
+      )}
+      <p key={`c${assinatura}`} className="prg-conta">{c.conta}</p>
       <div className="prg-palco" key={assinatura}>
         <span className="prg-eixo" />
         {c.faixa && c.faixa.ate > c.faixa.de && (
@@ -171,13 +182,6 @@ export function ExemploAnimado({ cenas, topo }: { cenas: CenaExemplo[]; topo?: R
         <span className={`prg-ponto${c.sai == null ? " fora" : ""}`} style={{ "--de": x(c.pede.valor), "--ate": x(c.sai ?? c.pede.valor) } as React.CSSProperties} />
       </div>
       <figcaption key={`r${assinatura}`} className={`prg-res${c.sai == null ? " fora" : ""}`} aria-live="polite">{c.resultado}</figcaption>
-      {n > 1 && (
-        <div className="prg-cenas" role="group" aria-label="Cenas do exemplo">
-          {cenas.map((cc, j) => (
-            <button key={cc.id} type="button" aria-pressed={j === k} onClick={() => { setI(j); setPreso(true); }}>{cc.titulo}</button>
-          ))}
-        </div>
-      )}
     </figure>
   );
 }

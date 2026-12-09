@@ -69,21 +69,35 @@ export const usaDaPlanilha = (e: EstadoRegras) => ({ tabela: e.modo !== "margem"
 /** Cada regra na raia em que mexe, com liga e desliga onde houver. */
 export function mapaPlanilha(e: EstadoRegras, onMudar: (e: EstadoRegras) => void): RegraNoMapa[] {
   const c = e.chaves;
-  const tol = pct(numeroBr(e.tolerancia));
+  const t = numeroBr(e.tolerancia);
+  const tol = pct(t);
+  const menos = t > 0 ? `mínimo −${tol}` : "mínimo";
+  const m = pct(numeroBr(e.margemMinima));
   const mudar = (novo: Partial<ChavesPlanilha>) => onMudar({ ...e, chaves: { ...c, ...novo } });
   const extra = fracaoExtra(e.descontoExtra);
+  const NOME: Record<CasoPlanilha, string> = { reducao: "Campanha com redução de tarifa", semReducao: "Campanha do Meli sem redução", nossa: "Campanha criada por nós" };
+  const frase = (caso: CasoPlanilha) => {
+    const preco = c[`${caso}Preco`];
+    const aceita = c[`${caso}Tolerancia`] || preco === "tolerancia" ? menos : "mínimo";
+    if (caso === "nossa") {
+      if (preco === "canal") return `usa o preço da planilha e aceita até o ${aceita}`;
+      if (preco === "minimo") return `entra no mínimo; se ele não der 5% de desconto, ${c.nossaTolerancia ? "usa a tolerância" : "fica fora"}`;
+      return `entra no ${menos}`;
+    }
+    if (preco === "canal") return `fica no preço do Meli e aceita até o ${aceita}`;
+    if (preco === "minimo") return `se o Meli pedir mais, baixa para o mínimo; aceita até o ${aceita}`;
+    return `baixa e aceita até o ${menos}`;
+  };
   return [
-    { id: "piso", onde: "tabela", nome: "Tabela é piso", ligada: e.tabelaComoPiso, onVirar: () => onMudar({ ...e, tabelaComoPiso: !e.tabelaComoPiso }) },
-    { id: "margem", onde: "custo", nome: "Margem mínima", valor: pct(numeroBr(e.margemMinima)), ligada: true },
-    { id: "fura", onde: "custo", nome: "Tolerância fura a margem", ligada: e.furaMargem, onVirar: () => onMudar({ ...e, furaMargem: !e.furaMargem }) },
-    { id: "tolerancia", onde: "ambas", nome: "Tolerância", valor: `−${tol}`, ligada: numeroBr(e.tolerancia) > 0 },
-    { id: "aumento", onde: "ambas", nome: "Aumentar mínimos", valor: c.aumento ? `+${pct(c.aumentoPct)}` : undefined, ligada: c.aumento, onVirar: () => mudar({ aumento: !c.aumento }) },
-    ...CASOS.map(({ caso, titulo }): RegraNoMapa => {
-      const preco = c[`${caso}Preco`];
-      const valor = preco === "canal" ? (caso === "nossa" ? "preço da planilha" : "não baixa") : preco === "minimo" ? "até o mínimo" : `até −${tol}`;
-      return { id: caso, onde: "ambas", nome: titulo, valor: c[caso] ? valor : undefined, ligada: c[caso], onVirar: () => mudar({ [caso]: !c[caso] }) };
-    }),
-    ...(extra > 0 ? [{ id: "extra", onde: "ambas" as const, nome: "Desconto extra", valor: pct(extra * 100), nota: "só nesta rodada", ligada: true }] : []),
+    { id: "piso", onde: "tabela", texto: `Onde o Meli não dá preço, sai no ${e.tabelaComoPiso ? menos : "mínimo cheio"}`, ligada: e.tabelaComoPiso, onVirar: () => onMudar({ ...e, tabelaComoPiso: !e.tabelaComoPiso }) },
+    { id: "margem", onde: "custo", texto: `O mínimo é o preço que deixa ${m} de margem`, ligada: true },
+    { id: "fura", onde: "custo", texto: e.furaMargem ? `A tolerância pode vender com menos de ${m} de margem` : `Mesmo usando a tolerância, sobra ${m} de margem`, ligada: e.furaMargem, onVirar: () => onMudar({ ...e, furaMargem: !e.furaMargem }) },
+    { id: "tolerancia", onde: "ambas", texto: t > 0 ? `Tolerância: aceita até ${tol} abaixo do mínimo` : "Sem tolerância: nada abaixo do mínimo", ligada: t > 0 },
+    { id: "aumento", onde: "ambas", texto: c.aumento ? `Sobe todos os mínimos em ${pct(c.aumentoPct)}, para sobrar cupom` : "Mínimos sem acréscimo", ligada: c.aumento, onVirar: () => mudar({ aumento: !c.aumento }) },
+    ...CASOS.map(({ caso }): RegraNoMapa => ({
+      id: caso, onde: "ambas", texto: `${NOME[caso]}: ${c[caso] ? frase(caso) : "não participa"}`, ligada: c[caso], onVirar: () => mudar({ [caso]: !c[caso] }),
+    })),
+    ...(extra > 0 ? [{ id: "extra", onde: "ambas" as const, texto: `Desconto extra de ${pct(extra * 100)}, só nesta rodada`, ligada: true }] : []),
   ];
 }
 
@@ -121,8 +135,12 @@ function cenasDoCaso(e: EstadoRegras, caso: CasoPlanilha): CenaExemplo[] {
   ];
   return pedidos.map(({ id, titulo, pede }) => {
     const p = exemplo(e, caso, MIN, pede, CHEIO).preco;
-    const resultado = p == null ? "Não participa" : Math.abs(p - pede) < 0.01 ? (caso === "nossa" ? "Entra no preço da planilha" : "Aceita o preço do Meli") : `Oferta ${money(p)}`;
-    return { id, titulo, pede: { valor: pede, rotulo: veio }, marcas, faixa, sai: p, resultado };
+    const resultado = p == null ? "Fica fora" : Math.abs(p - pede) < 0.01 ? (caso === "nossa" ? "Entra no preço da planilha" : "Aceita o preço do Meli") : `Entra a ${money(p)}`;
+    const quem = `${caso === "nossa" ? "A planilha traz" : "O Meli pediu"} ${money(pede)}`;
+    const conta = id === "acima" ? `${quem}, acima do seu mínimo de ${money(m)}.`
+      : id === "meio" ? `${quem}: abaixo do mínimo de ${money(m)}, mas dentro da tolerância de ${pct(t * 100)} (até ${money(fundo)}).`
+      : t > 0 ? `${quem}: abaixo de ${money(fundo)}, que é o mínimo menos a tolerância.` : `${quem}: abaixo do seu mínimo de ${money(m)}.`;
+    return { id, titulo, pede: { valor: pede, rotulo: veio }, marcas, faixa, sai: p, conta, resultado };
   });
 }
 const c0 = (e: EstadoRegras) => e.chaves.aumento && e.chaves.aumentoPct > 0;
@@ -139,7 +157,7 @@ export function ExemploPlanilha({ e }: { e: EstadoRegras }) {
       cenas={cenasDoCaso(e, atual.caso)}
       topo={
         <div className="prg-ex-topo">
-          <b>Exemplo</b><span>mínimo R$ 100,00</span>
+          <b>Exemplo</b><span>produto com mínimo de R$ 100,00</span>
           {ligados.length > 1 && (
             <div className="prg-tipos" role="group" aria-label="Tipo de campanha">
               {ligados.map((x) => <button key={x.caso} type="button" aria-pressed={x.caso === atual.caso} onClick={() => setCaso(x.caso)}>{x.titulo}</button>)}
