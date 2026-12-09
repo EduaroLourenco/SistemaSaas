@@ -310,7 +310,7 @@ export function avaliarGatilhos(e: EntradaGatilhos): Gatilho[] {
       if (melhor) {
         g.push({
           id: "G18", nome: "Convite que resolve", slide: "S5", impacto: -l.delta, ...doItem(l),
-          texto: `Convite ${melhor.tipo} "${melhor.promocao}" a ${brl(melhor.preco)} (hoje ${brl(l.precoAtual)})${melhor.fim ? ` até ${dm(melhor.fim)}` : ""} · piso não conferido`,
+          texto: `Convite "${melhor.promocao}" a ${brl(melhor.preco)} (hoje ${brl(l.precoAtual)})${melhor.fim ? ` até ${dm(melhor.fim)}` : ""} · piso não conferido`,
           numeros: { precoConvite: melhor.preco, precoAtual: l.precoAtual, mlb: melhor.mlb }, destino: "/automacoes", hipotese: true,
         });
       }
@@ -350,7 +350,8 @@ export function avaliarGatilhos(e: EntradaGatilhos): Gatilho[] {
       id: certo ? "G19" : "G20", nome: `Promoção ${certo ? "deu certo" : "sem efeito"} · ${p.origem === "Meli" ? "Mercado Livre" : "planilha da Gerizo"}`, slide: "S8",
       // O que se atribui à promoção: o efeito (p.p. acima ou abaixo do controle) sobre a receita de antes.
       impacto: Math.abs(((p.efeito ?? 0) / 100) * p.receitaParticipantes.antes),
-      texto: `${p.nome}${p.origem === "Meli" ? " · no Mercado Livre" : " · planilha da Gerizo"} · ${p.participam} anúncios entraram · ${p.efeito == null ? p.veredito : `cresceram ${Math.abs(Math.round(p.efeito))} pontos ${p.efeito > 0 ? "acima" : "abaixo"} de quem ficou de fora`}`,
+      // A data separa campanhas de mesmo nome ("Com redução de tarifas" aparece várias vezes no mês).
+      texto: `${p.nome} (${dm(p.processadaEm.slice(0, 10))})${p.origem === "Meli" ? " · no Mercado Livre" : " · planilha da Gerizo"} · ${p.participam} anúncios entraram · ${p.efeito == null ? p.veredito : `cresceram ${Math.abs(Math.round(p.efeito))} pontos ${p.efeito > 0 ? "acima" : "abaixo"} de quem ficou de fora`}`,
       numeros: { efeito: p.efeito, crescimento: p.crescimento, desde: p.processadaEm.slice(0, 10), dias: p.dias }, destino: "/planejamento/resultados",
     });
   }

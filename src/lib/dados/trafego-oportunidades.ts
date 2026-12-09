@@ -193,7 +193,8 @@ export function classificarOportunidades(entradas: EntradaOportunidade[]): {
       visitasTeto != null &&
       e.visitas! >= VISITAS_MINIMAS &&
       e.unidades >= UNIDADES_MINIMAS &&
-      conversao >= conversaoMediana &&
+      // 30% acima da mediana: 1,8% contra 1,7% é ruído, não oferta que convence.
+      conversao >= conversaoMediana * 1.3 &&
       e.visitas! <= visitasTeto &&
       (e.margemPct == null || e.margemPct > 0) &&
       temEstoque &&

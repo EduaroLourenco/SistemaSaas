@@ -40,3 +40,15 @@
 @media(max-width:640px){.gx-deck header{gap:8px;flex-wrap:wrap;padding:8px 14px}.gx-deck header>span:nth-child(2){font-size:10px}.gx-stage{justify-content:flex-start;padding-top:18px}.gx-deck footer{flex-wrap:wrap;padding:8px 14px 12px}.gx-source{flex:1;min-width:140px}.gx-chart{height:clamp(140px,32vh,250px)}.gx-controls{gap:5px}}
 
 .gx-launch{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:6px;background:var(--ink);color:var(--ground);font-size:13px;font-weight:650;text-decoration:none;cursor:pointer}.gx-launch:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+
+/* Visual das "cenas que se montam", o mesmo do Acompanhamento: lilás, título Bricolage, número em degradê, gráfico em cartão. */
+.gx-deck{--gx-accent:#5B4BFF;--gx-bg:#F5F3FF;--gx-fg:#1E1B3A;font-family:var(--font-palco),inherit;background:radial-gradient(620px 520px at -6% -10%,#DCD6FF 0,transparent 70%),radial-gradient(560px 460px at 106% 108%,#FFDCD4 0,transparent 70%),radial-gradient(420px 380px at 55% 45%,#DDF1FF 0,transparent 70%),#F5F3FF}
+.gx-deck::backdrop{background:#1E1B3A}
+.gx-deck header,.gx-deck footer{border-color:#E6E2FA;color:#56527A}
+.gx-deck button{border-color:#D4CEFF;background:#fff}
+.gx-stage-heading .gx-kicker{color:#5B4BFF;font-family:var(--f-num)}
+.gx-stage h1{font-family:var(--font-palco-titulo),var(--font-palco),inherit;font-weight:800;letter-spacing:-.02em}
+.gx-stage-value strong{font-family:var(--font-palco-titulo),var(--font-palco),inherit;font-weight:800;letter-spacing:-.035em;background:linear-gradient(120deg,#5B4BFF,#FF6F59);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gx-stage-value p,.gx-decision span,.gx-source{color:#56527A}
+.gx-progress{background:#E6E2FA}
+.gx-chart{background:#fff;border-radius:28px;box-shadow:0 30px 60px -24px rgba(64,48,180,.3);padding:16px}

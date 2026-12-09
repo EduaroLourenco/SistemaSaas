@@ -315,7 +315,7 @@ function ModoApresentacao({
     s.formato === "money" ? moneyShort(v) : s.formato === "pct" ? `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : count(v);
 
   return (
-    <dialog ref={dialogo} className="presentation-screen fixed inset-0 z-50 bg-ground flex flex-col" aria-label="Apresentação em tela cheia" onCancel={(event) => { event.preventDefault(); onSair(); }}>
+    <dialog ref={dialogo} className="presentation-screen acm-palco fixed inset-0 z-50 flex flex-col" aria-label="Apresentação em tela cheia" onCancel={(event) => { event.preventDefault(); onSair(); }}>
       {/* topo */}
       <div className="flex items-center justify-between gap-3 px-4 sm:px-8 h-14 shrink-0">
         <span className="flex items-center gap-2 min-w-0">
@@ -335,21 +335,19 @@ function ModoApresentacao({
 
       {/* slide */}
       <div key={s.id} className="flex-1 min-h-0 px-4 sm:px-8 pb-4 flex flex-col justify-center max-w-6xl w-full mx-auto">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-brand">
-          {s.titulo}
-        </p>
-        <p className="text-[14px] text-ink-3 mt-1">{s.subtitulo}</p>
+        <p className="acm-kicker">{s.titulo}</p>
+        <p className="mt-1 text-[clamp(15px,1.4cqw,22px)] font-semibold text-ink-2">{s.subtitulo}</p>
 
         <div className="flex items-end gap-4 flex-wrap mt-5">
-          <p className="num text-[clamp(2.5rem,9vw,5.5rem)] font-semibold text-ink leading-[0.95]">
+          <p className="acm-big num">
             {valorFormatado(s)}
           </p>
           <span className="mb-2 flex items-center gap-2" style={{ visibility: passo >= 1 ? "visible" : "hidden" }}>
-            {s.comparavel !== false ? <><Delta value={s.delta} inverse={s.inverso} className="text-[16px]" /><span className="text-[13px] text-ink-3">vs. período anterior</span></> : <span className="text-[13px] text-ink-3">Sem comparação válida</span>}
+            {s.comparavel !== false ? <><Delta value={s.delta} inverse={s.inverso} className="text-[clamp(16px,1.5cqw,24px)] font-semibold" /><span className="text-[clamp(14px,1.2cqw,19px)] text-ink-2">vs. período anterior</span></> : <span className="text-[13px] text-ink-3">Sem comparação válida</span>}
           </span>
         </div>
 
-        <div className="h-[clamp(140px,26vh,280px)] mt-6 -ml-2">
+        <div className="acm-cartao mt-6 h-[clamp(170px,32vh,340px)]">
           {passo >= 1 && s.serie.length > 0 && <ResponsiveContainer width="100%" height="100%">
             {s.tipo === "linha" ? (
               <LineChart
@@ -362,7 +360,7 @@ function ModoApresentacao({
                 <Line
                   type="monotone"
                   dataKey="valor"
-                  stroke="var(--s1)"
+                  stroke="var(--brand)"
                   strokeWidth={2.5}
                   dot={false}
                   isAnimationActive={!reduzir} animationDuration={650}
@@ -383,8 +381,8 @@ function ModoApresentacao({
                 <YAxis {...AXIS} width={56} tickFormatter={formatarEixo} />
                 <Bar
                   dataKey="valor"
-                  fill="var(--s1)"
-                  radius={[3, 3, 0, 0]}
+                  fill="var(--brand)"
+                  radius={[8, 8, 0, 0]}
                   isAnimationActive={!reduzir} animationDuration={650}
                 />
               </BarChart>
@@ -392,7 +390,7 @@ function ModoApresentacao({
           </ResponsiveContainer>}
         </div>
 
-        <p className="text-[clamp(0.8125rem,1.6vw,1rem)] text-ink-2 mt-5 max-w-3xl leading-relaxed">
+        <p className="mt-5 max-w-4xl text-[clamp(15px,1.5cqw,24px)] font-semibold leading-snug text-ink">
           {passo >= 2 ? s.comentario : "\u00a0"}
         </p>
       </div>

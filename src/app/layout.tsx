@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { CarregandoGerizo } from "@/components/layout/carregando-gerizo";
@@ -15,6 +15,10 @@ const mono = JetBrains_Mono({
   variable: "--font-mono",
   display: "swap",
 });
+
+/* Só as apresentações usam: sem preload, o navegador baixa quando um palco aparece. */
+const titulo = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-palco-titulo", display: "swap", preload: false, weight: ["700", "800"] });
+const corpo = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-palco", display: "swap", preload: false, weight: ["500", "600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: { default: "Gerizo · Inteligência de mercado", template: "%s · Gerizo" },
@@ -73,7 +77,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${inter.variable} ${mono.variable} ${titulo.variable} ${corpo.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: noFlash }} />
       </head>

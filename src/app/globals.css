@@ -690,17 +690,45 @@ button:active:not(:disabled) { translate: 0 1px; }
 /* ── Acompanhamento do Meli: animação dos slides ──
    Tudo com fill-mode both: com "reduzir movimento" a regra global zera a
    duração e o slide aparece já no estado final, sem pular nada. */
-.acm-palco [data-passo] { transition: opacity .45s ease, transform .45s ease, filter .45s ease; }
-.acm-palco [data-passo][data-oculto="1"] { opacity: 0; transform: translateY(10px); pointer-events: none; }
+/* O palco tem o visual das "cenas que se montam": lilás claro, cartão branco
+   com sombra violeta, título Bricolage e número grande em degradê. Fica claro
+   também no tema escuro, como um slide. Os tokens são trocados aqui dentro,
+   então as peças de sempre (tabela, ranking, gráfico) já entram no visual. */
+.acm-palco {
+  --ground: #F5F3FF; --panel: #fff; --panel-2: #FAF9FF; --panel-3: #ECE9FF; --line: #E6E2FA; --line-2: #A9A3CC;
+  --ink: #1E1B3A; --ink-2: #56527A; --ink-3: #6E6A92;
+  --brand: #5B4BFF; --brand-2: #4433E6; --brand-ink: #fff; --brand-wash: #ECE9FF; --brand-edge: #D4CEFF;
+  --up: #0A8A6C; --up-wash: #DDF7EF; --down: #D3412B; --down-wash: #FFE6E1; --warn: #8F6200; --warn-wash: #FFF4D6;
+  --r1: 14px; --r2: 20px; --r3: 28px;
+  --sh-1: 0 14px 30px -14px rgba(64, 48, 180, .26); --sh-2: 0 30px 60px -24px rgba(64, 48, 180, .3), 0 8px 20px -8px rgba(30, 27, 58, .1);
+  color-scheme: light; color: var(--ink); container-type: inline-size; isolation: isolate;
+  font-family: var(--font-palco), var(--f-ui);
+  background: radial-gradient(620px 520px at -6% -10%, #DCD6FF 0, transparent 70%), radial-gradient(560px 460px at 106% 108%, #FFDCD4 0, transparent 70%), radial-gradient(420px 380px at 55% 45%, #DDF1FF 0, transparent 70%), var(--ground);
+}
+.acm-palco .num { font-family: var(--font-palco), var(--f-ui); font-variant-numeric: tabular-nums; }
+.acm-palco .label { font-family: var(--font-palco), var(--f-ui); }
+.acm-palco .border-line, .acm-palco .border { border-color: var(--line); }
+.acm-kicker { font-family: var(--f-num); font-size: clamp(11px, 1.05cqw, 17px); letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--brand); }
+.acm-titulo { font-family: var(--font-palco-titulo), var(--font-palco), var(--f-ui); font-weight: 800; letter-spacing: -.02em; line-height: 1.04; text-wrap: balance; font-size: clamp(24px, 3.7cqw, 62px); color: var(--ink); }
+.acm-big { font-family: var(--font-palco-titulo), var(--font-palco), var(--f-ui); font-weight: 800; letter-spacing: -.035em; line-height: .95; font-size: clamp(40px, 6.2cqw, 120px);
+  background: linear-gradient(120deg, #5B4BFF, #FF6F59); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@container (max-width: 640px) { .acm-rot-fora { visibility: hidden; } }
+.acm-cartao { background: #fff; border-radius: 28px; box-shadow: var(--sh-2); padding: clamp(16px, 2cqw, 36px); }
+.acm-diz { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 999px; box-shadow: var(--sh-1); padding: 8px 8px 8px 8px; }
+.acm-diz p { font-size: clamp(14px, 1.25cqw, 21px); font-weight: 600; color: var(--ink); }
+.acm-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: #fff; box-shadow: var(--sh-1); padding: 6px 14px; font-size: clamp(13px, 1.05cqw, 17px); color: var(--ink-2); }
+.acm-chip b { color: var(--ink); }
+.acm-palco [data-passo] { transition: opacity .5s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.34,1.56,.64,1), filter .45s ease; }
+.acm-palco [data-passo][data-oculto="1"] { opacity: 0; transform: translateY(26px) scale(.98); pointer-events: none; }
 .acm-palco [data-passo][data-apagado="1"] { opacity: .32; filter: saturate(.4); }
-.acm-sobe { animation: acm-sobe .6s cubic-bezier(.2,.7,.2,1) both; }
+.acm-sobe { animation: acm-sobe .7s cubic-bezier(.16,1,.3,1) both; }
 .acm-traco { stroke-dasharray: 1; stroke-dashoffset: 1; animation: acm-traco 1.4s cubic-bezier(.45,.05,.25,1) both; }
 .acm-cresce-x { transform-origin: left center; animation: acm-cresce-x .9s cubic-bezier(.2,.7,.2,1) both; }
 .acm-cresce-y { transform-box: fill-box; transform-origin: bottom; animation: acm-cresce-y .8s cubic-bezier(.2,.7,.2,1) both; }
 .acm-pop { transform-box: fill-box; transform-origin: center; animation: acm-pop .5s cubic-bezier(.3,1.6,.5,1) both; }
 .acm-desliza { animation: acm-desliza .9s cubic-bezier(.45,.05,.25,1) both; }
 .acm-pulsa { animation: acm-pulsa 1.8s ease-in-out infinite; }
-@keyframes acm-sobe { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes acm-sobe { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @keyframes acm-traco { to { stroke-dashoffset: 0; } }
 @keyframes acm-cresce-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes acm-cresce-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }

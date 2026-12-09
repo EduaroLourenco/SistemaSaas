@@ -97,3 +97,9 @@
 .mx-close-priorities{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:24px;margin:22px 0}.mx-close-priorities>div{border-top:1px solid var(--border);padding-top:15px}.mx-close-priorities span{font-size:12px;color:var(--accent);font-weight:700}.mx-close-priorities p{font-size:clamp(15px,1.7vw,23px);margin:8px 0}
 @media(max-width:650px){.mx-flow{grid-template-columns:1fr;gap:15px}.mx-flow-arrow{display:none}.mx-flow-item{border-bottom:1px solid var(--border);padding-bottom:12px}.mx-flow-support{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){.mx-flow-arrow{animation:none}}
+
+/* Visual das "cenas que se montam", o mesmo do Acompanhamento. */
+.mx-deck{--bg:#F5F3FF;--fg:#1E1B3A;--muted:#56527A;--accent:#5B4BFF;--track:#ECE9FF;--border:#E6E2FA;--ref:#A9A3CC;--red:#D3412B;font-family:var(--font-palco),inherit;background:radial-gradient(620px 520px at -6% -10%,#DCD6FF 0,transparent 70%),radial-gradient(560px 460px at 106% 108%,#FFDCD4 0,transparent 70%),radial-gradient(420px 380px at 55% 45%,#DDF1FF 0,transparent 70%),var(--bg)}
+.mx-deck::backdrop{background:#1E1B3A}
+.mx-title h1{font-family:var(--font-palco-titulo),var(--font-palco),inherit;font-weight:800;letter-spacing:-.02em}
+.mx-big strong{font-family:var(--font-palco-titulo),var(--font-palco),inherit;font-weight:800;letter-spacing:-.035em;background:linear-gradient(120deg,#5B4BFF,#FF6F59);-webkit-background-clip:text;background-clip:text;color:transparent}

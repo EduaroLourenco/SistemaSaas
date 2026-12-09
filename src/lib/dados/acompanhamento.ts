@@ -13,6 +13,7 @@ import { carregarBaseMargem, agregar, type BaseMargem } from "./margem";
 import { carregarRecordeSku, type RecordeSku } from "./recorde-sku";
 import { temColunaFamilia } from "./coluna-familia";
 import { diaSP } from "@/lib/promocoes/participacao";
+import { nomePromocao } from "@/lib/promocao-rotulos";
 import { montarPonte, type Ponte } from "@/lib/acompanhamento/ponte";
 import {
   avaliarGatilhos,
@@ -87,13 +88,17 @@ export type DadosAcompanhamento = {
   margem: MargemQ | null;
   /** Para onde foi a diferença: estoque, visitas, conversão, preço. Soma = agora − antes. */
   ponte: Ponte | null;
+  /** As 8 semanas antes do período e a dele (só em recorte de 7 dias), receita sem cancelados. */
+  semanas: { de: string; receita: number }[];
+  /** Quando a semana logo antes foi fora do normal (Black, 11.11), a base pulou para a última normal. */
+  base: { pulada: { de: string; receita: number }; mediana: number } | null;
 };
 
 const ladoVazio = (): LadoQ => ({ receita: 0, unidades: 0, pedidos: 0, visitas: null, conversao: null, precoVendido: null, precoVitrine: null });
 const mais = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const vazio = (de: string, ate: string, aviso: string): DadosAcompanhamento => ({
   de, ate, deAnterior: "", ateAnterior: "", janelaMidia: null, gatilhos: [], totais: { antes: ladoVazio(), agora: ladoVazio() },
-  serie: [], acontecimentos: [], historicos: {}, promocoes: [], precos: [], reputacao: [], cancelamentos: null, margem: null, ponte: null, aviso,
+  serie: [], acontecimentos: [], historicos: {}, promocoes: [], precos: [], reputacao: [], cancelamentos: null, margem: null, ponte: null, semanas: [], base: null, aviso,
 });
 const normal = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -136,8 +141,41 @@ export async function carregarAcompanhamento(de: string, ate: string, anterior?:
   const idsContas = contas.map((c) => c.id);
 
   const dias = Math.round((Date.parse(ate) - Date.parse(de)) / 864e5) + 1;
-  const deAnterior = anterior?.de ?? mais(de, -dias);
-  const ateAnterior = anterior?.ate ?? mais(de, -1);
+  let deAnterior = anterior?.de ?? mais(de, -dias);
+  let ateAnterior = anterior?.ate ?? mais(de, -1);
+
+  /*
+   * Semana contra semana só diz algo se a anterior foi normal. Depois da
+   * Black ou de um 11.11 tudo "cai", e a pauta vira uma lista de quedas que
+   * só repetem o evento. Normal = entre 60% e 140% da mediana das 8 semanas
+   * antes; se a semana logo antes não for, a base é a normal mais recente.
+   * ponytail: sem as exclusões de análise; somar aqui se alguém excluir dias dentro dessas semanas.
+   */
+  let semanas: DadosAcompanhamento["semanas"] = [];
+  let base: DadosAcompanhamento["base"] = null;
+  if (dias === 7) {
+    type VS = { data: string; receita: number | null; valor_cancelado: number | null };
+    const brutas = (await paginar(() =>
+      sb.from("vendas_diarias").select("data,receita,valor_cancelado").in("conta_canal_id", idsContas).gte("data", mais(de, -56)).lte("data", ate).order("data")
+    ).catch(() => [])) as VS[];
+    const soma = (i: string) => {
+      const f = mais(i, 6);
+      return brutas.reduce((t, l) => { const d = String(l.data).slice(0, 10); return d >= i && d <= f ? t + Number(l.receita ?? 0) - Number(l.valor_cancelado ?? 0) : t; }, 0);
+    };
+    semanas = Array.from({ length: 9 }, (_, k) => { const i = mais(de, -7 * (8 - k)); return { de: i, receita: Math.round(soma(i)) }; });
+    if (!anterior) {
+      const antes = semanas.slice(0, 8).reverse();
+      const ord = antes.map((x) => x.receita).sort((a, b) => a - b);
+      const mediana = (ord[3] + ord[4]) / 2;
+      const normal = (v: number) => v >= mediana * 0.6 && v <= mediana * 1.4;
+      const k = mediana > 0 && !normal(antes[0].receita) ? antes.findIndex((x) => normal(x.receita)) : -1;
+      if (k > 0) {
+        base = { pulada: { de: antes[0].de, receita: antes[0].receita }, mediana: Math.round(mediana) };
+        deAnterior = antes[k].de;
+        ateAnterior = mais(antes[k].de, 6);
+      }
+    }
+  }
 
   const [queda, saudeToda, resultados, convitesBrutos, midia, diarias, exclusoes, reputacaoBruta, baseMargem, familiasBrutas] = await Promise.all([
     carregarQueda({ de, ate, deAnt: deAnterior, ateAnt: ateAnterior, nivel: "produto", canais: meli.id }),
@@ -235,7 +273,7 @@ export async function carregarAcompanhamento(de: string, ate: string, anterior?:
     .map((c) => ({
       sku: c.anuncios!.sku_canal!,
       mlb: c.codigo_externo,
-      promocao: c.promocoes_canal!.nome ?? c.promocoes_canal!.tipo,
+      promocao: nomePromocao(c.promocoes_canal!.tipo, c.promocoes_canal!.nome),
       tipo: c.promocoes_canal!.tipo,
       preco: Number(c.preco_promocional),
       fim: diaSP(c.fim) ?? diaSP(c.promocoes_canal!.fim),
@@ -519,5 +557,7 @@ export async function carregarAcompanhamento(de: string, ate: string, anterior?:
     cancelamentos: canc,
     margem,
     ponte: montarPonte(queda.linhas, totais.antes.receita, totais.agora.receita, parados),
+    semanas,
+    base,
   };
 }

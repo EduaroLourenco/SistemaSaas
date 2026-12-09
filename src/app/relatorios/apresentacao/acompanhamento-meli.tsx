@@ -28,6 +28,15 @@ const pctTxt = (v: number | null | undefined, sinal = true) =>
 const variacao = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? ((a - b) / b) * 100 : null);
 const dataBr = (iso: string) => iso.split("-").reverse().join("/");
 const DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+/** A sexta da Black: a última sexta de novembro. */
+const sextaBlack = (ano: number) => { const x = new Date(Date.UTC(ano, 10, 30)); while (x.getUTCDay() !== 5) x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+/** O evento que explica uma semana fora do normal, quando há um no calendário. */
+function eventoDaSemana(de: string) {
+  const ate = somarDias(de, 6), ano = Number(de.slice(0, 4));
+  const tem = (iso: string) => iso >= de && iso <= ate;
+  return tem(sextaBlack(ano)) ? "Black" : tem(`${ano}-11-11`) ? "11.11" : tem(`${ano}-12-12`) ? "12.12" : null;
+}
 const diaSemana = (iso: string) => DIA[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 
 /* ── Peças animadas ─────────────────────────────────────────── */
@@ -173,6 +182,35 @@ function GraficoPeriodo({ d, passo, destaque }: { d: Dados; passo: number; desta
           );
         })}
     </svg></div>
+  );
+}
+
+/* ── As semanas: a deste período no meio das 8 antes — a base em verde, as que fugiram do normal em coral ── */
+function Semanas({ d }: { d: Dados }) {
+  const max = Math.max(1, ...d.semanas.map((s) => s.receita));
+  const atual = d.semanas[d.semanas.length - 1]?.de;
+  return (
+    <div className="acm-cartao acm-sobe" style={{ animationDelay: ".25s" }} role="img" aria-label="Receita do Meli por semana, 9 semanas">
+      <div className="flex items-end gap-[clamp(4px,1cqw,16px)]" style={{ height: "clamp(170px, 20cqw, 340px)" }}>
+        {d.semanas.map((s, k) => {
+          const ehAtual = s.de === atual, ehBase = s.de === d.deAnterior, fora = !!d.base && s.de > d.deAnterior && s.de < d.de;
+          const ev = eventoDaSemana(s.de);
+          const cor = ehAtual ? "linear-gradient(180deg,#5B4BFF,#9486FF)" : ehBase ? "#22C3A0" : fora ? "#FFB8AB" : "#DDD8F6";
+          return (
+            <div key={s.de} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
+              {(ehAtual || ehBase || fora) && <span className={`num ${fora ? "acm-rot-fora " : ""}${ehAtual ? "self-end " : ""}whitespace-nowrap text-[clamp(10px,1cqw,16px)] font-bold ${ehAtual ? "text-brand" : ehBase ? "text-up" : "text-down"}`}>{moneyShort(s.receita).replace("R$ ", "")}</span>}
+              <div className="acm-cresce-y w-full rounded-t-[10px]" style={{ height: `${Math.max(1.5, (s.receita / max) * 100)}%`, background: cor, animationDelay: `${0.3 + k * 0.06}s` }} />
+              <span className={`whitespace-nowrap text-[clamp(10px,.95cqw,15px)] ${ev ? "font-bold text-ink" : "text-ink-3"}`}>{ev ?? s.de.slice(8, 10) + "/" + s.de.slice(5, 7)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[clamp(12px,1cqw,15px)] text-ink-2">
+        <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-brand" />esta semana</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{ background: "#22C3A0" }} />base</span>
+        {!!d.base && <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{ background: "#FFB8AB" }} />fora do normal</span>}
+      </div>
+    </div>
   );
 }
 
@@ -472,6 +510,8 @@ export function montarSlides(d: Dados): SlideDef[] {
   const iDia = difs.length ? difs.indexOf(caiu ? Math.min(...difs) : Math.max(...difs)) : -1;
   const parteDia = iDia >= 0 && difSerie ? difs[iDia] / difSerie : 0;
   const diaChave = iDia >= 0 && parteDia >= 0.4 && Math.abs(difSerie) > 0 ? d.serie[iDia] : null;
+  // Acima de 100% os outros dias andaram ao contrário: "277% da alta num dia" não se lê.
+  const parteTxt = parteDia > 1 ? `Um dia só fez mais que a ${caiu ? "queda" : "alta"} inteira` : `${Math.round(parteDia * 100)}% da ${caiu ? "queda" : "alta"} está num dia só`;
   const semDia = diaChave
     ? variacao(
         d.serie.reduce((a, p) => a + (p.receita ?? 0), 0) - (diaChave.receita ?? 0),
@@ -482,34 +522,43 @@ export function montarSlides(d: Dados): SlideDef[] {
 
   /* Capa */
   const pontos = g.filter((x) => x.slide !== "S0").length;
+  // Semanas entre a base e o período que fugiram do normal (a base pulou por cima delas).
+  const fora = d.base ? d.semanas.filter((s) => s.de > d.deAnterior && s.de < d.de) : [];
+  const foraTxt = fora.map((s) => { const ev = eventoDaSemana(s.de); return `${shortDate(s.de)}${ev ? ` (${ev})` : ""}`; }).join(", ").replace(/, ([^,]*)$/, " e $1");
+  const vPulada = d.base ? variacao(recA, d.base.pulada.receita) : null;
   slides.push({
     id: "capa", kicker: "Acompanhamento · Mercado Livre", titulo: periodo,
     passos: [
-      `Comparado com ${anterior}${mesmoDia ? ", os mesmos dias da semana" : ""}.`,
-      diaChave ? `${Math.round(parteDia * 100)}% da diferença está num dia só: ${diaSemana(diaChave.diaAnterior)} ${shortDate(diaChave.diaAnterior)} contra ${diaSemana(diaChave.dia)} ${shortDate(diaChave.dia)}.` : maiorParte ? `O que mais pesou: ${fraseP(maiorParte)}.` : `${pontos} pontos para olhar.`,
+      d.base ? `Comparado com ${anterior}: a última semana normal.` : `Comparado com ${anterior}${mesmoDia ? ", os mesmos dias da semana" : ""}.`,
+      d.base ? `${fora.length > 1 ? "As semanas" : "A semana"} de ${foraTxt} ${fora.length > 1 ? "fugiram do normal e não servem" : "fugiu do normal e não serve"} de base.` : diaChave ? `${parteTxt}: ${diaSemana(diaChave.diaAnterior)} ${shortDate(diaChave.diaAnterior)} contra ${diaSemana(diaChave.dia)} ${shortDate(diaChave.dia)}.` : maiorParte ? `O que mais pesou: ${fraseP(maiorParte)}.` : `${pontos} pontos para olhar.`,
       `${pontos} pontos para olhar, do maior impacto em R$ ao menor.`,
     ],
     corpo: (passo) => (
-      <div className="flex flex-col gap-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-10">
+        <div className="flex min-w-0 flex-col gap-6">
         <div className="acm-sobe">
-          <span className="label">Receita dos produtos no período · sem frete e sem cancelados</span>
-          <div className="num text-[44px] font-bold leading-none text-ink md:text-[64px]"><Contador valor={recA} /></div>
-          <div className="mt-2 text-[18px]"><Delta v={vRec} /> <span className="text-ink-3">contra {money(recB)} · {dif < 0 ? "−" : "+"}{moneyShort(Math.abs(dif))}</span></div>
+          <span className="acm-chip">Receita do Meli · sem frete e cancelados</span>
+          <div className="acm-big num mt-4"><Contador valor={recA} /></div>
+          <div className="mt-3 text-[clamp(16px,1.6cqw,26px)] font-semibold"><Delta v={vRec} /> <span className="text-ink-2">contra {d.base ? "a semana normal" : "o período anterior"} · {money(recB)}</span></div>
         </div>
-        <P n={1} passo={passo} className="max-w-[720px] text-[20px] font-semibold leading-snug text-ink md:text-[24px]">
-          {diaChave ? (
-            <>{Math.round(parteDia * 100)}% da {caiu ? "queda" : "alta"} está num dia só: {diaSemana(diaChave.diaAnterior)} {shortDate(diaChave.diaAnterior)} vendeu {moneyShort(diaChave.receitaAnterior ?? 0)}, {diaSemana(diaChave.dia)} {shortDate(diaChave.dia)} vendeu {moneyShort(diaChave.receita ?? 0)}.{semDia != null && <span className="text-ink-2"> Sem esse dia, o período ficou <Delta v={semDia} />.</span>}</>
+        <P n={1} passo={passo} className="max-w-[760px] text-[clamp(17px,1.6cqw,26px)] font-semibold leading-snug text-ink">
+          {d.base ? (
+            <>Base: {anterior}. {fora.length > 1 ? "As semanas" : "A semana"} de {foraTxt} {fora.length > 1 ? "fugiram" : "fugiu"} do normal{vPulada != null && <span className="text-ink-2"> — contra a de {shortDate(d.base.pulada.de)} ({moneyShort(d.base.pulada.receita)}), <Delta v={vPulada} /></span>}.</>
+          ) : diaChave ? (
+            <>{parteTxt}: {diaSemana(diaChave.diaAnterior)} {shortDate(diaChave.diaAnterior)} vendeu {moneyShort(diaChave.receitaAnterior ?? 0)}, {diaSemana(diaChave.dia)} {shortDate(diaChave.dia)} vendeu {moneyShort(diaChave.receita ?? 0)}.{semDia != null && <span className="text-ink-2"> Sem esse dia, o período ficou <Delta v={semDia} />.</span>}</>
           ) : maiorParte ? (
             <>O que mais pesou: {fraseP(maiorParte)} ({maiorParte.valor < 0 ? "−" : "+"}{moneyShort(Math.abs(maiorParte.valor))}).</>
           ) : null}
         </P>
-        <P n={2} passo={passo} className="flex flex-wrap gap-2">
+        </div>
+        {d.semanas.length > 1 && <Semanas d={d} />}
+        <P n={2} passo={passo} className="flex flex-wrap gap-2 md:col-span-2">
           {["S3", "S4", "S5", "S6", "S7", "S8", "S8g", "S9", "S10", "S11"].map((s, i) => {
             const k = s === "S8g" ? por("S8").filter(daPlanilha).length : s === "S8" ? por("S8").filter((g) => !daPlanilha(g)).length : por(s).length;
             if (!k) return null;
             const rot: Record<string, string> = { S3: "quedas", S4: "altas e potencial", S5: "preço", S6: "catálogo", S7: "estoque", S8: "promoções do Meli", S8g: "planilhas da Gerizo", S9: "mídia", S10: "lucro", S11: "operação" };
             return (
-              <span key={s} className="rounded-full border border-line bg-panel px-3 py-1.5 text-[14px] text-ink-2 acm-pop" style={{ animationDelay: `${i * 0.08}s` }}>
+              <span key={s} className="acm-chip acm-pop" style={{ animationDelay: `${i * 0.08}s` }}>
                 <b className="num text-ink">{k}</b> {rot[s]}
               </span>
             );
@@ -930,16 +979,18 @@ export function montarSlides(d: Dados): SlideDef[] {
   }
 
   /* O que fazer agora: uma ação por produto, a de maior impacto */
+  // No máximo duas do mesmo tipo: a receita de 30 dias da mídia é maior que qualquer queda da semana e tomava a lista toda.
   const vistos = new Set<string>();
+  const porTipo = new Map<string, number>();
   const candidatas = g
     .filter((x) => ACAO[x.id])
     .filter((x) => {
-      const k = x.item?.sku ?? x.texto;
-      if (vistos.has(k)) return false;
+      const k = x.item?.sku ?? x.texto, t = porTipo.get(x.id) ?? 0;
+      if (vistos.has(k) || t >= 2) return false;
       vistos.add(k);
+      porTipo.set(x.id, t + 1);
       return true;
-    })
-    ;
+    });
   // Produto primeiro (até 5): é onde se age; promoção e regra geral entram no máximo duas.
   const acoes = [...candidatas.filter((x) => x.item).slice(0, 5), ...candidatas.filter((x) => !x.item).slice(0, 2)];
   const feitas = por("S13");
@@ -1011,7 +1062,7 @@ export default function DeckAcompanhamento({ dados }: { dados: Dados }) {
   return (
     <div
       ref={palco}
-      className={`acm-palco flex flex-col overflow-hidden rounded-r3 border border-line bg-panel ${cheia ? "h-screen rounded-none border-0" : "min-h-[560px] md:min-h-[640px]"}`}
+      className={`acm-palco flex flex-col overflow-hidden ${cheia ? "h-screen" : "min-h-[600px] rounded-[28px] md:min-h-[720px]"}`}
       onPointerDown={(e) => { toque.current = e.clientX; }}
       onPointerUp={(e) => {
         if (toque.current == null) return;
@@ -1021,39 +1072,39 @@ export default function DeckAcompanhamento({ dados }: { dados: Dados }) {
       }}
     >
       {/* Progresso: um traço por slide, preenchendo conforme os passos. */}
-      <div className="flex gap-1 px-4 pt-3 md:px-8">
+      <div className="flex gap-1.5 px-4 pt-4 md:px-12 md:pt-6">
         {slides.map((x, k) => (
           <button key={x.id} aria-label={`Ir para ${x.titulo}`} onClick={() => { setI(k); setPasso(0); }} className="flex h-6 flex-1 items-center">
-            <span className="block h-1 w-full overflow-hidden rounded-full bg-panel-3">
+            <span className="block h-1.5 w-full overflow-hidden rounded-full bg-white/80">
               <span className="block h-full bg-brand transition-[width] duration-500" style={{ width: k < i ? "100%" : k > i ? "0%" : `${((passo + 1) / x.passos.length) * 100}%` }} />
             </span>
           </button>
         ))}
       </div>
 
-      <div key={s.id} className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4 pt-3 md:px-8 md:pt-5">
+      <div key={s.id} className="flex flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4 pt-4 md:gap-8 md:px-12 md:pt-8">
         <div className="acm-sobe">
-          <span className="label text-brand">{s.kicker}</span>
-          <h2 className="mt-1 text-[24px] font-bold leading-tight text-ink md:text-[34px]">{s.titulo}</h2>
+          <span className="acm-kicker">{s.kicker}</span>
+          <h2 className="acm-titulo mt-2">{s.titulo}</h2>
         </div>
         <div className="flex-1">{s.corpo(passo)}</div>
       </div>
 
       {/* A explicação do passo — o lugar da narração. */}
-      <div className="flex items-center gap-3 border-t border-line bg-panel-2 px-4 py-3 md:px-8">
-        <button onClick={voltar} disabled={i === 0 && passo === 0} aria-label="Voltar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-panel disabled:opacity-40"><ChevronLeft className="h-5 w-5" /></button>
-        <p key={`${s.id}-${passo}`} className="min-w-0 flex-1 text-[14px] leading-snug text-ink md:text-[16px] acm-sobe">
-          <span className="num mr-2 text-ink-3">{passo + 1}/{s.passos.length}</span>{s.passos[passo]}
+      <div className="px-3 pb-3 md:px-12 md:pb-6"><div className="acm-diz">
+        <button onClick={voltar} disabled={i === 0 && passo === 0} aria-label="Voltar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-panel-3 text-brand-2 disabled:opacity-40"><ChevronLeft className="h-5 w-5" /></button>
+        <p key={`${s.id}-${passo}`} className="min-w-0 flex-1 leading-snug acm-sobe">
+          <span className="num mr-2 text-brand">{passo + 1}/{s.passos.length}</span>{s.passos[passo]}
         </p>
         <button
           onClick={() => (document.fullscreenElement ? document.exitFullscreen() : palco.current?.requestFullscreen?.())}
           aria-label={cheia ? "Sair da tela cheia" : "Tela cheia"}
-          className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-panel md:flex"
+          className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-panel-3 text-brand-2 md:flex"
         >
           {cheia ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
         </button>
-        <button onClick={avancar} disabled={i === slides.length - 1 && passo === s.passos.length - 1} aria-label="Avançar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-brand-ink disabled:opacity-40"><ChevronRight className="h-5 w-5" /></button>
-      </div>
+        <button onClick={avancar} disabled={i === slides.length - 1 && passo === s.passos.length - 1} aria-label="Avançar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-brand-ink shadow-[0_10px_24px_-10px_rgba(91,75,255,.8)] disabled:opacity-40"><ChevronRight className="h-5 w-5" /></button>
+      </div></div>
     </div>
   );
 }
