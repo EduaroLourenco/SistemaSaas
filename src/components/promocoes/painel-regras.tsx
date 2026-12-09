@@ -118,6 +118,39 @@ function Linha({ r, apagada }: { r: RegraNoMapa; apagada: boolean }) {
     : <span className={cls}>{miolo}</span>;
 }
 
+/* ══ Detalhes ══════════════════════════════════════════════ */
+
+/** Um ajuste dos detalhes: o título, a chave, o controle e um exemplo com números. */
+export function Cartao({ titulo, chave, exemplo, efeito, off, aviso, children }: {
+  titulo: React.ReactNode;
+  chave?: React.ReactNode;
+  exemplo?: React.ReactNode;
+  /** O que muda na lista de agora, por último. */
+  efeito?: React.ReactNode;
+  off?: boolean;
+  aviso?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className={`prg-cartao${off ? " off" : ""}`}>
+      <div className="prg-cartao-cab"><b>{titulo}</b>{chave}</div>
+      {children}
+      {exemplo && <p className={`prg-exl${aviso ? " aviso" : ""}`}>{exemplo}</p>}
+      {efeito}
+    </div>
+  );
+}
+
+/** O campo dentro da frase: "Aceita até [5] % abaixo do mínimo". */
+export const Frase = ({ antes, depois, larga, children }: { antes: string; depois?: string; larga?: boolean; children: React.ReactNode }) => (
+  <label className={`prg-frase${larga ? " larga" : ""}`}><span>{antes}</span>{children}{depois && <span>{depois}</span>}</label>
+);
+
+/** Cabeçalho de um bloco dos detalhes. */
+export const BlocoCab = ({ titulo, children }: { titulo: string; children?: React.ReactNode }) => (
+  <header className="prg-dt-cab"><h3>{titulo}</h3>{children && <p>{children}</p>}</header>
+);
+
 /* ══ Exemplo animado ══════════════════════════════════════════ */
 
 export type CenaExemplo = {

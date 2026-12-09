@@ -46,6 +46,30 @@
 button.prg-linha { width: 100%; cursor: pointer; }
 button.prg-linha:hover { border-color: var(--raia); }
 
+/* ── Detalhes ── */
+.prg-dt-cab { display: grid; gap: 2px; }
+.prg-dt-cab h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
+.prg-dt-cab p { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.prg-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.prg-cartao { display: grid; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.prg-cartao.off { background: var(--panel-2); }
+.prg-cartao.off .prg-cartao-cab b { color: var(--ink-2); }
+.prg-cartao-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 24px; font-size: 14px; line-height: 20px; }
+.prg-cartao-cab b { font-weight: 650; }
+.prg-cartao-cab > button { margin: -8px -8px -8px 0; }
+.prg-frase { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; line-height: 20px; color: var(--ink); }
+.prg-frase input { width: 76px; min-height: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+.prg-frase.larga input { width: 100%; text-align: left; }
+.prg-exl { padding: 8px 10px; border-radius: 8px; background: var(--panel-2); font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.prg-cartao.off .prg-exl { background: var(--panel); }
+.prg-exl.aviso { background: var(--warn-wash); color: var(--ink); }
+.prg-dt-tx { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.prg-perg { font-size: 13px; font-weight: 600; }
+.prg-sempre { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 16px; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.prg-sempre li { display: flex; align-items: flex-start; gap: 8px; }
+.prg-sempre li::before { content: "✓"; font-weight: 700; color: var(--up); }
+@media (max-width: 767px) { .prg-frase input { min-height: 44px; } }
+
 /* ── Exemplo animado ── */
 .prg-ex { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
 .prg-ex-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--ink-2); }

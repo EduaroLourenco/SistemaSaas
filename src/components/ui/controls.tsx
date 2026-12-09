@@ -172,11 +172,14 @@ export function Toggle({
   onChange,
   label,
   hint,
+  nome,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label?: string;
   hint?: string;
+  /** Nome para leitor de tela, quando não há rótulo visível. */
+  nome?: string;
 }) {
   const body = (
     <span
@@ -197,7 +200,7 @@ export function Toggle({
 
   if (!label) {
     return (
-      <button type="button" role="switch" aria-checked={checked} aria-label="Ativar opção" onClick={() => onChange(!checked)} className="shrink-0 min-h-10 min-w-10 flex items-center justify-center">
+      <button type="button" role="switch" aria-checked={checked} aria-label={nome ?? "Ativar opção"} onClick={() => onChange(!checked)} className="shrink-0 min-h-10 min-w-10 flex items-center justify-center">
         {body}
       </button>
     );

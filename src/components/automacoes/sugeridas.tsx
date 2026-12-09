@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, ChevronDown, LineChart, Pencil, RefreshCw, Search, X, Upload } from "lucide-react";
 import { gerizoFetch, DemoLink as Link } from "@/lib/demo/runtime";
-import { ExemploAnimado, PainelRegras, type CenaExemplo, type RegraNoMapa } from "@/components/promocoes/painel-regras";
+import { BlocoCab, Cartao, ExemploAnimado, Frase, PainelRegras, type CenaExemplo, type RegraNoMapa } from "@/components/promocoes/painel-regras";
 import { AumentoPct } from "@/components/promocoes/regras-planilha";
 import { Badge, Button, EmptyState, Panel, Skeleton } from "@/components/ui/primitives";
 import { Checkbox, Field, Input, Segmented, Select, Sheet, Toggle } from "@/components/ui/controls";
@@ -817,26 +817,28 @@ function Lapis({ alvo, params, ajustes, onAplicar, onFechar }: {
 
 /* ══ Regras das sugeridas ══════════════════════════════════════ */
 
-const ROTULO_PARAM: Partial<Record<keyof Parametros, string>> = {
-  aumentoMinimoPct: "Aumento (%)",
-  toleranciaPct: "Tolerância (%)",
-  diferencaMinimaPct: "Diferença mínima para sugerir (%)",
-  diasParado: "Parado depois de (dias sem venda)",
-  coberturaAltaDias: "Estoque sobrando acima de (dias)",
-  toleranciaParadoPct: "Tolerância extra no parado (%)",
-  coberturaBaixaDias: "Estoque acabando abaixo de (dias)",
-  margemMinimaPct: "Margem mínima (%)",
-  margemParadoPct: "Margem aceita no parado (%)",
-  unidadesRelampagoPct: "Estoque no relâmpago (%)",
-  listaFora: "SKUs fora (separados por vírgula)",
+/** Cada campo dentro de uma frase: [antes, depois]. */
+const FRASE_PARAM: Partial<Record<keyof Parametros, [string, string]>> = {
+  toleranciaPct: ["Aceita até", "% abaixo da tabela"],
+  diferencaMinimaPct: ["Só mexe se a diferença passar de", "%"],
+  diasParado: ["Sem vender há", "dias"],
+  coberturaAltaDias: ["ou com estoque para mais de", "dias"],
+  toleranciaParadoPct: ["aceita mais", "% de desconto"],
+  coberturaBaixaDias: ["Vale para estoque que dura menos de", "dias"],
+  margemMinimaPct: ["Margem mínima de", "%"],
+  margemParadoPct: ["aceita", "% de margem"],
+  unidadesRelampagoPct: ["Oferece", "% do estoque"],
+  listaFora: ["SKUs que nunca entram, separados por vírgula", ""],
 };
+/* Nestas, os campos já dizem o que a regra faz: a frase de cima sobraria. */
+const CAMPOS_EXPLICAM = new Set<CodigoRegra>(["aumento", "tolerancia", "margem", "parado", "parado_custo", "estoque_curto", "relampago", "lista_fora"]);
 
-const SECOES: { titulo: string; regras: CodigoRegra[] }[] = [
-  { titulo: "O mínimo", regras: ["aumento", "tolerancia", "margem"] },
-  { titulo: "Onde o preço é nosso", regras: ["meta", "baixar", "reescrever"] },
-  { titulo: "Parado e estoque", regras: ["parado", "parado_custo", "estoque_curto", "relampago"] },
-  { titulo: "O que fica de fora", regras: ["pre_acordo", "lista_fora", "abaixo_minimo"] },
-  { titulo: "Só avisos", regras: ["meli_paga", "concorrente"] },
+const SECOES: { titulo: string; sub: string; regras: CodigoRegra[] }[] = [
+  { titulo: "Seu preço mínimo", sub: "O menor preço que você aceita em cada anúncio", regras: ["aumento", "tolerancia", "margem"] },
+  { titulo: "Campanhas em que você escolhe o preço", sub: "Convites, campanhas no ar e agendadas", regras: ["meta", "baixar", "reescrever"] },
+  { titulo: "Produto parado e estoque", sub: "Mais desconto para o que não vende, cuidado com o que acaba", regras: ["parado", "parado_custo", "estoque_curto", "relampago"] },
+  { titulo: "O que fica de fora", sub: "Nunca é sugerido", regras: ["pre_acordo", "lista_fora", "abaixo_minimo"] },
+  { titulo: "Só avisos", sub: "Aparecem na lista, não mudam a sugestão", regras: ["meli_paga", "concorrente"] },
 ];
 
 const ONDE_CURTO = { tabela: "regra da tabela", custo: "regra de custo", ambas: "vale sempre" } as const;
@@ -846,15 +848,14 @@ const BASES_ROBO: { value: Parametros["baseMinimo"]; label: string }[] = [
   { value: "margem", label: "Custo e margem" },
   { value: "duas", label: "O maior dos dois" },
 ];
-/** Cada regra do robô numa frase, com o número dentro. A margem, na base de tabela, é trava: fica acesa mesmo fora da raia. */
-function mapaRobo(p: Parametros, setP: (p: Parametros) => void, cob: ReturnType<typeof cobertura>): RegraNoMapa[] {
+/** Cada regra do robô numa frase, com o número dentro: [ligada, desligada]. */
+function frasesRobo(p: Parametros): Record<CodigoRegra, [string, string]> {
   const liga = (c: CodigoRegra) => !p.regrasDesligadas.includes(c);
   const tol = p.baseMinimo !== "margem" && liga("tolerancia") ? p.toleranciaPct : 0;
   const ate = (c: RegraDePreco) => (p.ateTolerancia.includes(c) && tol > 0 ? `mínimo −${pctBr(tol)}` : "mínimo");
   const m = p.margemMinimaPct;
   const daTabela = p.baseMinimo === "preco";
-  /* [ligada, desligada] */
-  const frase: Record<CodigoRegra, [string, string]> = {
+  return {
     tolerancia: [p.toleranciaPct > 0 ? `Aceita oferta do Meli até ${pctBr(p.toleranciaPct)} abaixo da tabela` : "Tolerância de 0%: só aceita oferta que paga a tabela inteira", "Só aceita oferta que paga a tabela inteira"],
     parado: [`Produto parado há ${p.diasParado} dias ou com estoque sobrando aceita mais ${pctBr(p.toleranciaParadoPct)} de desconto`, "Produto parado tem a mesma tolerância dos outros"],
     margem: daTabela
@@ -873,7 +874,14 @@ function mapaRobo(p: Parametros, setP: (p: Parametros) => void, cob: ReturnType<
     meli_paga: ["Marca quando o Meli paga parte do desconto", "Não marca quando o Meli paga parte"],
     concorrente: ["Avisa quando o concorrente do catálogo está mais barato", "Sem aviso de concorrente mais barato"],
   };
-  const trava = daTabela && liga("margem") && m != null;
+}
+
+/** Cada regra na raia em que mexe. A margem, na base de tabela, é trava: fica acesa mesmo fora da raia. */
+function mapaRobo(p: Parametros, setP: (p: Parametros) => void, cob: ReturnType<typeof cobertura>): RegraNoMapa[] {
+  const liga = (c: CodigoRegra) => !p.regrasDesligadas.includes(c);
+  const daTabela = p.baseMinimo === "preco";
+  const frase = frasesRobo(p);
+  const trava = daTabela && liga("margem") && p.margemMinimaPct != null;
   return REGRAS_DO_ROBO.map((r): RegraNoMapa => {
     const est = estadoDaRegra(r, p, cob);
     const fixa = r.codigo === "margem" && !daTabela;
@@ -1005,55 +1013,70 @@ function Regras({ p, setP, itens }: { p: Parametros; setP: (p: Parametros) => vo
   }, [itens, pSim]);
   const vazio = (k: keyof Parametros) => k === "margemMinimaPct" || k === "margemParadoPct";
   const campo = (k: keyof Parametros) => {
-    const v = p[k];
-    if (k === "aumentoMinimoPct") return <AumentoPct valor={p.aumentoMinimoPct} onMudar={(n) => setP({ ...p, aumentoMinimoPct: n })} />;
+    if (k === "aumentoMinimoPct") return <div key={k} className="prg-frase"><span>Sobe</span><AumentoPct valor={p.aumentoMinimoPct} onMudar={(n) => setP({ ...p, aumentoMinimoPct: n })} /></div>;
+    const [antes, depois] = FRASE_PARAM[k] ?? [k, ""];
     if (k === "listaFora") {
-      return <Input value={(v as string[]).join(", ")} onChange={(e) => setP({ ...p, listaFora: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} />;
+      return <Frase key={k} antes={antes} larga><Input value={p.listaFora.join(", ")} onChange={(e) => setP({ ...p, listaFora: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></Frase>;
     }
-    return <CampoNumero valor={v as number | null} vazio={vazio(k) ? "sem margem" : undefined} onMudar={(n) => setP({ ...p, [k]: n })} />;
+    return <Frase key={k} antes={antes} depois={depois}><CampoNumero valor={p[k] as number | null} vazio={vazio(k) ? "—" : undefined} onMudar={(n) => setP({ ...p, [k]: n })} /></Frase>;
   };
   const tol = p.baseMinimo !== "margem" && !p.regrasDesligadas.includes("tolerancia") ? p.toleranciaPct : 0;
+  const frase = frasesRobo(p);
+  const m = p.margemMinimaPct;
+  /** Um exemplo com números, onde ajuda. */
+  const exemplo = (c: CodigoRegra): string | undefined => {
+    switch (c) {
+      case "aumento": return p.aumentoMinimoPct > 0 ? `Ex.: mínimo de R$ 100,00 vira ${money(100 * (1 + p.aumentoMinimoPct / 100))}` : undefined;
+      case "tolerancia": return p.toleranciaPct > 0 ? `Ex.: tabela de R$ 100,00 → aceita oferta até ${money(100 * (1 - p.toleranciaPct / 100))}` : "Ex.: tabela de R$ 100,00 → só aceita R$ 100,00 ou mais";
+      case "margem": return p.baseMinimo === "preco"
+        ? "É uma trava: mesmo dentro da tolerância, não vende abaixo dessa margem"
+        : "O mínimo é o menor preço que ainda deixa essa margem, depois de custo, frete, comissão e imposto";
+      case "parado": return `Ex.: tabela de R$ 100,00 → o parado aceita até ${money(100 * (1 - (tol + p.toleranciaParadoPct) / 100))}`;
+      case "parado_custo": return m != null && p.margemParadoPct != null ? `Ex.: no lugar de ${pctBr(m)} de margem, o parado aceita ${pctBr(p.margemParadoPct)}` : undefined;
+      case "baixar": case "reescrever": return `Ex.: num preço de R$ 100,00, só mexe se a diferença passar de ${money(p.diferencaMinimaPct)}`;
+      case "relampago": return `Ex.: com 40 em estoque, oferece ${Math.floor((40 * p.unidadesRelampagoPct) / 100)}`;
+      default: return undefined;
+    }
+  };
 
   return (
     <div className="sug-regras">
-      <p className="sug-sim-total"><b>{count(efeitos.sugeridas)}</b> com sugestão · <b>{count(efeitos.marcadas)}</b> já marcadas</p>
+      <p className="sug-sim-total">Com estas regras: <b>{count(efeitos.sugeridas)}</b> {efeitos.sugeridas === 1 ? "anúncio" : "anúncios"} com sugestão · <b>{count(efeitos.marcadas)}</b> já {efeitos.marcadas === 1 ? "marcado" : "marcados"} para enviar</p>
       <div className="sug-secoes">
         {SECOES.map((sec) => (
-          <section key={sec.titulo}>
-            <h3 className="sug-sec">{sec.titulo}</h3>
+          <section key={sec.titulo} className="sug-secao">
+            <BlocoCab titulo={sec.titulo}>{sec.sub}</BlocoCab>
             {sec.regras.map((codigo) => {
               const r = REGRAS_DO_ROBO.find((x) => x.codigo === codigo)!;
               const est = estadoDaRegra(r, p, cob);
               const desligada = !est.ligada && (est.motivo === "desligada" || codigo === "aumento");
               const alvo = REGRAS_DE_PRECO.find((c) => c === codigo);
+              const temChave = !(codigo === "margem" && p.baseMinimo !== "preco");
               return (
-                <div key={codigo} className={`sug-regra${est.ligada ? "" : " off"}`}>
-                  <div className="sug-regra-cab">
-                    <div>
-                      <p className="nm">{r.nome} <span className={`sug-onde ${r.base}`}>{ONDE_CURTO[r.base]}</span></p>
-                      <p className="faz">{desligada ? r.semEla : r.faz}</p>
-                      {!est.ligada && !desligada && <p className="por">{est.motivo}</p>}
-                    </div>
-                    {!(codigo === "margem" && p.baseMinimo !== "preco") && <Toggle checked={!desligada} onChange={() => setP(virarRegra(p, codigo))} />}
-                  </div>
+                <Cartao
+                  key={codigo}
+                  titulo={<>{r.nome}{r.base !== "ambas" && <> <span className={`sug-onde ${r.base}`}>{ONDE_CURTO[r.base]}</span></>}</>}
+                  chave={temChave ? <Toggle nome={r.nome} checked={!desligada} onChange={() => setP(virarRegra(p, codigo))} /> : undefined}
+                  off={!est.ligada}
+                  exemplo={desligada ? undefined : exemplo(codigo)}
+                  efeito={itens.length > 0 && (est.ligada || desligada) && <EfeitoNaLista e={efeitos.regra.get(codigo)!} titulo={`Se ${desligada ? "ligar" : "desligar"}`} />}
+                >
+                  {(desligada || !CAMPOS_EXPLICAM.has(codigo)) && <p className="prg-dt-tx">{frase[codigo][desligada ? 1 : 0]}</p>}
+                  {!est.ligada && !desligada && <p className="sug-por">Sem efeito agora: {est.motivo}</p>}
                   {alvo && est.ligada && (
                     <div className="sug-alvo">
+                      <p className="prg-perg">Até onde baixa o preço</p>
                       <Segmented
                         options={[{ value: "minimo", label: "Até o mínimo" }, { value: "tol", label: tol > 0 ? `Até o mínimo −${pctBr(tol)}` : "Até o mínimo − tolerância" }]}
                         value={p.ateTolerancia.includes(alvo) ? "tol" : "minimo"}
                         onChange={(v) => { if ((v === "tol") !== p.ateTolerancia.includes(alvo)) setP(virarAlvo(p, alvo)); }}
                       />
-                      {p.ateTolerancia.includes(alvo) && tol === 0 && <p className="por">{p.baseMinimo === "margem" ? "na base de margem não há tolerância" : "a tolerância está zerada"}</p>}
+                      {p.ateTolerancia.includes(alvo) && tol === 0 && <p className="sug-por">{p.baseMinimo === "margem" ? "Com o mínimo pelo custo não há tolerância" : "A tolerância está em 0%"}</p>}
                       {itens.length > 0 && <EfeitoNaLista e={efeitos.alvo.get(alvo)!} titulo={p.ateTolerancia.includes(alvo) ? "Se parar no mínimo" : "Se usar a tolerância"} />}
                     </div>
                   )}
-                  {r.parametros.length > 0 && !desligada && (
-                    <div className="sug-regra-params">
-                      {r.parametros.map((k) => <Field key={k} label={ROTULO_PARAM[k] ?? k}>{campo(k)}</Field>)}
-                    </div>
-                  )}
-                  {itens.length > 0 && (est.ligada || desligada) && <EfeitoNaLista e={efeitos.regra.get(codigo)!} titulo={`Se ${desligada ? "ligar" : "desligar"}`} />}
-                </div>
+                  {r.parametros.length > 0 && !desligada && <div className="sug-regra-params">{r.parametros.map(campo)}</div>}
+                </Cartao>
               );
             })}
           </section>
@@ -1077,9 +1100,10 @@ function CampoNumero({ valor, vazio, onMudar }: { valor: number | null; vazio?: 
 }
 
 function EfeitoNaLista({ e, titulo: oque }: { e: EfeitoRegra; titulo: string }) {
+  const pl = (n: number, um: string, varios: string) => `${count(n)} ${n === 1 ? um : varios}`;
   const partes = [
-    e.entram && `${count(e.entram)} entram`, e.saem && `${count(e.saem)} saem`,
-    e.precos && `${count(e.precos)} mudam de campanha, preço ou unidades`, e.marcas && `${count(e.marcas)} mudam de marcação`,
+    e.entram && pl(e.entram, "entra", "entram"), e.saem && pl(e.saem, "sai", "saem"),
+    e.precos && pl(e.precos, "muda de campanha, preço ou unidades", "mudam de campanha, preço ou unidades"), e.marcas && pl(e.marcas, "muda de marcação", "mudam de marcação"),
   ].filter(Boolean);
   const titulo = `${oque}: ${partes.join(" · ") || "nada muda nesta lista"}`;
   if (!e.exemplos.length) return <p className="sug-ef">{titulo}</p>;

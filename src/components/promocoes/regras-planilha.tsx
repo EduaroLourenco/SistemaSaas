@@ -4,7 +4,7 @@ import { Field, Input, Segmented, Toggle } from "@/components/ui/controls";
 import { count, money } from "@/lib/format";
 import { CHAVES_PADRAO, processItem, type CasoPlanilha, type ChavesPlanilha, type FormulaBaseData, type PrecoDaOferta, type RegraPreco } from "@/lib/planilhas/motor-promocoes";
 import type { CodigoEfeito, EfeitoChave, Simulacao } from "@/lib/planilhas/simular-regras";
-import { ExemploAnimado, type CenaExemplo, type RegraNoMapa } from "./painel-regras";
+import { BlocoCab, Cartao, ExemploAnimado, Frase, type CenaExemplo, type RegraNoMapa } from "./painel-regras";
 import "./regras-planilha.css";
 
 /** Tudo que decide o preenchimento da planilha. */
@@ -46,10 +46,10 @@ export const paraSalvar = (e: EstadoRegras) => ({
 /** Piso ou alvo para o motor: na margem pura manda a chave da margem; com tabela no meio, a da tabela. */
 export const comoUsarDe = (e: EstadoRegras): "piso" | "alvo" => ((e.modo === "margem" ? e.furaMargem : e.tabelaComoPiso) ? "piso" : "alvo");
 
-const CASOS: { caso: CasoPlanilha; titulo: string; veio: string; nota?: string }[] = [
-  { caso: "reducao", titulo: "Com redução de tarifa", veio: "Preço do Meli", nota: "Nos anúncios em que a planilha do Meli não deixa mudar o preço, não dá para baixar: entra no preço do Meli." },
-  { caso: "semReducao", titulo: "Do Meli, sem redução", veio: "Preço do Meli" },
-  { caso: "nossa", titulo: "Criada por nós", veio: "Preço da planilha", nota: "A porcentagem é inteira: para no ponto mais perto, sem passar do escolhido" },
+const CASOS: { caso: CasoPlanilha; titulo: string; veio: string; oQueE: string; nota?: string }[] = [
+  { caso: "reducao", titulo: "Com redução de tarifa", veio: "Preço do Meli", oQueE: "O Meli baixa a comissão se você der o desconto", nota: "Nos anúncios em que a planilha do Meli não deixa mudar o preço, não dá para baixar: entra no preço do Meli." },
+  { caso: "semReducao", titulo: "Do Meli, sem redução", veio: "Preço do Meli", oQueE: "O Meli sugere o preço e a comissão fica igual" },
+  { caso: "nossa", titulo: "Criada por nós", veio: "Preço da planilha", oQueE: "Campanha que você cria, com o preço da planilha", nota: "A porcentagem é inteira: para no ponto mais perto, sem passar do escolhido" },
 ];
 
 const SEMPRE = [
@@ -128,6 +128,17 @@ function cenasDoCaso(e: EstadoRegras, caso: CasoPlanilha): CenaExemplo[] {
   const fundo = Math.round(m * (1 - t) * 100) / 100;
   const marcas = [{ valor: m, rotulo: c0(e) ? `Mínimo +${pct(e.chaves.aumentoPct)}` : "Mínimo" }, ...(t > 0 ? [{ valor: fundo, rotulo: `Mínimo −${pct(t * 100)}` }] : [])];
   const faixa = t > 0 ? { de: fundo, ate: m, rotulo: "tolerância" } : null;
+  if (caso === "nossa" && e.chaves.nossaPreco !== "canal") {
+    const p = exemplo(e, caso, MIN, MIN * 1.2, CHEIO).preco;
+    const onde = e.chaves.nossaPreco === "minimo" ? `mínimo de ${money(m)}` : `mínimo −${pct(t * 100)} (${money(fundo)})`;
+    return [{
+      id: "nossa", titulo: "Campanha nossa", pede: { valor: CHEIO, rotulo: "Preço cheio" }, marcas, faixa, sai: p,
+      conta: p == null
+        ? `Preço cheio de ${money(CHEIO)}: o ${onde} não chega a 5% de desconto.`
+        : `Preço cheio de ${money(CHEIO)}. Entra no ${onde}, com desconto em % inteira, sem passar dele.`,
+      resultado: p == null ? "Fica fora" : `Entra a ${money(p)}`,
+    }];
+  }
   const pedidos = [
     { id: "acima", titulo: "Pede mais", pede: Math.round(m * 1.18 * 100) / 100 },
     ...(t > 0 ? [{ id: "meio", titulo: "Pede na tolerância", pede: Math.round(((m + fundo) / 2) * 100) / 100 }] : []),
@@ -181,83 +192,128 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
 }) {
   const c = e.chaves;
   const mudar = (novo: Partial<ChavesPlanilha>) => onMudar({ ...e, chaves: { ...c, ...novo } });
-  const menos = `Mínimo −${pct(numeroBr(e.tolerancia))}`;
+  const t = numeroBr(e.tolerancia);
+  const menos = t > 0 ? `mínimo −${pct(t)}` : "mínimo";
+  const fundo = money(100 * (1 - t / 100));
+  const m = pct(numeroBr(e.margemMinima));
+  const extra = fracaoExtra(e.descontoExtra);
+  const num = (k: "tolerancia" | "margemMinima" | "descontoExtra", nome: string) =>
+    <Input aria-label={nome} inputMode="decimal" value={e[k]} onChange={(x) => onMudar({ ...e, [k]: x.target.value })} />;
 
   return (
     <div className="regp">
+      <div className="regp-sim">
+        <button type="button" onClick={onSimular} disabled={!podeSimular || simulando}>{simulando ? "Testando…" : "Testar nas planilhas enviadas"}</button>
+        {simulacao
+          ? <p><b>{count(simulacao.participam)}</b> de {count(simulacao.lidos)} entram · <b>{count(simulacao.reescritos)}</b> com preço trocado. Cada ajuste abaixo mostra o que muda.</p>
+          : <p>{podeSimular ? "Mostra quantos anúncios mudam com cada ajuste, sem gravar nada." : "Envie a planilha para testar."}</p>}
+      </div>
+
       <section className="regp-bloco">
-        <h3>Nosso mínimo</h3>
-        <div className="regp-campos">
-          <Field label="Tolerância (%)"><Input inputMode="decimal" value={e.tolerancia} onChange={(x) => onMudar({ ...e, tolerancia: x.target.value })} /></Field>
-          {e.modo !== "tabela" && <Field label="Margem mínima (%)"><Input inputMode="decimal" value={e.margemMinima} onChange={(x) => onMudar({ ...e, margemMinima: x.target.value })} /></Field>}
-          <Field label="Desconto extra (%)" hint="só nesta rodada"><Input inputMode="decimal" value={e.descontoExtra} onChange={(x) => onMudar({ ...e, descontoExtra: x.target.value })} /></Field>
+        <BlocoCab titulo="Seu preço mínimo">Nenhuma oferta fica abaixo dele, a não ser pela tolerância.</BlocoCab>
+        <div className="prg-cartoes">
+          <Cartao titulo="Tolerância" exemplo={t > 0 ? `Ex.: mínimo de R$ 100,00 → aceita até ${fundo}` : "Ex.: mínimo de R$ 100,00 → nada abaixo de R$ 100,00"}>
+            <Frase antes="Aceita até" depois="% abaixo do mínimo">{num("tolerancia", "Tolerância (%)")}</Frase>
+          </Cartao>
+          {e.modo !== "tabela" && (
+            <Cartao titulo="Margem mínima" exemplo="O mínimo é o menor preço que ainda deixa essa margem, depois de custo, frete, comissão e imposto">
+              <Frase antes="Sobra pelo menos" depois="% de margem">{num("margemMinima", "Margem mínima (%)")}</Frase>
+            </Cartao>
+          )}
+          <Cartao
+            titulo="Aumentar todos os mínimos"
+            chave={<Toggle nome="Aumentar todos os mínimos" checked={c.aumento} onChange={(aumento) => mudar({ aumento })} />}
+            off={!c.aumento}
+            exemplo={c.aumento ? `Ex.: mínimo de R$ 100,00 vira ${money(100 * (1 + c.aumentoPct / 100))}` : undefined}
+            efeito={simulacao && <Efeito rotulo={c.aumento ? "Se desligar" : `Se ligar com +${pct(c.aumentoPct)}`} e={simulacao.efeitos.aumento} />}
+          >
+            {c.aumento ? <AumentoPct valor={c.aumentoPct} onMudar={(aumentoPct) => mudar({ aumentoPct })} /> : <p className="prg-dt-tx">Ligue para sobrar espaço para cupom.</p>}
+          </Cartao>
+          {/* Duas escolhas, cada uma na base que ela muda: uma não mexe na outra. */}
+          {e.modo !== "margem" && (
+            <Cartao titulo="Linha em que o Meli não dá preço" exemplo={`Ex.: mínimo de R$ 100,00 → sai a ${e.tabelaComoPiso ? fundo : "R$ 100,00"}${extra > 0 ? ", e o desconto extra parte daí" : ""}`}>
+              <Segmented
+                options={[{ value: "cheio", label: "Sai no mínimo" }, { value: "piso", label: t > 0 ? `Sai no ${menos}` : "Sai no mínimo − tolerância" }]}
+                value={e.tabelaComoPiso ? "piso" : "cheio"}
+                onChange={(v) => onMudar({ ...e, tabelaComoPiso: v === "piso" })}
+              />
+            </Cartao>
+          )}
+          {e.modo !== "tabela" && (
+            <Cartao titulo="Tolerância e margem" exemplo={e.furaMargem ? `Com a tolerância, pode vender com menos de ${m} de margem` : `Mesmo com a tolerância inteira, sobram ${m} de margem`}>
+              <Segmented
+                options={[{ value: "fica", label: "A margem sempre fica" }, { value: "fura", label: "A tolerância passa dela" }]}
+                value={e.furaMargem ? "fura" : "fica"}
+                onChange={(v) => onMudar({ ...e, furaMargem: v === "fura" })}
+              />
+            </Cartao>
+          )}
+          <Cartao
+            titulo="Desconto extra"
+            aviso={extra > 0}
+            exemplo={extra > 0 ? "Atenção: na campanha sem redução e na nossa, vende abaixo do mínimo" : "Não fica salvo: vale só para a planilha de agora"}
+          >
+            <Frase antes="Mais" depois="% de desconto, só nesta rodada">{num("descontoExtra", "Desconto extra (%)")}</Frase>
+          </Cartao>
         </div>
-        <div className={`regp-aumento${c.aumento ? " on" : ""}`}>
-          <Toggle checked={c.aumento} onChange={(aumento) => mudar({ aumento })} label="Aumentar todos os mínimos" hint={c.aumento ? `R$ 100,00 vira ${money(100 * (1 + c.aumentoPct / 100))}` : "para sobrar margem de cupom"} />
-          {c.aumento && <AumentoPct valor={c.aumentoPct} onMudar={(aumentoPct) => mudar({ aumentoPct })} />}
-          {simulacao && <Efeito rotulo={c.aumento ? "Sem o aumento" : `Com +${pct(c.aumentoPct)}`} e={simulacao.efeitos.aumento} />}
-        </div>
-        {/* Duas chaves, cada uma na base que ela muda: ligar uma não liga a outra. */}
-        {e.modo !== "margem" && <Toggle checked={e.tabelaComoPiso} onChange={(tabelaComoPiso) => onMudar({ ...e, tabelaComoPiso })} label="A tabela é piso" hint={e.tabelaComoPiso ? "linha sem preço do Meli sai no mínimo − tolerância, e o desconto extra parte daí" : "linha sem preço do Meli sai no mínimo cheio, e o desconto extra parte dele"} />}
-        {e.modo !== "tabela" && <Toggle checked={e.furaMargem} onChange={(furaMargem) => onMudar({ ...e, furaMargem })} label="A tolerância pode furar a margem" hint={e.furaMargem ? "aceita abaixo da margem mínima" : "com a tolerância inteira, ainda sobra a margem mínima"} />}
-        {fracaoExtra(e.descontoExtra) > 0 && <p className="regp-aviso">Desconto extra ligado: sem redução e na nossa, vende abaixo do mínimo.</p>}
       </section>
 
       <section className="regp-bloco">
-        <h3>Em cada tipo de campanha</h3>
+        <BlocoCab titulo="Em cada tipo de campanha">Ligue o tipo e escolha o preço. Os exemplos usam um produto com mínimo de R$ 100,00.</BlocoCab>
         <div className="regp-grupos">
-          {CASOS.map(({ caso, titulo, veio, nota }) => {
+          {CASOS.map(({ caso, titulo, oQueE, nota }) => {
             const kPreco = `${caso}Preco` as const;
             const kTol = `${caso}Tolerancia` as const;
             const preco = c[kPreco];
             const ajustaNossa = caso === "nossa" && preco !== "canal";
             const doMeli = caso !== "nossa";
-            const rotulo: Record<PrecoDaOferta, string> = { canal: doMeli ? "Não baixa" : veio, minimo: "Mínimo", tolerancia: menos };
+            const rotulo: Record<PrecoDaOferta, string> = { canal: doMeli ? "O preço dele" : "Preço da planilha", minimo: "O mínimo", tolerancia: t > 0 ? `Mínimo −${pct(t)}` : "Mínimo" };
             return (
               <section key={caso} className={`regp-grupo${c[caso] ? "" : " off"}`}>
                 <header>
-                  <Toggle checked={c[caso]} onChange={(v) => mudar({ [caso]: v })} label={titulo} hint={c[caso] ? "entra" : "não entra"} />
-                  {simulacao && <Efeito rotulo={c[caso] ? "Sem este tipo" : "Com este tipo"} e={simulacao.efeitos[caso]} />}
+                  <div className="regp-grupo-tit"><b>{titulo}</b><span>{oQueE}</span></div>
+                  <Toggle nome={titulo} checked={c[caso]} onChange={(v) => mudar({ [caso]: v })} />
                 </header>
-                {c[caso] && <>
+                {simulacao && <div className="regp-regra"><Efeito rotulo={c[caso] ? "Se desligar" : "Se ligar"} e={simulacao.efeitos[caso]} /></div>}
+                {c[caso] ? <>
                   <div className="regp-regra">
-                    <p className="regp-perg">{doMeli ? "Se o Meli pedir mais, baixar para" : "Ofertar a que preço"}</p>
+                    <p className="regp-perg">{doMeli ? "Se o Meli pedir mais que o mínimo, entra com" : "Entra com"}</p>
                     <Segmented
                       options={PRECOS.map((v) => ({ value: v, label: rotulo[v] }))}
                       value={preco}
                       /* Quem desce até a tolerância também a aceita. */
                       onChange={(v) => mudar({ [kPreco]: v, ...(v === "tolerancia" && caso !== "nossa" ? { [kTol]: true } : {}) })}
                     />
-                    {!doMeli && nota && preco !== "canal" && <p className="regp-nota">{nota}</p>}
-                    {simulacao && PRECOS.filter((v) => v !== preco).map((v) => <Efeito key={v} rotulo={rotulo[v]} e={simulacao.efeitos[`${kPreco}:${v}` as CodigoEfeito]} />)}
+                    {nota && preco !== "canal" && <p className="regp-nota">{nota}</p>}
+                    {simulacao && PRECOS.filter((v) => v !== preco).map((v) => <Efeito key={v} rotulo={`Com "${rotulo[v]}"`} e={simulacao.efeitos[`${kPreco}:${v}` as CodigoEfeito]} />)}
                   </div>
                   <div className="regp-regra">
                     <p className="regp-perg">{ajustaNossa ? "Se o mínimo não der 5% de desconto" : "Menor preço que aceita"}</p>
                     {preco === "tolerancia"
-                      ? <p className="regp-nota">{ajustaNossa ? "Fica fora" : `${menos}, o mesmo da oferta`}</p>
+                      ? <p className="regp-nota">{ajustaNossa ? "Fica fora" : `O ${menos}, o mesmo da oferta`}</p>
                       : <Segmented
-                          options={ajustaNossa ? [{ value: "nao", label: "Fica fora" }, { value: "sim", label: "Usa a tolerância" }] : [{ value: "nao", label: "Mínimo" }, { value: "sim", label: menos }]}
+                          options={ajustaNossa ? [{ value: "nao", label: "Fica fora" }, { value: "sim", label: "Usa a tolerância" }] : [{ value: "nao", label: "O mínimo" }, { value: "sim", label: `O ${menos}` }]}
                           value={c[kTol] ? "sim" : "nao"}
                           onChange={(v) => mudar({ [kTol]: v === "sim" })}
                         />}
                     {simulacao && preco !== "tolerancia" && <Efeito rotulo={c[kTol] ? "Sem a tolerância" : "Com a tolerância"} e={simulacao.efeitos[kTol]} />}
                   </div>
-                  {doMeli && nota && preco !== "canal" && <p className="regp-nota">{nota}</p>}
-                </>}
+                  <ul className="regp-exs" aria-label={`Exemplos: ${titulo}`}>
+                    {cenasDoCaso(e, caso).map((cn) => (
+                      <li key={cn.id}><span>{cn.pede.rotulo} {money(cn.pede.valor)}</span><b className={cn.sai == null ? "fora" : ""}>{cn.resultado}</b></li>
+                    ))}
+                  </ul>
+                </> : <p className="regp-regra regp-nota">Não participa.</p>}
               </section>
             );
           })}
         </div>
       </section>
 
-      <div className="regp-sim">
-        <button type="button" onClick={onSimular} disabled={!podeSimular || simulando}>{simulando ? "Simulando…" : "Simular nas planilhas"}</button>
-        {simulacao
-          ? <p><b>{count(simulacao.participam)}</b> de {count(simulacao.lidos)} entram · <b>{count(simulacao.reescritos)}</b> com preço trocado</p>
-          : <p>{podeSimular ? "mostra o efeito de cada escolha, sem gravar" : "envie a planilha para simular"}</p>}
-      </div>
-
-      <details className="regp-sempre"><summary>Sempre valem</summary><ul>{SEMPRE.map((t) => <li key={t}>{t}</li>)}</ul></details>
+      <section className="regp-bloco">
+        <BlocoCab titulo="Sempre valem">Não dá para desligar.</BlocoCab>
+        <ul className="prg-sempre">{SEMPRE.map((x) => <li key={x}>{x}</li>)}</ul>
+      </section>
     </div>
   );
 }
@@ -276,7 +332,8 @@ export function AumentoPct({ valor, onMudar }: { valor: number; onMudar: (n: num
 
 function Efeito({ rotulo, e }: { rotulo: string; e: EfeitoChave | undefined }) {
   if (!e) return null;
-  const partes = [e.entram && `${count(e.entram)} entram`, e.saem && `${count(e.saem)} saem`, e.precos && `${count(e.precos)} mudam de preço`].filter(Boolean);
+  const pl = (n: number, um: string, varios: string) => `${count(n)} ${n === 1 ? um : varios}`;
+  const partes = [e.entram && pl(e.entram, "entra", "entram"), e.saem && pl(e.saem, "sai", "saem"), e.precos && pl(e.precos, "muda de preço", "mudam de preço")].filter(Boolean);
   const titulo = `${rotulo}: ${partes.join(" · ") || "nada muda"}`;
   if (!e.exemplos.length) return <p className="regp-ef">{titulo}</p>;
   return (

@@ -101,20 +101,16 @@
 /* ── folhas ── */
 .sug-regras { padding: 18px; }
 .sug-painel-regras { margin-top: 18px; }
-.sug-secoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 4px 32px; align-items: start; margin-top: 4px; }
-.sug-alvo { margin-top: 10px; }
+.sug-secoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 28px 24px; align-items: start; margin-top: 8px; }
+.sug-secao { display: grid; gap: 10px; min-width: 0; }
+.sug-por { font-size: 13px; font-weight: 600; color: var(--warn); }
+.sug-alvo { display: grid; gap: 6px; }
 .sug-alvo .gerizo-segmented { width: fit-content; }
 .sug-cob { font-size: 13px; color: var(--ink-2); margin-top: 18px; }
-.sug-regra { padding: 14px 0; border-top: 1px solid var(--line); }
-.sug-regra.off .nm, .sug-regra.off .faz { color: var(--ink-3); }
-.sug-regra-cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-.sug-regra .nm { font-size: 14px; font-weight: 650; }
 .sug-onde { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; vertical-align: 1px; background: var(--brand-wash); color: var(--brand); }
 .sug-onde.tabela { background: var(--info-wash); color: var(--info); }
 .sug-onde.custo { background: var(--up-wash); color: var(--teal); }
-.sug-regra .faz { margin-top: 2px; font-size: 12.5px; color: var(--ink-2); }
-.sug-regra .por { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--warn); }
-.sug-regra-params { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+.sug-regra-params { display: grid; gap: 8px; }
 
 .sug-sim-total { margin-bottom: 14px; font-size: 14px; color: var(--ink-2); }
 .sug-sim-total b { font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -181,8 +177,6 @@
 .sug-chips button.falta { border-color: var(--warn); color: var(--warn); }
 .sug-nd { font-size: 12px; color: var(--ink-3); }
 .sug-sub { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
-.sug-sec { margin: 22px 0 6px; font-size: 15px; font-weight: 650; }
-.sug-sec span { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--ink-3); }
 .sug-tab { padding: 18px 24px 24px; }
 .sug-tab-topo { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
 .sug-tab-topo > input { width: 240px; max-width: 100%; }
