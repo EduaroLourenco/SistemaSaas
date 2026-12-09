@@ -109,6 +109,9 @@
 .sug-regra.off .nm, .sug-regra.off .faz { color: var(--ink-3); }
 .sug-regra-cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .sug-regra .nm { font-size: 14px; font-weight: 650; }
+.sug-onde { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; vertical-align: 1px; background: var(--brand-wash); color: var(--brand); }
+.sug-onde.tabela { background: var(--info-wash); color: var(--info); }
+.sug-onde.custo { background: var(--up-wash); color: var(--teal); }
 .sug-regra .faz { margin-top: 2px; font-size: 12.5px; color: var(--ink-2); }
 .sug-regra .por { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--warn); }
 .sug-regra-params { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -174,7 +177,6 @@
 .sug-base { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: 16px; }
 .sug-base-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .sug-base-linha .sug-fonte { margin-top: 0; }
-.sug-base-rot { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .sug-chips { align-items: center; }
 .sug-chips button.falta { border-color: var(--warn); color: var(--warn); }
 .sug-nd { font-size: 12px; color: var(--ink-3); }

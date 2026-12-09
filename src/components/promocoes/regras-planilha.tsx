@@ -4,7 +4,7 @@ import { Field, Input, Segmented, Toggle } from "@/components/ui/controls";
 import { count, money } from "@/lib/format";
 import { CHAVES_PADRAO, processItem, type CasoPlanilha, type ChavesPlanilha, type FormulaBaseData, type PrecoDaOferta, type RegraPreco } from "@/lib/planilhas/motor-promocoes";
 import type { CodigoEfeito, EfeitoChave, Simulacao } from "@/lib/planilhas/simular-regras";
-import type { ResumoRegra } from "./painel-regras";
+import { ExemploAnimado, type CenaExemplo, type RegraNoMapa } from "./painel-regras";
 import "./regras-planilha.css";
 
 /** Tudo que decide o preenchimento da planilha. */
@@ -60,33 +60,30 @@ const SEMPRE = [
   "Sem preço ou custo cadastrado, fica fora",
 ];
 
-/** O que o painel mostra fechado. */
-export function resumoPlanilha(e: EstadoRegras): ResumoRegra[] {
+/** A escolha da base, que fica no topo do painel. */
+export const BaseDaPlanilha = ({ e, onMudar }: { e: EstadoRegras; onMudar: (e: EstadoRegras) => void }) =>
+  <Segmented options={BASES} value={e.modo} onChange={(modo) => onMudar({ ...e, modo })} />;
+
+export const usaDaPlanilha = (e: EstadoRegras) => ({ tabela: e.modo !== "margem", custo: e.modo !== "tabela" });
+
+/** Cada regra na raia em que mexe, com liga e desliga onde houver. */
+export function mapaPlanilha(e: EstadoRegras, onMudar: (e: EstadoRegras) => void): RegraNoMapa[] {
   const c = e.chaves;
   const tol = pct(numeroBr(e.tolerancia));
-  const menos = `mínimo −${tol}`;
-  const base = BASES.find((b) => b.value === e.modo)!.label;
-  const notaMin = `tolerância ${tol}${e.modo !== "margem" && e.tabelaComoPiso ? " · tabela como piso" : ""}${e.modo !== "tabela" && e.furaMargem ? " · fura a margem" : ""}`;
+  const mudar = (novo: Partial<ChavesPlanilha>) => onMudar({ ...e, chaves: { ...c, ...novo } });
+  const extra = fracaoExtra(e.descontoExtra);
   return [
-    c.aumento && c.aumentoPct > 0
-      ? { rotulo: "Nosso mínimo", valor: `${base} +${pct(c.aumentoPct)}`, nota: notaMin, tom: "aumento" }
-      : { rotulo: "Nosso mínimo", valor: base, nota: notaMin },
-    ...CASOS.map(({ caso, titulo, veio }): ResumoRegra => {
-      if (!c[caso]) return { rotulo: titulo, valor: "Não entra", tom: "fora" };
+    { id: "piso", onde: "tabela", nome: "Tabela é piso", ligada: e.tabelaComoPiso, onVirar: () => onMudar({ ...e, tabelaComoPiso: !e.tabelaComoPiso }) },
+    { id: "margem", onde: "custo", nome: "Margem mínima", valor: pct(numeroBr(e.margemMinima)), ligada: true },
+    { id: "fura", onde: "custo", nome: "Tolerância fura a margem", ligada: e.furaMargem, onVirar: () => onMudar({ ...e, furaMargem: !e.furaMargem }) },
+    { id: "tolerancia", onde: "ambas", nome: "Tolerância", valor: `−${tol}`, ligada: numeroBr(e.tolerancia) > 0 },
+    { id: "aumento", onde: "ambas", nome: "Aumentar mínimos", valor: c.aumento ? `+${pct(c.aumentoPct)}` : undefined, ligada: c.aumento, onVirar: () => mudar({ aumento: !c.aumento }) },
+    ...CASOS.map(({ caso, titulo }): RegraNoMapa => {
       const preco = c[`${caso}Preco`];
-      const aceita = c[`${caso}Tolerancia`] || preco === "tolerancia";
-      if (caso !== "nossa") return {
-        rotulo: titulo,
-        valor: preco === "canal" ? veio : `Se pedir mais, oferta o ${preco === "minimo" ? "mínimo" : menos}`,
-        nota: `aceita até o ${aceita ? menos : "mínimo"}`,
-      };
-      return {
-        rotulo: titulo,
-        valor: preco === "canal" ? veio : preco === "minimo" ? "Até o mínimo" : `Até o ${menos}`,
-        nota: caso === "nossa" && preco !== "canal" ? undefined : `aceita até o ${aceita ? menos : "mínimo"}`,
-      };
+      const valor = preco === "canal" ? (caso === "nossa" ? "preço da planilha" : "não baixa") : preco === "minimo" ? "até o mínimo" : `até −${tol}`;
+      return { id: caso, onde: "ambas", nome: titulo, valor: c[caso] ? valor : undefined, ligada: c[caso], onVirar: () => mudar({ [caso]: !c[caso] }) };
     }),
-    ...(fracaoExtra(e.descontoExtra) > 0 ? [{ rotulo: "Desconto extra", valor: pct(fracaoExtra(e.descontoExtra) * 100), nota: "só nesta rodada", tom: "aviso" as const }] : []),
+    ...(extra > 0 ? [{ id: "extra", onde: "ambas" as const, nome: "Desconto extra", valor: pct(extra * 100), nota: "só nesta rodada", ligada: true }] : []),
   ];
 }
 
@@ -108,34 +105,49 @@ function exemplo(e: EstadoRegras, caso: CasoPlanilha, minimo: number, proposta: 
   return { preco: r.newPrice ?? proposta, tabela };
 }
 
-/** O que sai em cada faixa de preço que o Meli pode pedir: roda o motor uma vez por faixa, com o mínimo do exemplo. */
-function faixas(e: EstadoRegras, caso: CasoPlanilha, minimo: number, cheio: number) {
-  const m = exemplo(e, caso, minimo, minimo * 1.2, cheio).tabela;
+/** Três pedidos para o mesmo mínimo: acima dele, na tolerância e abaixo. Cada um roda o motor. */
+function cenasDoCaso(e: EstadoRegras, caso: CasoPlanilha): CenaExemplo[] {
+  const MIN = 100, CHEIO = 150;
+  const { veio } = CASOS.find((x) => x.caso === caso)!;
+  const m = exemplo(e, caso, MIN, MIN * 1.2, CHEIO).tabela;
   const t = numeroBr(e.tolerancia) / 100;
   const fundo = Math.round(m * (1 - t) * 100) / 100;
-  const sai = (pede: number) => {
-    const p = exemplo(e, caso, minimo, pede, cheio).preco;
-    return p == null ? "não participa" : Math.abs(p - pede) < 0.01 ? "aceita o preço do Meli" : `oferta ${money(p)}`;
-  };
-  return [
-    { quando: `Se o Meli pedir mais que ${money(m)}`, sai: sai(m * 1.2) },
-    ...(t > 0 ? [{ quando: `Se pedir entre ${money(fundo)} e ${money(m)}`, sai: sai((m + fundo) / 2) }] : []),
-    { quando: `Se pedir menos que ${money(fundo)}`, sai: sai(fundo * 0.98) },
+  const marcas = [{ valor: m, rotulo: c0(e) ? `Mínimo +${pct(e.chaves.aumentoPct)}` : "Mínimo" }, ...(t > 0 ? [{ valor: fundo, rotulo: `Mínimo −${pct(t * 100)}` }] : [])];
+  const faixa = t > 0 ? { de: fundo, ate: m, rotulo: "tolerância" } : null;
+  const pedidos = [
+    { id: "acima", titulo: "Pede mais", pede: Math.round(m * 1.18 * 100) / 100 },
+    ...(t > 0 ? [{ id: "meio", titulo: "Pede na tolerância", pede: Math.round(((m + fundo) / 2) * 100) / 100 }] : []),
+    { id: "abaixo", titulo: "Pede menos", pede: Math.round(fundo * 0.95 * 100) / 100 },
   ];
+  return pedidos.map(({ id, titulo, pede }) => {
+    const p = exemplo(e, caso, MIN, pede, CHEIO).preco;
+    const resultado = p == null ? "Não participa" : Math.abs(p - pede) < 0.01 ? (caso === "nossa" ? "Entra no preço da planilha" : "Aceita o preço do Meli") : `Oferta ${money(p)}`;
+    return { id, titulo, pede: { valor: pede, rotulo: veio }, marcas, faixa, sai: p, resultado };
+  });
 }
+const c0 = (e: EstadoRegras) => e.chaves.aumento && e.chaves.aumentoPct > 0;
 
-/** Onde o preço cai entre o mínimo com tolerância, o mínimo e o pedido. */
-function Regua({ minimo, comTol, proposta, preco }: { minimo: number; comTol: number; proposta: number; preco: number | null }) {
-  const de = Math.min(comTol, proposta) * 0.97;
-  const ate = Math.max(minimo, proposta, preco ?? 0) * 1.03;
-  const x = (v: number) => `${Math.min(100, Math.max(0, ((v - de) / (ate - de || 1)) * 100))}%`;
+/** O exemplo do topo: escolhe o tipo de campanha e as cenas passam sozinhas. */
+export function ExemploPlanilha({ e }: { e: EstadoRegras }) {
+  const ligados = CASOS.filter(({ caso }) => e.chaves[caso]);
+  const [caso, setCaso] = React.useState<CasoPlanilha>("reducao");
+  const atual = ligados.find((x) => x.caso === caso) ?? ligados[0];
+  if (!atual) return null;
   return (
-    <div className="regp-regua" aria-hidden="true">
-      <span className="faixa" style={{ left: x(comTol), right: `calc(100% - ${x(minimo)})` }} />
-      <i style={{ left: x(minimo) }} />
-      <i className="pede" style={{ left: x(proposta) }} />
-      {preco != null && <b style={{ left: x(preco) }} />}
-    </div>
+    <ExemploAnimado
+      key={atual.caso}
+      cenas={cenasDoCaso(e, atual.caso)}
+      topo={
+        <div className="prg-ex-topo">
+          <b>Exemplo</b><span>mínimo R$ 100,00</span>
+          {ligados.length > 1 && (
+            <div className="prg-tipos" role="group" aria-label="Tipo de campanha">
+              {ligados.map((x) => <button key={x.caso} type="button" aria-pressed={x.caso === atual.caso} onClick={() => setCaso(x.caso)}>{x.titulo}</button>)}
+            </div>
+          )}
+        </div>
+      }
+    />
   );
 }
 
@@ -149,18 +161,15 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
   simulando: boolean;
   onSimular: () => void;
 }) {
-  const [ex, setEx] = React.useState({ minimo: "100", proposta: "120", cheio: "150" });
   const c = e.chaves;
   const mudar = (novo: Partial<ChavesPlanilha>) => onMudar({ ...e, chaves: { ...c, ...novo } });
   const menos = `Mínimo −${pct(numeroBr(e.tolerancia))}`;
-  const [minimo, proposta, cheio] = [numeroBr(ex.minimo), numeroBr(ex.proposta), numeroBr(ex.cheio)];
 
   return (
     <div className="regp">
       <section className="regp-bloco">
         <h3>Nosso mínimo</h3>
         <div className="regp-campos">
-          <Field label="Vem de"><Segmented options={BASES} value={e.modo} onChange={(modo) => onMudar({ ...e, modo })} /></Field>
           <Field label="Tolerância (%)"><Input inputMode="decimal" value={e.tolerancia} onChange={(x) => onMudar({ ...e, tolerancia: x.target.value })} /></Field>
           {e.modo !== "tabela" && <Field label="Margem mínima (%)"><Input inputMode="decimal" value={e.margemMinima} onChange={(x) => onMudar({ ...e, margemMinima: x.target.value })} /></Field>}
           <Field label="Desconto extra (%)" hint="só nesta rodada"><Input inputMode="decimal" value={e.descontoExtra} onChange={(x) => onMudar({ ...e, descontoExtra: x.target.value })} /></Field>
@@ -178,14 +187,8 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
 
       <section className="regp-bloco">
         <h3>Em cada tipo de campanha</h3>
-        <div className="regp-ex">
-          <Field label="Exemplo: mínimo"><Input inputMode="decimal" value={ex.minimo} onChange={(x) => setEx({ ...ex, minimo: x.target.value })} /></Field>
-          <Field label="Preço pedido"><Input inputMode="decimal" value={ex.proposta} onChange={(x) => setEx({ ...ex, proposta: x.target.value })} /></Field>
-          <Field label="Preço cheio"><Input inputMode="decimal" value={ex.cheio} onChange={(x) => setEx({ ...ex, cheio: x.target.value })} /></Field>
-        </div>
         <div className="regp-grupos">
           {CASOS.map(({ caso, titulo, veio, nota }) => {
-            const r = exemplo(e, caso, minimo, proposta, cheio);
             const kPreco = `${caso}Preco` as const;
             const kTol = `${caso}Tolerancia` as const;
             const preco = c[kPreco];
@@ -196,8 +199,6 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
               <section key={caso} className={`regp-grupo${c[caso] ? "" : " off"}`}>
                 <header>
                   <Toggle checked={c[caso]} onChange={(v) => mudar({ [caso]: v })} label={titulo} hint={c[caso] ? "entra" : "não entra"} />
-                  <p className={`regp-res ${r.preco != null ? "entra" : "fora"}`} aria-live="polite"><span>No exemplo</span><b>{r.preco != null ? money(r.preco) : "Fica fora"}</b></p>
-                  <Regua minimo={r.tabela} comTol={r.tabela * (1 - numeroBr(e.tolerancia) / 100)} proposta={proposta} preco={r.preco} />
                   {simulacao && <Efeito rotulo={c[caso] ? "Sem este tipo" : "Com este tipo"} e={simulacao.efeitos[caso]} />}
                 </header>
                 {c[caso] && <>
@@ -223,17 +224,12 @@ export function RegrasPlanilha({ estado: e, onMudar, simulacao, podeSimular, sim
                         />}
                     {simulacao && preco !== "tolerancia" && <Efeito rotulo={c[kTol] ? "Sem a tolerância" : "Com a tolerância"} e={simulacao.efeitos[kTol]} />}
                   </div>
-                  {doMeli && <div className="regp-regra">
-                    <p className="regp-perg">Como fica</p>
-                    <ul className="regp-como">{faixas(e, caso, minimo, cheio).map((f) => <li key={f.quando}>{f.quando}: <b>{f.sai}</b></li>)}</ul>
-                    {nota && preco !== "canal" && <p className="regp-nota">{nota}</p>}
-                  </div>}
+                  {doMeli && nota && preco !== "canal" && <p className="regp-nota">{nota}</p>}
                 </>}
               </section>
             );
           })}
         </div>
-        <p className="regp-leg"><span className="pede" /> preço pedido <span className="min" /> mínimo <span className="tol" /> tolerância <span className="sai" /> preço que sai</p>
       </section>
 
       <div className="regp-sim">

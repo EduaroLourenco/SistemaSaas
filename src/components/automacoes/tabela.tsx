@@ -10,7 +10,6 @@ import {
   custoDaLinha,
   faltaNaLinha,
   minimosDaLinha,
-  type BaseMinimo,
   type Falta,
   type LinhaTabela,
   type Parametros,
@@ -362,11 +361,10 @@ export function TabelaSheet({ tabela, params, filtroInicial, vistaInicial, onPar
 
 /* ══ A escolha, e o que falta, à vista no painel ══════════════ */
 
-export function EscolhaDaBase({ params, tabela, erro, onBase, onAbrir, children }: {
+export function EscolhaDaBase({ params, tabela, erro, onAbrir, children }: {
   params: Parametros;
   tabela: TabelaPromocao | null;
   erro: string | null;
-  onBase: (b: BaseMinimo) => void;
   onAbrir: (f: FiltroTabela, vista: "preco" | "margem") => void;
   children?: React.ReactNode;
 }) {
@@ -380,16 +378,6 @@ export function EscolhaDaBase({ params, tabela, erro, onBase, onAbrir, children 
   return (
     <div className="sug-base">
       <div className="sug-base-linha">
-        <span className="sug-base-rot">Mínimo por</span>
-        <Segmented
-          options={[
-            { value: "preco", label: "Tabela de preço" },
-            { value: "margem", label: "Custo e margem" },
-            { value: "duas", label: "As duas (vale o maior)" },
-          ]}
-          value={b}
-          onChange={onBase}
-        />
         <Button variant="ghost" disabled={!tabela} onClick={() => onAbrir("todos", vista)}>Ver e editar tabela</Button>
         {children}
       </div>

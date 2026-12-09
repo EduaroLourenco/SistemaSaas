@@ -7,7 +7,7 @@ import * as React from "react";
 import { PageHeader, PageBody } from "@/components/layout/app-shell";
 import { SeAbre } from "@/components/layout/so-admin";
 import { PainelRegras } from "@/components/promocoes/painel-regras";
-import { REGRAS_INICIAIS, RegrasPlanilha, comoUsarDe, fracaoExtra, numeroBr, paraSalvar, resumoPlanilha, type EstadoRegras } from "@/components/promocoes/regras-planilha";
+import { BaseDaPlanilha, ExemploPlanilha, REGRAS_INICIAIS, RegrasPlanilha, comoUsarDe, fracaoExtra, mapaPlanilha, numeroBr, paraSalvar, usaDaPlanilha, type EstadoRegras } from "@/components/promocoes/regras-planilha";
 import { lerChaves } from "@/lib/planilhas/motor-promocoes";
 import type { Simulacao } from "@/lib/planilhas/simular-regras";
 import { FerramentasPromocoes } from "@/components/promocoes/ferramentas";
@@ -191,6 +191,7 @@ export default function ProcessarPromocoes() {
   const [planilhas, setPlanilhas] = React.useState<File[]>([]);
   const [base, setBase] = React.useState<File[]>([]);
   const [regras, setRegras] = React.useState<EstadoRegras>(REGRAS_INICIAIS);
+  const mudarRegras = (r: EstadoRegras) => { setRegras(r); setSituacao(null); };
   /** As guardadas para a empresa, e as da última rodada processada. */
   const [salvas, setSalvas] = React.useState<EstadoRegras>(REGRAS_INICIAIS);
   const [usadas, setUsadas] = React.useState<EstadoRegras | null>(null);
@@ -695,7 +696,10 @@ export default function ProcessarPromocoes() {
           id="planilha"
           titulo="Regras da planilha"
           escopo={<>Só o preenchimento da planilha.<SeAbre rota="/automacoes"> As <Link href="/automacoes">Promoções sugeridas</Link> têm regras próprias, e uma não muda a outra.</SeAbre></>}
-          resumo={resumoPlanilha(regras)}
+          base={<BaseDaPlanilha e={regras} onMudar={mudarRegras} />}
+          usa={usaDaPlanilha(regras)}
+          regras={mapaPlanilha(regras, mudarRegras)}
+          exemplo={<ExemploPlanilha e={regras} />}
           mudou={!iguais(regras, salvas)}
           salvando={salvandoRegras}
           situacao={situacao}
@@ -704,7 +708,7 @@ export default function ProcessarPromocoes() {
         >
           <RegrasPlanilha
             estado={regras}
-            onMudar={(r) => { setRegras(r); setSituacao(null); }}
+            onMudar={mudarRegras}
             simulacao={simulacao}
             podeSimular={planilhas.length > 0}
             simulando={simulando}

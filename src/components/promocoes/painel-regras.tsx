@@ -2,21 +2,49 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
+import { money } from "@/lib/format";
 import "./painel-regras.css";
 
-export type ResumoRegra = { rotulo: string; valor: string; nota?: string; tom?: "fora" | "aumento" | "aviso" };
+/** Em cima de que conta a regra mexe. */
+export type Onde = "tabela" | "custo" | "ambas";
+
+export type RegraNoMapa = {
+  id: string;
+  nome: string;
+  valor?: string;
+  onde: Onde;
+  ligada: boolean;
+  /** Segue valendo mesmo com a raia fora da base (a margem que trava a tabela). */
+  vale?: boolean;
+  /** Três ou quatro palavras: "trava a tabela", "sem custo". */
+  nota?: string;
+  /** Sem isto, a regra não tem liga e desliga: só mostra o valor. */
+  onVirar?: () => void;
+};
+
+const RAIAS: { onde: Onde; titulo: string }[] = [
+  { onde: "tabela", titulo: "Sobre a tabela de preço" },
+  { onde: "custo", titulo: "Sobre custo e margem" },
+  { onde: "ambas", titulo: "Nas duas" },
+];
 
 /**
- * O painel de regras do topo: fecha, abre e, fechado, diz o que está valendo.
+ * O painel de regras do topo. Fechado, mostra a base e cada regra na raia em
+ * que ela mexe, com liga e desliga ali mesmo; aberto, os detalhes.
  *
  * Cada tela tem o seu, com as regras dela. `escopo` diz até onde ele manda,
  * para ninguém achar que mexer num muda o outro.
  */
-export function PainelRegras({ id, titulo, escopo, resumo, mudou, salvando, situacao, onSalvar, onDesfazer, children }: {
+export function PainelRegras({ id, titulo, escopo, base, usa, regras, exemplo, mudou, salvando, situacao, onSalvar, onDesfazer, children }: {
   id: string;
   titulo: string;
   escopo: React.ReactNode;
-  resumo: ResumoRegra[];
+  /** A escolha de onde vem o mínimo. */
+  base: React.ReactNode;
+  /** Quais raias a base escolhida usa. */
+  usa: { tabela: boolean; custo: boolean };
+  regras: RegraNoMapa[];
+  exemplo?: React.ReactNode;
   /** Há mudança que ainda não foi salva. */
   mudou: boolean;
   salvando: boolean;
@@ -33,18 +61,35 @@ export function PainelRegras({ id, titulo, escopo, resumo, mudou, salvando, situ
     try { localStorage.setItem(chave, aberto ? "0" : "1"); } catch { /* só não lembra */ }
   };
   return (
-    <section className={`prg${mudou ? " mudou" : ""}`} aria-label={titulo}>
-      <button type="button" className="prg-cab" aria-expanded={aberto} aria-controls={`prg-${id}`} onClick={alternar}>
+    <section className={`prg${mudou ? " mudou" : ""}${aberto ? " aberto" : ""}`} aria-label={titulo}>
+      <div className="prg-cab">
         <span className="prg-tit">{titulo}</span>
         <span className={`prg-sit${mudou ? " mudou" : ""}`}>{mudou ? "Mudanças não salvas" : "Valendo até você mudar"}</span>
-        <span className="prg-abrir">{aberto ? "Ocultar" : "Abrir"} <ChevronDown size={16} aria-hidden="true" /></span>
-      </button>
+        <button type="button" className="prg-abrir" aria-expanded={aberto} aria-controls={`prg-${id}`} onClick={alternar}>
+          {aberto ? "Ocultar detalhes" : "Detalhes"} <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      </div>
       <p className="prg-escopo">{escopo}</p>
-      <dl className="prg-resumo">
-        {resumo.map((r) => (
-          <div key={r.rotulo} className={r.tom}><dt>{r.rotulo}</dt><dd>{r.valor}</dd>{r.nota && <dd className="nota">{r.nota}</dd>}</div>
-        ))}
-      </dl>
+      <div className="prg-topo">
+        <div className="prg-mapa">
+          <div className="prg-base"><span>Mínimo vem de</span>{base}</div>
+          <div className="prg-raias">
+            {RAIAS.map(({ onde, titulo: t }) => {
+              const lista = regras.filter((r) => r.onde === onde);
+              if (!lista.length) return null;
+              const fora = onde !== "ambas" && !usa[onde];
+              const ligadas = lista.filter((r) => r.ligada && (!fora || r.vale)).length;
+              return (
+                <section key={onde} className={`prg-raia ${onde}${fora ? " fora" : ""}`} aria-label={t}>
+                  <h3>{t}<span>{fora ? (ligadas ? "só a trava" : "fora da base") : `${ligadas} de ${lista.length} ligadas`}</span></h3>
+                  <div className="prg-chips">{lista.map((r) => <Chip key={r.id} r={r} apagada={fora && !r.vale} />)}</div>
+                </section>
+              );
+            })}
+          </div>
+        </div>
+        {exemplo}
+      </div>
       {aberto && <div className="prg-corpo" id={`prg-${id}`}>{children}</div>}
       {(aberto || mudou || situacao) && (
         <div className="prg-pe">
@@ -54,5 +99,85 @@ export function PainelRegras({ id, titulo, escopo, resumo, mudou, salvando, situ
         </div>
       )}
     </section>
+  );
+}
+
+function Chip({ r, apagada }: { r: RegraNoMapa; apagada: boolean }) {
+  const cls = `prg-chip${r.ligada ? " on" : ""}${apagada ? " apagada" : ""}${r.onVirar ? "" : " fixa"}`;
+  const miolo = (
+    <>
+      {r.onVirar && <span className="luz" aria-hidden="true" />}
+      <span className="nm">{r.nome}</span>
+      {r.valor && <b>{r.valor}</b>}
+      {r.nota && <span className="nota">{r.nota}</span>}
+    </>
+  );
+  return r.onVirar
+    ? <button type="button" className={cls} aria-pressed={r.ligada} onClick={r.onVirar}>{miolo}</button>
+    : <span className={cls}>{miolo}</span>;
+}
+
+/* ══ Exemplo animado ══════════════════════════════════════════ */
+
+export type CenaExemplo = {
+  id: string;
+  /** O botão da cena: "Pede R$ 120". */
+  titulo: string;
+  pede: { valor: number; rotulo: string };
+  marcas: { valor: number; rotulo: string; trava?: boolean }[];
+  faixa?: { de: number; ate: number; rotulo: string } | null;
+  /** Nulo: fica fora. */
+  sai: number | null;
+  resultado: string;
+};
+
+/**
+ * Uma cena por vez: o pedido cai na régua, o mínimo e a tolerância aparecem e o
+ * preço anda até onde as regras deixam. Passa sozinho; tocar numa cena para.
+ */
+export function ExemploAnimado({ cenas, topo }: { cenas: CenaExemplo[]; topo?: React.ReactNode }) {
+  const [i, setI] = React.useState(0);
+  const [preso, setPreso] = React.useState(false);
+  const n = cenas.length;
+  const k = n ? Math.min(i, n - 1) : 0;
+  React.useEffect(() => {
+    if (preso || n < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = window.setTimeout(() => setI((k + 1) % n), 6000);
+    return () => window.clearTimeout(t);
+  }, [k, n, preso]);
+  if (!n) return null;
+  const c = cenas[k];
+  /* Uma escala para todas as cenas: trocar de cena não mexe no mínimo. */
+  const vs = cenas.flatMap((x) => [x.pede.valor, ...(x.sai == null ? [] : [x.sai]), ...x.marcas.map((m) => m.valor), ...(x.faixa ? [x.faixa.de] : [])]);
+  const lo = Math.min(...vs) * 0.96, hi = Math.max(...vs) * 1.03;
+  const f = (v: number) => Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1)));
+  const x = (v: number) => `${(f(v) * 100).toFixed(2)}%`;
+  const lado = (v: number) => (f(v) > 0.78 ? " dir" : f(v) < 0.22 ? " esq" : "");
+  const assinatura = JSON.stringify(c);
+  return (
+    <figure className="prg-ex">
+      {topo}
+      <div className="prg-palco" key={assinatura}>
+        <span className="prg-eixo" />
+        {c.faixa && c.faixa.ate > c.faixa.de && (
+          <span className="prg-faixa" style={{ left: x(c.faixa.de), width: `calc(${x(c.faixa.ate)} - ${x(c.faixa.de)})` }}><em>{c.faixa.rotulo}</em></span>
+        )}
+        {c.marcas.map((m, j) => (
+          <span key={j} className={`prg-marca${m.trava ? " trava" : ""}${j % 2 ? " baixo" : ""}${lado(m.valor)}`} style={{ left: x(m.valor), animationDelay: `${0.6 + j * 0.35}s` }}>
+            <span className="rot"><em>{m.rotulo}</em><b className="num">{money(m.valor)}</b></span>
+          </span>
+        ))}
+        <span className={`prg-pede${lado(c.pede.valor)}`} style={{ left: x(c.pede.valor) }}><span className="rot"><em>{c.pede.rotulo}</em><b className="num">{money(c.pede.valor)}</b></span></span>
+        <span className={`prg-ponto${c.sai == null ? " fora" : ""}`} style={{ "--de": x(c.pede.valor), "--ate": x(c.sai ?? c.pede.valor) } as React.CSSProperties} />
+      </div>
+      <figcaption key={`r${assinatura}`} className={`prg-res${c.sai == null ? " fora" : ""}`} aria-live="polite">{c.resultado}</figcaption>
+      {n > 1 && (
+        <div className="prg-cenas" role="group" aria-label="Cenas do exemplo">
+          {cenas.map((cc, j) => (
+            <button key={cc.id} type="button" aria-pressed={j === k} onClick={() => { setI(j); setPreso(true); }}>{cc.titulo}</button>
+          ))}
+        </div>
+      )}
+    </figure>
   );
 }

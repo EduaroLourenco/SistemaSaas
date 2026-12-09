@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, ChevronDown, LineChart, Pencil, RefreshCw, Search, X, Upload } from "lucide-react";
 import { gerizoFetch, DemoLink as Link } from "@/lib/demo/runtime";
-import { PainelRegras, type ResumoRegra } from "@/components/promocoes/painel-regras";
+import { ExemploAnimado, PainelRegras, type CenaExemplo, type RegraNoMapa } from "@/components/promocoes/painel-regras";
 import { AumentoPct } from "@/components/promocoes/regras-planilha";
 import { Badge, Button, EmptyState, Panel, Skeleton } from "@/components/ui/primitives";
 import { Checkbox, Field, Input, Segmented, Select, Sheet, Toggle } from "@/components/ui/controls";
@@ -318,16 +318,6 @@ export function PainelSugeridas({ contaFiltro, busca = "" }: { contaFiltro: stri
         params={params}
         tabela={tabela}
         erro={erroTabela}
-        onBase={(b) => {
-          const antes = params;
-          /* Troca na hora e guarda atrás; se não guardar, vale só nesta tela e o aviso diz. */
-          setParams({ ...params, baseMinimo: b });
-          /* Marcação e promoção escolhida eram da conta anterior. */
-          setMarcacao(new Map());
-          setEscolha(new Map());
-          setAviso(null);
-          void gravarParams({ ...antes, baseMinimo: b }).then((e) => e && setAviso(`Aplicado só nesta tela: ${e}`));
-        }}
         onAbrir={(filtro, vista) => setVerTabela({ filtro, vista })}
       >
         <FonteDoMinimo ctx={ctx} onImportado={(m) => { setAviso(m); void carregarTabela(); void carregar(true); }} />
@@ -849,23 +839,108 @@ const SECOES: { titulo: string; regras: CodigoRegra[] }[] = [
   { titulo: "Só avisos", regras: ["meli_paga", "concorrente"] },
 ];
 
+const ONDE_CURTO = { tabela: "sobre a tabela", custo: "sobre o custo", ambas: "nas duas" } as const;
 const pctBr = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
-const NOME_BASE: Record<Parametros["baseMinimo"], string> = { preco: "Tabela de preço", margem: "Custo e margem", duas: "Tabela e margem" };
+const BASES_ROBO: { value: Parametros["baseMinimo"]; label: string }[] = [
+  { value: "preco", label: "Tabela de preço" },
+  { value: "margem", label: "Custo e margem" },
+  { value: "duas", label: "O maior dos dois" },
+];
+const NOME_CURTO: Partial<Record<CodigoRegra, string>> = {
+  tolerancia: "Tolerância", parado: "Parado: mais desconto", margem: "Margem mínima", parado_custo: "Parado: margem menor",
+  aumento: "Aumentar mínimos", meta: "Convite com preço nosso", baixar: "Baixar campanha no ar", reescrever: "Corrigir agendada",
+  estoque_curto: "Segurar estoque acabando", relampago: "Unidades no relâmpago", pre_acordo: "Pré-acordo fora",
+  lista_fora: "Lista de fora", abaixo_minimo: "Parar se já está abaixo", meli_paga: "Marcar quando o Meli paga", concorrente: "Avisar concorrente",
+};
 
-function resumoRobo(p: Parametros): ResumoRegra[] {
+/** Cada regra do robô na raia em que mexe. A margem, na base de tabela, é trava: fica acesa mesmo fora da raia. */
+function mapaRobo(p: Parametros, setP: (p: Parametros) => void, cob: ReturnType<typeof cobertura>): RegraNoMapa[] {
   const liga = (c: CodigoRegra) => !p.regrasDesligadas.includes(c);
   const tol = p.baseMinimo !== "margem" && liga("tolerancia") ? p.toleranciaPct : 0;
-  const menos = tol > 0 ? `mínimo −${pctBr(tol)}` : "mínimo";
-  const nosso = (c: RegraDePreco, nome: string): ResumoRegra =>
-    !liga(c) ? { rotulo: nome, valor: "Desligado", tom: "fora" } : { rotulo: nome, valor: p.ateTolerancia.includes(c) ? `Até o ${menos}` : "Até o mínimo" };
+  const ate = (c: RegraDePreco) => (p.ateTolerancia.includes(c) && tol > 0 ? `até −${pctBr(tol)}` : "até o mínimo");
+  const valor: Partial<Record<CodigoRegra, string | undefined>> = {
+    tolerancia: p.toleranciaPct > 0 ? `−${pctBr(p.toleranciaPct)}` : "0%", parado: `−${pctBr(p.toleranciaParadoPct)}`,
+    margem: p.margemMinimaPct == null ? "sem margem" : pctBr(p.margemMinimaPct),
+    parado_custo: p.margemParadoPct == null ? "sem margem" : pctBr(p.margemParadoPct),
+    aumento: p.aumentoMinimoPct > 0 ? `+${pctBr(p.aumentoMinimoPct)}` : undefined,
+    meta: ate("meta"), baixar: ate("baixar"), reescrever: ate("reescrever"),
+    estoque_curto: `< ${p.coberturaBaixaDias} dias`, relampago: pctBr(p.unidadesRelampagoPct),
+    lista_fora: p.listaFora.length ? `${p.listaFora.length} SKUs` : "vazia",
+  };
+  const trava = p.baseMinimo === "preco" && liga("margem") && p.margemMinimaPct != null;
+  return REGRAS_DO_ROBO.map((r): RegraNoMapa => {
+    const est = estadoDaRegra(r, p, cob);
+    const fixa = r.codigo === "margem" && p.baseMinimo !== "preco";
+    const desligada = est.motivo === "desligada" || (r.codigo === "aumento" && !(p.aumentoMinimoPct > 0));
+    /* Base que não usa a raia já aparece na raia apagada; aqui só a falta de dado apaga a regra. */
+    const semDado = !desligada && (est.motivo?.startsWith("0 de") ?? false);
+    const travando = r.codigo === "margem" && trava && !semDado;
+    return {
+      id: r.codigo, onde: r.base, nome: NOME_CURTO[r.codigo] ?? r.nome,
+      valor: desligada ? undefined : valor[r.codigo],
+      ligada: !desligada && !semDado,
+      vale: travando,
+      nota: semDado ? est.motivo ?? undefined : travando ? "trava a tabela" : undefined,
+      onVirar: fixa ? undefined : () => setP(virarRegra(p, r.codigo)),
+    };
+  });
+}
+
+/** Um anúncio de mentira: tabela de R$ 100 e custo de R$ 53,80 já com frete. O exemplo roda o robô de verdade nele. */
+function itemExemplo(hoje: Date, parado: boolean): ItemBruto {
+  const dia = (n: number) => new Date(hoje.getTime() - n * 86_400_000).toISOString();
+  return {
+    contaId: "exemplo", contaNome: "Exemplo", mlb: "MLB0", sku: "EXEMPLO", titulo: "Exemplo", foto: null,
+    tipoAnuncio: "classico", statusAnuncio: "active", estoque: 40, precoCheio: 125,
+    minimo: { valor: 100, fonte: "tabela", vigencia: null },
+    custo: { mercadoria: 45, embalagem: 1, frete: 7.8, impostoPct: 10 }, comissaoPct: 11.5, margemMinimaPct: null,
+    vendas: parado ? { u7: 0, u30: 0, u90: 3, ultimaVenda: dia(40) } : { u7: 4, u30: 15, u90: 45, ultimaVenda: dia(1) },
+    catalogo: null, promos: [],
+  };
+}
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** O que o robô faz com o anúncio de exemplo em cada pedido do Meli. */
+function cenasRobo(p: Parametros): CenaExemplo[] {
+  const hoje = new Date();
+  const s = sugerir(itemExemplo(hoje, false), p, {}, hoje);
+  if (s.minimo == null || s.minimoEfetivo == null) return [];
+  const liga = (c: CodigoRegra) => !p.regrasDesligadas.includes(c);
+  const m = s.minimo, piso = s.minimoEfetivo;
+  const deCusto = s.fonteMinimo === "custo";
+  const tol = p.baseMinimo !== "margem" && liga("tolerancia") ? p.toleranciaPct : 0;
+  const nomeMargem = p.margemMinimaPct != null ? `Margem ${pctBr(p.margemMinimaPct)}` : "Trava da margem";
+  const travou = (v: number, t: number) => !deCusto && v > r2(m * (1 - t / 100)) + 0.005;
   const sobe = liga("aumento") && p.aumentoMinimoPct > 0;
-  return [
-    { rotulo: "Nosso mínimo", valor: `${NOME_BASE[p.baseMinimo]}${sobe ? ` +${pctBr(p.aumentoMinimoPct)}` : ""}`, tom: sobe ? "aumento" : undefined },
-    { rotulo: "Preço do Meli", valor: `Aceita até o ${menos}` },
-    nosso("meta", "Convite, preço nosso"),
-    nosso("baixar", "No ar"),
-    nosso("reescrever", "Agendada"),
+  const marcas: CenaExemplo["marcas"] = [
+    { valor: m, rotulo: deCusto ? "Mínimo pela margem" : sobe ? `Tabela +${pctBr(p.aumentoMinimoPct)}` : "Tabela" },
+    ...(Math.abs(piso - m) > 0.005 ? [{ valor: piso, rotulo: travou(piso, tol) ? nomeMargem : `Tabela −${pctBr(tol)}`, trava: travou(piso, tol) }] : []),
   ];
+  const faixa = piso < m - 0.005 ? { de: piso, ate: m, rotulo: "tolerância" } : null;
+  const alto = r2(Math.max(m, piso) * 1.12), baixo = r2(piso * 0.95);
+  const meli = (valor: number) => ({ valor, rotulo: "Meli pede" });
+  const cenas: CenaExemplo[] = [{ id: "acima", titulo: "Meli pede mais", pede: meli(alto), marcas, faixa, sai: alto, resultado: "Aceita o preço do Meli" }];
+  if (faixa) {
+    const v = r2((piso + m) / 2);
+    cenas.push({ id: "meio", titulo: "Pede na tolerância", pede: meli(v), marcas, faixa, sai: v, resultado: "Aceita: está na tolerância" });
+  }
+  cenas.push({ id: "abaixo", titulo: "Pede menos", pede: meli(baixo), marcas, faixa, sai: null, resultado: `Fica fora: abaixo de ${money(piso)}` });
+  const sp = sugerir(itemExemplo(hoje, true), p, {}, hoje);
+  if (sp.minimoEfetivo != null && sp.minimoEfetivo < piso - 0.005) {
+    const pp = sp.minimoEfetivo;
+    const v = baixo >= pp ? baixo : r2((pp + piso) / 2);
+    const trava = travou(pp, tol + (liga("parado") ? p.toleranciaParadoPct : 0));
+    cenas.push({
+      id: "parado", titulo: "Item parado", pede: meli(v), faixa: { de: pp, ate: m, rotulo: "parado" }, sai: v,
+      marcas: [...marcas, { valor: pp, rotulo: trava ? nomeMargem : "Parado", trava }],
+      resultado: `Parado há 40 dias: aceita até ${money(pp)}`,
+    });
+  }
+  if (liga("meta")) {
+    const alvo = p.ateTolerancia.includes("meta") ? s.pisoSemGiro ?? m : m;
+    cenas.push({ id: "nosso", titulo: "Convite, preço nosso", pede: { valor: alto, rotulo: "Preço de hoje" }, marcas, faixa, sai: alvo, resultado: `Entra a ${money(alvo)}` });
+  }
+  return cenas;
 }
 
 /** As regras das sugeridas, num painel só delas. A lista muda ao salvar. */
@@ -881,6 +956,7 @@ function PainelDoRobo({ params, itens, onAplicar }: {
   /* A base também se troca fora daqui: o rascunho acompanha o que está valendo. */
   React.useEffect(() => { setP(params); }, [params]);
   const mexer = (n: Parametros) => { setP(n); setSituacao(null); };
+  const cob = React.useMemo(() => cobertura(itens, p), [itens, p]);
   async function salvar() {
     setSalvando(true);
     const erro = await onAplicar(p);
@@ -892,7 +968,10 @@ function PainelDoRobo({ params, itens, onAplicar }: {
       id="sugeridas"
       titulo="Regras das sugeridas"
       escopo={<>Só as Promoções sugeridas, em todas as contas da empresa. A <Link href="/promocoes/processar">planilha</Link> tem regras próprias, e uma não muda a outra.</>}
-      resumo={resumoRobo(p)}
+      base={<Segmented options={BASES_ROBO} value={p.baseMinimo} onChange={(b) => mexer({ ...p, baseMinimo: b })} />}
+      usa={{ tabela: p.baseMinimo !== "margem", custo: p.baseMinimo !== "preco" }}
+      regras={mapaRobo(p, mexer, cob)}
+      exemplo={<ExemploAnimado cenas={cenasRobo(p)} topo={<div className="prg-ex-topo"><b>Exemplo</b><span>tabela R$ 100,00 · custo R$ 53,80 com frete</span></div>} />}
       mudou={JSON.stringify(p) !== JSON.stringify(params)}
       salvando={salvando}
       situacao={situacao}
@@ -932,13 +1011,6 @@ function Regras({ p, setP, itens }: { p: Parametros; setP: (p: Parametros) => vo
   return (
     <div className="sug-regras">
       <p className="sug-sim-total"><b>{count(efeitos.sugeridas)}</b> com sugestão · <b>{count(efeitos.marcadas)}</b> já marcadas</p>
-      <Field label="Mínimo por">
-        <Segmented
-          options={[{ value: "preco", label: "Tabela de preço" }, { value: "margem", label: "Custo e margem" }, { value: "duas", label: "As duas" }]}
-          value={p.baseMinimo}
-          onChange={(b) => setP({ ...p, baseMinimo: b })}
-        />
-      </Field>
       <div className="sug-secoes">
         {SECOES.map((sec) => (
           <section key={sec.titulo}>
@@ -952,7 +1024,7 @@ function Regras({ p, setP, itens }: { p: Parametros; setP: (p: Parametros) => vo
                 <div key={codigo} className={`sug-regra${est.ligada ? "" : " off"}`}>
                   <div className="sug-regra-cab">
                     <div>
-                      <p className="nm">{r.nome}</p>
+                      <p className="nm">{r.nome} <span className={`sug-onde ${r.base}`}>{ONDE_CURTO[r.base]}</span></p>
                       <p className="faz">{desligada ? r.semEla : r.faz}</p>
                       {!est.ligada && !desligada && <p className="por">{est.motivo}</p>}
                     </div>
