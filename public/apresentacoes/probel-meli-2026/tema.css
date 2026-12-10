@@ -1,0 +1,118 @@
+/* ==========================================================================
+   TEMA — visual lúdico, ilustrado e profissional (canvas 1920×1080)
+   Troque só as variáveis de cor/fonte para adaptar a outro projeto.
+   ========================================================================== */
+:root {
+  --ink: #1E1B3A; --ink2: #56527A; --mute: #8A86A8;
+  --vio: #5B4BFF; --vioL: #ECE9FF; --coral: #FF6F59; --coralL: #FFE6E1;
+  --sun: #FFC63D; --sunL: #FFF4D6; --mint: #22C3A0; --mintL: #DDF7EF;
+  --sky: #47B5FF; --skyL: #E2F3FF; --bg: #F5F3FF; --night: #17153A;
+  --disp: "Bricolage Grotesque", "Plus Jakarta Sans", Arial, sans-serif;
+  --body: "Plus Jakarta Sans", Arial, sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+  --pop: cubic-bezier(.34, 1.56, .64, 1); --out: cubic-bezier(.16, 1, .3, 1);
+  --sh: 0 30px 60px -20px rgba(64, 48, 180, .28), 0 8px 20px -8px rgba(30, 27, 58, .12);
+  --shs: 0 14px 30px -12px rgba(64, 48, 180, .3);
+}
+
+/* ---------- base ---------- */
+.reveal { font-family: var(--body); color: var(--ink); font-size: 32px; }
+.reveal-viewport { background: var(--bg); }
+.reveal .slides { text-align: left; }
+.reveal .slides > section { width: 1920px; height: 1080px; padding: 0 !important; overflow: hidden; }
+.reveal .slides > section.escuro { color: #fff; }
+.reveal b, .reveal strong { font-weight: 700; }
+.reveal h1, .reveal h2, .reveal h3, .reveal p { margin: 0; text-transform: none; letter-spacing: 0; }
+.A, .reveal .A { position: absolute; }                 /* tudo posicionado em px no canvas 1920×1080 */
+.fragment.mk { display: none !important; }             /* marcadores de passo invisíveis */
+.reveal .progress { color: var(--vio); height: 6px; }
+.instant, .instant * { transition: none !important; animation-duration: 0s !important; }
+
+/* ---------- fundo vivo ---------- */
+.blobs { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.blobs i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; animation: drift 14s ease-in-out infinite alternate; }
+.blobs i:nth-child(1) { width: 620px; height: 620px; left: -160px; top: -180px; background: #DCD6FF; }
+.blobs i:nth-child(2) { width: 520px; height: 520px; right: -120px; bottom: -160px; background: #FFDCD4; animation-delay: -5s; }
+.blobs i:nth-child(3) { width: 420px; height: 420px; left: 45%; top: 40%; background: #D6F0FF; animation-delay: -9s; }
+@keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(80px, 50px) scale(1.12); } }
+
+/* ---------- tipografia ---------- */
+.h { font-family: var(--disp); font-size: 84px; font-weight: 800; line-height: 1.02; letter-spacing: -.02em; }
+.hxl { font-family: var(--disp); font-size: 150px; font-weight: 800; line-height: .95; letter-spacing: -.03em; }
+.sub { font-size: 36px; color: var(--ink2); font-weight: 500; }
+.kicker { font-family: var(--mono); font-size: 24px; letter-spacing: .12em; text-transform: uppercase; color: var(--vio); font-weight: 600; }
+.big { font-family: var(--disp); font-weight: 800; font-size: 260px; line-height: .9; letter-spacing: -.04em;
+  background: linear-gradient(120deg, var(--vio), var(--coral)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mk-hl { background: linear-gradient(transparent 62%, var(--sun) 62%, var(--sun) 90%, transparent 90%); }
+.src { position: absolute; left: 96px; bottom: 40px; font-size: 18px; color: var(--mute); max-width: 1300px; }
+.escuro .src { color: #8C88B8; }
+
+/* ---------- animações por passo ----------
+   onN  = aparece no passo N (e fica)      offN = some no passo N
+   + pop / rise / slideL / slideR = jeito de entrar     dN = atraso (0,1s × N)        */
+.on1,.on2,.on3,.on4,.on5,.on6,.on7,.on8 { opacity: 0; transition: opacity .5s var(--out), transform .8s var(--pop), clip-path .9s var(--out); }
+.s1 .on1,.s2 .on2,.s3 .on3,.s4 .on4,.s5 .on5,.s6 .on6,.s7 .on7,.s8 .on8 { opacity: 1; }
+.pop { transform: scale(.5); } .rise { transform: translateY(50px); }
+.slideL { transform: translateX(-80px); } .slideR { transform: translateX(80px); }
+.s1 .on1.pop,.s2 .on2.pop,.s3 .on3.pop,.s4 .on4.pop,.s5 .on5.pop,.s6 .on6.pop,.s7 .on7.pop,.s8 .on8.pop,
+.s1 .on1.rise,.s2 .on2.rise,.s3 .on3.rise,.s4 .on4.rise,.s5 .on5.rise,.s6 .on6.rise,.s7 .on7.rise,.s8 .on8.rise,
+.s1 .on1.slideL,.s2 .on2.slideL,.s3 .on3.slideL,.s4 .on4.slideL,.s5 .on5.slideL,
+.s1 .on1.slideR,.s2 .on2.slideR,.s3 .on3.slideR,.s4 .on4.slideR,.s5 .on5.slideR { transform: none; }
+.off1,.off2,.off3,.off4,.off5,.off6 { transition: opacity .5s var(--out), transform .6s var(--out); }
+.s1 .off1,.s2 .off2,.s3 .off3,.s4 .off4,.s5 .off5,.s6 .off6 { opacity: 0; pointer-events: none; }
+.d1{transition-delay:.1s!important}.d2{transition-delay:.2s!important}.d3{transition-delay:.3s!important}
+.d4{transition-delay:.4s!important}.d5{transition-delay:.5s!important}.d6{transition-delay:.6s!important}
+/* linha que se desenha (SVG path com pathLength="1") */
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.2s var(--out); }
+.s1 .draw.on1,.s2 .draw.on2,.s3 .draw.on3,.s4 .draw.on4,.s5 .draw.on5,.s6 .draw.on6 { stroke-dashoffset: 0; }
+.draw.on1,.draw.on2,.draw.on3,.draw.on4,.draw.on5,.draw.on6 { opacity: 1; }
+/* entrada automática ao abrir o slide (sem passo) */
+.present .enter { animation: enter .9s var(--out) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+.float { animation: float 3s ease-in-out infinite alternate; }
+@keyframes float { from { transform: translateY(0); } to { transform: translateY(-16px); } }
+.shake { animation: shake .6s; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-18px)} 40%{transform:translateX(15px)} 60%{transform:translateX(-10px)} 80%{transform:translateX(6px)} }
+/* elementos movidos por data-mv deslizam */
+[data-mv] { position: absolute; transition: left 1s var(--out), top 1s var(--out), opacity .5s, transform .8s var(--pop); }
+
+/* ---------- componentes ---------- */
+.card { background: #fff; border-radius: 28px; box-shadow: var(--sh); padding: 36px 40px; }
+.chip { display: inline-flex; align-items: center; gap: 10px; background: #fff; border-radius: 999px; padding: 10px 22px;
+  font-size: 24px; font-weight: 700; box-shadow: var(--shs); }
+.chip.vio { background: var(--vio); color: #fff; } .chip.mint { background: var(--mintL); color: #0E7D66; }
+.chip.coral { background: var(--coralL); color: #C2412E; } .chip.sun { background: var(--sunL); color: #8A6200; }
+.av { width: 150px; height: 150px; border-radius: 50%; box-shadow: var(--shs); background: #fff; }
+.av svg { width: 100%; height: 100%; display: block; }
+.bub { background: #fff; border-radius: 26px; padding: 20px 28px; font-size: 26px; font-weight: 600; box-shadow: var(--shs); position: absolute; }
+.bub::after { content: ""; position: absolute; left: 34px; bottom: -14px; border: 14px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.ico { width: 100px; height: 100px; border-radius: 28px; display: grid; place-items: center; font-size: 52px; box-shadow: var(--shs); background: #fff; }
+/* "ticket" – objeto-fio da história (ex.: um pedido que atravessa a apresentação) */
+.ticket { display: inline-flex; align-items: center; gap: 14px; background: #fff; border-radius: 16px; padding: 12px 22px;
+  font-family: var(--mono); font-size: 26px; font-weight: 600; color: var(--vio); box-shadow: var(--sh); white-space: nowrap; }
+.ticket b { font-family: var(--body); font-size: 20px; padding: 4px 12px; border-radius: 999px; background: var(--vioL); }
+.ticket b.ok { background: var(--mintL); color: #0E7D66; } .ticket b.warn { background: var(--sunL); color: #8A6200; }
+/* linha de número (estatística) – empilhar várias, todas ficam visíveis */
+.stat { display: flex; align-items: center; gap: 28px; }
+.stat .n { font-family: var(--disp); font-weight: 800; font-size: 96px; color: var(--vio); width: 330px; flex: none; white-space: nowrap; }
+.stat p { font-size: 32px; font-weight: 500; line-height: 1.2; }
+/* lista de passos empilhada (motor: .say) */
+.say { list-style: none; margin: 0; padding: 0; }
+.say li { display: grid; grid-template-columns: 76px 1fr; column-gap: 14px; margin: 0 0 18px; opacity: 0; transform: translateY(20px);
+  transition: opacity .5s var(--out), transform .6s var(--out); }
+.say li.shown { opacity: .85; transform: none; } .say li.cur { opacity: 1; }
+.say li .n { grid-row: 1/3; font-family: var(--disp); font-size: 64px; font-weight: 800; line-height: 1; color: var(--vio); }
+.say li b { font-size: 32px; font-weight: 700; display: block; } .say li span { font-size: 22px; color: var(--ink2); }
+/* câmera sobre uma tela grande (motor: .tour) */
+.tour { position: absolute; overflow: hidden; border-radius: 28px; background: #fff; box-shadow: var(--sh); }
+.tour .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform 1.1s var(--out); }
+.tour .spot { position: absolute; border: 6px solid var(--sun); border-radius: 18px; box-shadow: 0 0 0 4000px rgba(23, 21, 58, .35);
+  transition: all 1.1s var(--out); pointer-events: none; }
+/* grade de rostinhos */
+.peeps { display: grid; grid-template-columns: repeat(6, 104px); gap: 16px; }
+.peeps i { width: 104px; height: 104px; border-radius: 50%; overflow: hidden; display: block; filter: grayscale(1) opacity(.35); transition: filter .5s; }
+.peeps svg { width: 100%; height: 100%; display: block; }
+.peeps.hl i.sim { filter: none; }
+/* faixa de selo do canto (honestidade): "protótipo · dados ilustrativos" */
+.selo { position: absolute; right: 96px; top: 56px; font-size: 20px; font-weight: 700; background: var(--sunL); color: #8A6200;
+  padding: 8px 18px; border-radius: 999px; }
